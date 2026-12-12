@@ -4,6 +4,8 @@ extends Node3D
 const Saha = preload("res://dunya/saha.gd")
 const Isik = preload("res://dunya/isik.gd")
 const Dokunmatik = preload("res://arayuz/dokunmatik.gd")
+const Stadyum = preload("res://dunya/stadyum.gd")
+const Hava = preload("res://dunya/hava.gd")
 
 # 4-4-2, kendi kalesi x = -52.5 olan takım için (hücum +x)
 const DIZILIS := [Vector3(-50, 0, 0), Vector3(-36, 0, -20), Vector3(-38, 0, -7), Vector3(-38, 0, 7), Vector3(-36, 0, 20),
@@ -19,13 +21,26 @@ var kontrol: Futbolcu
 var dokunmatik
 var halka: MeshInstance3D
 var test_modu := false          # araclar/ betikleri sahneyi kendisi kurar
+var stadyum
+var hava
+var saat := "gunduz"            # gunduz · aksam · gece
+var hava_turu := "gunesli"      # gunesli · bulutlu · yagmur · kar
 
 func _ready():
 	var arg := OS.get_cmdline_user_args()
 	test_modu = not arg.has("--oyna") and (arg.size() > 0 or get_tree().current_scene != self)
-	isik = Isik.new(); isik.name = "Isik"; add_child(isik); isik.kur("gunduz")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--saat="): saat = a.trim_prefix("--saat=")
+		if a.begins_with("--hava="): hava_turu = a.trim_prefix("--hava=")
+	isik = Isik.new(); isik.name = "Isik"; add_child(isik); isik.kur(saat)
 	saha = Saha.new(); saha.name = "Saha"; add_child(saha); saha.kur()
 	isik.zemin_mat = saha.zemin_mat
+	stadyum = Stadyum.new(); stadyum.name = "Stadyum"; add_child(stadyum)
+	stadyum.kur(Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8))
+	isik.cati_golgesi_hesapla(14.9, 39.5, 58.0)
+	if saat == "gece":
+		stadyum.gece(true)
+		isik.projektor_kur(stadyum.kule_yerleri)
 	kamera = Camera3D.new(); kamera.name = "Kamera"; kamera.fov = 34.0; kamera.near = 0.2; kamera.far = 500.0
 	add_child(kamera); kamera.current = true
 	kamera.position = Vector3(0, 17, 40); kamera.look_at(Vector3.ZERO)
@@ -60,6 +75,8 @@ func _takimlar():
 	add_child(halka)
 	mac = Mac.new(); mac.name = "Mac"; add_child(mac)
 	mac.kur(self, ev, dep, top)
+	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
+	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)
 
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
@@ -84,3 +101,8 @@ func _process(_dt: float):
 	isik.odakla(kamera, odak)
 	isik.temas_guncelle(oyuncular, top)
 	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()
+	if mac and stadyum:
+		# tribün uğultusu / coşku pozisyona göre: top kalelere yaklaştıkça artar; gol anında gol atanın taraftarı
+		var c := 0.25 + 0.75 * smoothstep(30.0, 50.0, absf(top.position.x))
+		var gol: bool = mac.durum == "gol"
+		stadyum.cosku(c, 1.0 if gol and mac._gol_atan == 1 else 0.0, 1.0 if gol and mac._gol_atan == -1 else 0.0)

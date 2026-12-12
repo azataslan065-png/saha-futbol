@@ -12,7 +12,10 @@ uniform vec3 cizgi_rengi : source_color = vec3(0.93, 0.94, 0.92);
 uniform float asinma : hint_range(0.0, 1.0) = 0.0;     // maç ilerledikçe artar
 uniform float islak : hint_range(0.0, 1.0) = 0.0;      // yağmur
 uniform float kar : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 temas[24];                                 // x, z, yarıçap, yükseklik
+uniform vec4 temas[24];
+// Tribün çatısının sahaya düşen gölgesi (önceden hesaplanır, güneş açısından): her kenar için gölge sınırı
+// x: -z tribünü (sınırdan küçük z gölgede), y: +z tribünü, z: -x tribünü, w: +x tribünü
+uniform vec4 cati_golge = vec4(-999.0, 999.0, -999.0, 999.0);                                 // x, z, yarıçap, yükseklik
 const vec2 KAPSAM = vec2(57.5, 39.0);
 
 varying vec2 xz;
@@ -30,9 +33,13 @@ void fragment(){
 	float a = smoothstep(0.25, 0.9, m.g * asinma * 1.6);
 	c = mix(c, asinmis * (0.8 + 0.4 * l1.g), a);
 	// çizgi (kar örtünce kısmen kaybolur)
-	float cz = m.r * (1.0 - kar * 0.65);
+	float cz = m.r * (1.0 - kar * 0.45);
 	c = mix(c, cizgi_rengi, cz);
-	c = mix(c, vec3(0.88, 0.9, 0.93), kar * 0.85 * (1.0 - cz));
+	c = mix(c, vec3(0.86, 0.88, 0.92), kar * 0.8 * (1.0 - cz));
+	c = mix(c, vec3(0.55, 0.62, 0.7), kar * cz * 0.6);   // karda çizgiler mavimsi gri, kısmen seçilir
+	float g = smoothstep(cati_golge.x + 1.5, cati_golge.x - 1.5, xz.y) + smoothstep(cati_golge.y - 1.5, cati_golge.y + 1.5, xz.y)
+		+ smoothstep(cati_golge.z + 1.5, cati_golge.z - 1.5, xz.x) + smoothstep(cati_golge.w - 1.5, cati_golge.w + 1.5, xz.x);
+	c *= 1.0 - 0.45 * clamp(g, 0.0, 1.0);
 	ALBEDO = c;
 	ROUGHNESS = mix(mix(0.92, 0.75, cz), 0.25, islak);
 	SPECULAR = mix(0.3, 0.6, islak);

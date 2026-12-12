@@ -28,12 +28,42 @@ func kur(saat: String):
 
 	gunes = DirectionalLight3D.new(); gunes.name = "Gunes"
 	# maç saatine göre sabit güneş açısı (yükseklik, azimut)
-	var aci: Vector2 = {"gunduz": Vector2(-48, 155), "aksam": Vector2(-22, 115)}.get(saat, Vector2(-48, 155))
+	if saat == "gece":
+		gm.sky_top_color = Color(0.01, 0.015, 0.04); gm.sky_horizon_color = Color(0.05, 0.06, 0.1)
+		gm.ground_horizon_color = Color(0.03, 0.03, 0.04); gm.ground_bottom_color = Color(0.0, 0.0, 0.0)
+		ortam.ambient_light_energy = 0.25
+	elif saat == "aksam":
+		gm.sky_top_color = Color(0.22, 0.3, 0.55); gm.sky_horizon_color = Color(0.95, 0.6, 0.35)
+	var aci: Vector2 = {"gunduz": Vector2(-48, 155), "aksam": Vector2(-18, 115), "gece": Vector2(-60, 40)}.get(saat, Vector2(-48, 155))
 	gunes.rotation_degrees = Vector3(aci.x, aci.y, 0)
-	gunes.light_energy = 1.7 if saat == "gunduz" else 1.2
-	gunes.light_color = Color(1.0, 0.96, 0.9) if saat == "gunduz" else Color(1.0, 0.8, 0.6)
+	gunes.light_energy = {"gunduz": 1.7, "aksam": 1.15, "gece": 0.06}.get(saat, 1.7)
+	gunes.light_color = {"gunduz": Color(1.0, 0.96, 0.9), "aksam": Color(1.0, 0.72, 0.5), "gece": Color(0.6, 0.7, 1.0)}.get(saat, Color.WHITE)
 	add_child(gunes)
 	_golge(Ayar.kalite)
+	if saat == "gece": gunes.shadow_enabled = false     # gece gölgeleri projektörlerden
+
+# Gece: dört köşedeki ışık kulesinden projektör. Gölge: yüksek kalitede dördü, ortada ikisi (çapraz), düşükte yok;
+# oyuncuların altında dört yöne açılan soluk gölgeler oluşur, kale gölgeleri de buna uyar.
+var projektorler: Array[SpotLight3D] = []
+func projektor_kur(yerler: Array[Vector3]):
+	var golgeli: int = {"yuksek": 4, "orta": 2, "dusuk": 0}.get(Ayar.kalite, 2)
+	for i in yerler.size():
+		var s := SpotLight3D.new()
+		s.position = yerler[i]
+		add_child(s)
+		s.look_at(Vector3(-yerler[i].x * 0.15, 0, -yerler[i].z * 0.15))
+		s.spot_range = 190.0; s.spot_angle = 38.0; s.spot_attenuation = 0.3; s.spot_angle_attenuation = 0.6
+		s.light_energy = 5.5; s.light_color = Color(1.0, 0.97, 0.9)
+		s.shadow_enabled = i < golgeli and (i % 2 == 0 or golgeli >= 4)
+		s.shadow_bias = 0.03; s.shadow_normal_bias = 0.8; s.shadow_blur = 1.5     # çoklu yumuşak gölge
+		projektorler.append(s)
+
+func bulut(gunes_carpan: float):
+	gunes.light_energy *= gunes_carpan
+	var gm: ProceduralSkyMaterial = ortam.sky.sky_material
+	gm.sky_top_color = gm.sky_top_color.lerp(Color(0.55, 0.58, 0.62), 0.7)
+	gm.sky_horizon_color = gm.sky_horizon_color.lerp(Color(0.7, 0.72, 0.75), 0.7)
+	gunes.shadow_blur = 2.5
 
 func _golge(k: String):
 	var p: Dictionary = PROFIL.get(k, PROFIL["orta"])
@@ -65,3 +95,14 @@ func temas_guncelle(oyuncular: Array, top: Node3D):
 	if top: d.append(Vector4(top.global_position.x, top.global_position.z, 0.2, maxf(top.global_position.y - 0.11, 0.0)))
 	while d.size() < 24: d.append(Vector4(0, 0, 0, 99))
 	zemin_mat.set_shader_parameter("temas", d)
+
+# Çatı gölgesi sınırları (çim gölgelendiricisine): çatının ön kenarı (yükseklik h, sahadan uzaklığı kenar)
+# güneş yönünde zemine izdüşürülür. Gece ve bulutlu havada yok.
+func cati_golgesi_hesapla(h: float, kenar_z: float, kenar_x: float):
+	if zemin_mat == null or not gunes.shadow_enabled or gunes.light_energy < 0.5:
+		return
+	var d := -gunes.global_transform.basis.z            # ışığın gittiği yön
+	if d.y > -0.05: return
+	var k := h / -d.y
+	var s := Vector4(-kenar_z + maxf(d.z * k, 0.0), kenar_z + minf(d.z * k, 0.0), -kenar_x + maxf(d.x * k, 0.0), kenar_x + minf(d.x * k, 0.0))
+	zemin_mat.set_shader_parameter("cati_golge", s)
