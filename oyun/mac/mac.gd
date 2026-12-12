@@ -48,6 +48,11 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			o.set_meta("takim", tt); o.set_meta("oyunda", true); o.set_meta("sari", 0)
 			o.adim_atti.connect(func(sol): _adim(o, sol))
 	kontrol = null if yapay_ev else ev[9]
+	for tt in [1, -1]:
+		var kadro := Kadro.olustur(7 if tt == 1 else 19)
+		ist[tt]["kadro"] = kadro
+		for i in takim[tt].size():
+			takim[tt][i].kimlik(kadro[i], Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1))
 	baslama_vurusu(1)
 
 func _takim(o) -> int: return o.get_meta("takim")
@@ -58,6 +63,10 @@ func hy(t: int) -> int: return t * (1 if (devre == 1) != ters else -1)       # t
 func _kale(t: int) -> Vector3: return Vector3(hy(t) * Ayar.SAHA_X, 0, 0)      # t'nin hücum ettiği kale
 func _kendi_kale(t: int) -> Vector3: return Vector3(-hy(t) * Ayar.SAHA_X, 0, 0)
 func _aktif(t: int) -> Array: return takim[t].filter(func(o): return _oyunda(o))
+func _dizilis(t: int) -> Array: return ana.DIZILIS if t == 1 else ana.DIZILIS_DEP
+var agirlik := {1: 0.0, -1: 0.0}     # takım ağırlığı: -1 savunma · 0 dengeli · +1 hücum
+var baski := {1: 1.0, -1: 1.0}       # başlangıç baskısı: 0,6 düşük · 1 orta · 1,4 yüksek
+var degisiklik := {1: 0, -1: 0}
 func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + (1 if devre == 1 else 46)
 
 func _yaz(y: String, s := 1.6):
@@ -68,7 +77,7 @@ func baslama_vurusu(t: int):
 		for i in takim[tt].size():
 			var o: Futbolcu = takim[tt][i]
 			if not _oyunda(o): continue
-			var yer: Vector3 = ana.DIZILIS[i] * Vector3(hy(tt), 1, hy(tt))
+			var yer: Vector3 = _dizilis(tt)[i] * Vector3(hy(tt), 1, hy(tt))
 			yer.x = clampf(yer.x, -52.0, -1.0) if hy(tt) > 0 else clampf(yer.x, 1.0, 52.0)
 			o.position = yer; o.hiz = Vector3.ZERO
 			o.rotation.y = PI / 2 if hy(tt) > 0 else -PI / 2
@@ -418,6 +427,17 @@ func _ofsayt(o: Futbolcu):
 	_yaz("OFSAYT", 1.8); _olay("ofsayt", o, {"nokta": o.position})
 	_duran_baslat("serbest", -t, Vector3(o.position.x, 0, o.position.z))
 
+# Oyuncu değişikliği (istem §7.5): sahadaki oyuncunun yerine yedek girer; en çok 5 değişiklik.
+func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
+	if degisiklik[t] >= 5 or not _oyunda(cikan): return false
+	degisiklik[t] += 1
+	var eski: Dictionary = cikan.bilgi
+	cikan.kimlik(giren_kayit, Color(0.97, 0.97, 0.97) if t == 1 else Color(1.0, 0.85, 0.1))
+	cikan.set_meta("sari", 0)
+	_yaz("DEĞİŞİKLİK  %s ↔ %s" % [eski.get("no", ""), giren_kayit.get("no", "")], 2.2)
+	_olay("degisiklik", cikan, {"cikan": eski, "giren": giren_kayit})
+	return true
+
 # ═════════════ kurallar: gol ve top dışarı ═════════════
 func _kurallar():
 	var p := top.position
@@ -591,7 +611,7 @@ func _yapay_zeka(dt: float):
 				hedef = top.position + top.hiz * 0.35
 				if surucu and (o.position - kale).length() > (surucu.position - kale).length() + 1.0:
 					hedef = surucu.position + (kale - surucu.position).normalized() * 2.5    # gerideyse kale tarafını kes
-				hiz = 7.3
+				hiz = 7.3 * clampf(baski[t], 0.75, 1.1)
 				if surucu and o.position.distance_to(top.position) < 2.0 and o.eylem_suresi <= 0.0 and randf() < 0.0025:
 					var b := surucu.position - o.position
 					o.rotation.y = atan2(b.x, b.z); _kay(o)
@@ -633,9 +653,9 @@ func _savunma_cizgisi(t: int) -> float:
 
 func _bolge(i: int, t: int, hucum: bool, savunma_x: float) -> Vector3:
 	var y := hy(t)
-	var taban: Vector3 = ana.DIZILIS[i] * Vector3(y, 1, y)
+	var taban: Vector3 = _dizilis(t)[i] * Vector3(y, 1, y)
 	var kay := clampf(top.position.x * 0.55, -28.0, 28.0)
-	var ileri := (8.0 if hucum else -4.0) * y
+	var ileri: float = ((8.0 if hucum else -4.0) + agirlik[t] * 5.0) * y
 	var p := Vector3(taban.x + kay + ileri, 0, taban.z * (1.2 if hucum else 0.8) + top.position.z * 0.25)
 	if i >= 1 and i <= 4:                      # savunma dörtlüsü tek çizgi
 		p.x = savunma_x + (6.0 * y if hucum and (i == 1 or i == 4) else 0.0)   # bekler bindirir

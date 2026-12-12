@@ -79,8 +79,51 @@ func eylem(ad: String, hiz_carpani := 1.0):
 	agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani
 
+var bilgi := {}                  # kadro kaydı: no, ad, soyad, mevki, güç…
+var _sirt: Decal
+var _bant: MeshInstance3D
+
+# Sırtta numara ve soyadı (Decal, sırt kemiğine bağlı); kaptan bandı (sol kol).
+func kimlik(kayit: Dictionary, yazi_rengi: Color):
+	bilgi = kayit
+	if _sirt == null:
+		var bag := BoneAttachment3D.new(); bag.bone_name = P + "Spine2"
+		iskelet.add_child(bag)
+		_sirt = Decal.new(); _sirt.size = Vector3(0.38, 0.3, 0.46)   # x genişlik · y yansıtma derinliği · z yükseklik
+		bag.add_child(_sirt)
+		# kemik uzayında sırt -Z yönünde: çıkartma arkadan öne doğru yansıtılır (Decal -Y'ye yansıtır)
+		var sirt_d := iskelet.get_bone_global_rest(iskelet.find_bone(P + "Spine2"))
+		# dinlenme pozunda sırt yüzeyinin hemen arkasında; yerel -Y dünya +Z'ye (öne) bakar → yalnız sırta yansır
+		var hedef := Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, sirt_d.origin.y - 0.06, sirt_d.origin.z - 0.17))
+		_sirt.transform = sirt_d.affine_inverse() * hedef
+		_sirt.upper_fade = 0.0; _sirt.lower_fade = 0.0
+		_sirt.cull_mask = 1
+	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
+	var soyad: String = String(kayit.get("soyad", "")).to_upper()
+	var px := clampi(int(230.0 / maxf(soyad.length() * 6.0, 1.0)), 3, 6)
+	BlokYazi.yaz(img, soyad, (256 - BlokYazi.genislik(soyad, px)) * 0.5, 34, yazi_rengi, px, 0)
+	var no := str(kayit.get("no", 0))
+	BlokYazi.yaz(img, no, (256 - BlokYazi.genislik(no, 19)) * 0.5, 84, yazi_rengi, 19, 0)
+	img.flip_x(); img.flip_y()   # çıkartma dokusu iki eksende ters yansır
+	_sirt.texture_albedo = ImageTexture.create_from_image(img)
+	if kayit.get("kaptan", false) and _bant == null:
+		var bag2 := BoneAttachment3D.new(); bag2.bone_name = P + "LeftArm"
+		iskelet.add_child(bag2)
+		_bant = MeshInstance3D.new()
+		var c := CylinderMesh.new(); c.top_radius = 0.058; c.bottom_radius = 0.058; c.height = 0.06
+		_bant.mesh = c
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(1.0, 0.8, 0.05); _bant.material_override = m
+		bag2.add_child(_bant)
+		var kol := iskelet.get_bone_global_rest(iskelet.find_bone(P + "LeftArm"))
+		var kol_ucu := iskelet.get_bone_global_rest(iskelet.find_bone(P + "LeftForeArm"))
+		var orta := kol.origin.lerp(kol_ucu.origin, 0.45)
+		var y := (kol_ucu.origin - kol.origin).normalized()
+		var x := y.cross(Vector3.FORWARD).normalized()
+		_bant.transform = kol.affine_inverse() * Transform3D(Basis(x, y, x.cross(y)), orta)
+
 func forma(renk: Color, ikinci: Color, sort: Color, tozluk: Color):
-	for k in [["Shirt", renk, ikinci], ["Shorts", sort, renk], ["Socks", tozluk, ikinci]]:
+	# formanın kendi dokusundaki numara gizlenir (ikinci renk = forma rengi); numara ve isim kimlik() ile çizilir
+	for k in [["Shirt", renk, renk], ["Shorts", sort, renk], ["Socks", tozluk, ikinci]]:
 		if _kumas.has(k[0]):
 			_kumas[k[0]].set_shader_parameter("renk", k[1])
 			_kumas[k[0]].set_shader_parameter("ikinci", k[2])

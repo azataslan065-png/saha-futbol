@@ -18,6 +18,7 @@ var _cubuk_merkez := Vector2.ZERO
 var _cubuk_uc := Vector2.ZERO
 var _parmak := {}                 # dokunma index → düğme adı
 var fps_yazi := ""
+signal duraklat_istendi
 var skor_yazi := ""
 var bilgi_yazi := ""
 var bilgi_sure := 0.0
@@ -41,6 +42,8 @@ func _merkez(d: Array) -> Vector2:
 
 func _input(e: InputEvent):
 	if e is InputEventScreenTouch:
+		if e.pressed and e.position.distance_to(Vector2(get_viewport_rect().size.x - 180, 32)) < 36:
+			duraklat_istendi.emit(); return
 		if e.pressed:
 			for d in DUGMELER:
 				if e.position.distance_to(_merkez(d)) < d[4] * 1.15:
@@ -56,6 +59,7 @@ func _input(e: InputEvent):
 		_cubuk_uc = _cubuk_merkez + d.limit_length(CUBUK_R)
 		yon = d.limit_length(CUBUK_R) / CUBUK_R
 	elif e is InputEventKey and not e.echo:
+		if e.pressed and e.keycode == KEY_ESCAPE: duraklat_istendi.emit(); return
 		var harita := {KEY_K: "sut", KEY_J: "pas", KEY_L: "orta", KEY_SHIFT: "kos", KEY_SPACE: "sut"}
 		if harita.has(e.keycode):
 			if e.pressed: _bas(harita[e.keycode])
@@ -109,6 +113,11 @@ func _draw():
 	# skorbord
 	draw_rect(Rect2(16, 12, 300, 40), Color(0.05, 0.08, 0.12, 0.75))
 	draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
+	# duraklat düğmesi
+	var dk := Vector2(boy.x - 180, 32)
+	draw_circle(dk, 26, Color(0, 0, 0, 0.45))
+	draw_rect(Rect2(dk + Vector2(-9, -11), Vector2(6, 22)), Color(1, 1, 1))
+	draw_rect(Rect2(dk + Vector2(3, -11), Vector2(6, 22)), Color(1, 1, 1))
 	draw_string(f, Vector2(boy.x - 120, 34), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	if bilgi_sure > 0.0:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x

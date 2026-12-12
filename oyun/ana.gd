@@ -6,10 +6,14 @@ const Isik = preload("res://dunya/isik.gd")
 const Dokunmatik = preload("res://arayuz/dokunmatik.gd")
 const Stadyum = preload("res://dunya/stadyum.gd")
 const Hava = preload("res://dunya/hava.gd")
+const Duraklat = preload("res://arayuz/duraklat.gd")
 
-# 4-4-2, kendi kalesi x = -52.5 olan takım için (hücum +x)
-const DIZILIS := [Vector3(-50, 0, 0), Vector3(-36, 0, -20), Vector3(-38, 0, -7), Vector3(-38, 0, 7), Vector3(-36, 0, 20),
-	Vector3(-20, 0, -22), Vector3(-22, 0, -7), Vector3(-22, 0, 7), Vector3(-20, 0, 22), Vector3(-6, 0, -6), Vector3(-6, 0, 6)]
+var DIZILIS: Array = Dizilis.LISTE["4-4-2"]      # ev takımının dizilişi (taktik menüsünden değişir)
+var DIZILIS_DEP: Array = Dizilis.LISTE["4-3-3"]
+var dizilis_adi := "4-4-2"
+var kamera_turu := "yayin"       # yayin · genis · yakin · arka
+var menu
+var ok: MeshInstance3D           # pas alacak oyuncunun üstünde ok
 
 var saha
 var isik
@@ -49,6 +53,11 @@ func _ready():
 	_takimlar()
 	var cl := CanvasLayer.new(); add_child(cl)
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
+	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
+	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
+	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
+	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
+	mac.olay.connect(func(tur, _v): if tur == "devre_arasi" and not mac.yapay_ev: menu.ac(true))
 
 var mac: Mac
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
@@ -75,6 +84,12 @@ func _takimlar():
 	hm.emission = Color(1, 0.8, 0.1); hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halka.material_override = hm; halka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(halka)
+	ok = MeshInstance3D.new()
+	var kon := CylinderMesh.new(); kon.top_radius = 0.0; kon.bottom_radius = 0.22; kon.height = 0.4; ok.mesh = kon
+	ok.rotation_degrees.x = 180.0
+	var om := StandardMaterial3D.new(); om.albedo_color = Color(0.3, 0.9, 1.0); om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ok.material_override = om; ok.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ok.visible = false
+	add_child(ok)
 	mac = Mac.new(); mac.name = "Mac"
 	mac.yapay_ev = has_meta("yapay_ev")
 	add_child(mac)
@@ -93,6 +108,10 @@ func _physics_process(dt: float):
 	var p := kontrol.position if kontrol else top.position
 	halka.position = Vector3(p.x, 0.02, p.z)
 	_kamera(dt)
+	# pas alacak oyuncuda ok
+	var alici: Futbolcu = mac._alici
+	ok.visible = alici != null and mac._takim(alici) == 1
+	if ok.visible: ok.position = alici.position + Vector3(0, 2.35 + sin(Time.get_ticks_msec() * 0.008) * 0.08, 0)
 
 # Kamera (istem §7.1): yayın kamerası sahanın yanından 16–18 m yükseklikten, topu yumuşak takip eder, hücum yönünde
 # önden boşluk bırakır; top kameraya yakın taç çizgisine gelince geri çekilip yükselir (top ve oyuncular görünür kalır).
@@ -107,13 +126,20 @@ func _kamera(dt: float):
 		yer = b - yon * (11.0 if d.tur != "korner" else 8.0) + Vector3(0, 4.5, 0) + yon.cross(Vector3.UP) * 2.0
 		bak = b + yon * 12.0
 		kamera.fov = lerpf(kamera.fov, 48.0, clampf(2.0 * dt, 0.0, 1.0))
+	elif kamera_turu == "arka" and kontrol:
+		var ileri := kontrol.global_transform.basis.z
+		yer = kontrol.position - ileri * 7.5 + Vector3(0, 3.6, 0)
+		bak = kontrol.position + ileri * 6.0
+		kamera.fov = lerpf(kamera.fov, 55.0, clampf(2.0 * dt, 0.0, 1.0))
 	else:
+		var yuk: float = {"yayin": 17.0, "genis": 24.0, "yakin": 11.5}.get(kamera_turu, 17.0)
+		var aci: float = {"yayin": 34.0, "genis": 42.0, "yakin": 30.0}.get(kamera_turu, 34.0)
 		var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
 		odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
 		var geri := clampf((b.z - 16.0) * 0.5, 0.0, 9.0)
-		yer = Vector3(odak.x * 0.95, 17.0 + geri * 0.6, minf(34.0 + odak.z * 0.25 + geri * 0.4, 41.0))
+		yer = Vector3(odak.x * 0.95, yuk + geri * 0.6, minf(34.0 + odak.z * 0.25 + geri * 0.4 - (17.0 - yuk) * 0.4, 41.0))
 		bak = Vector3(odak.x, 0.0, lerpf(odak.z - 2.0, b.z - 4.0, geri / 9.0))
-		kamera.fov = lerpf(kamera.fov, 34.0 + geri * 0.9, clampf(2.0 * dt, 0.0, 1.0))
+		kamera.fov = lerpf(kamera.fov, aci + geri * 0.9, clampf(2.0 * dt, 0.0, 1.0))
 	kamera.position = kamera.position.lerp(yer, clampf(3.0 * dt, 0.0, 1.0))
 	var hedef_t := kamera.global_transform.looking_at(bak, Vector3.UP)
 	kamera.global_transform.basis = kamera.global_transform.basis.slerp(hedef_t.basis, clampf(4.0 * dt, 0.0, 1.0)).orthonormalized()
@@ -128,3 +154,20 @@ func _process(_dt: float):
 		var c := 0.25 + 0.75 * smoothstep(30.0, 50.0, absf(top.position.x))
 		var gol: bool = mac.durum == "gol"
 		stadyum.cosku(c, 1.0 if gol and mac._gol_atan == 1 else 0.0, 1.0 if gol and mac._gol_atan == -1 else 0.0)
+
+# Üç adlandırılabilir taktik ön ayarı (istem §6.3): varsa yükler, yoksa şimdiki taktiği kaydeder.
+func taktik_on_ayar(i: int):
+	var yol := "user://taktik_%d.json" % i
+	if FileAccess.file_exists(yol):
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(yol))
+		dizilis_adi = d.dizilis; DIZILIS = Dizilis.LISTE[dizilis_adi]
+		mac.agirlik[1] = d.agirlik; mac.baski[1] = d.baski
+		dokunmatik.bilgi("TAKTİK %d YÜKLENDİ" % (i + 1), 1.5)
+	else:
+		var f := FileAccess.open(yol, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"ad": "Taktik %d" % (i + 1), "dizilis": dizilis_adi, "agirlik": mac.agirlik[1], "baski": mac.baski[1]}))
+		dokunmatik.bilgi("TAKTİK %d KAYDEDİLDİ" % (i + 1), 1.5)
+
+func ust_menu():
+	# ana menü eklenince oraya döner; şimdilik maçı baştan başlatır
+	get_tree().reload_current_scene()
