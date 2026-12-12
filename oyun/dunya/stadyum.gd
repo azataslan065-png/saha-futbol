@@ -36,7 +36,7 @@ func kur(ev_renk: Color, dep_renk: Color):
 		var arka_z := -(SIRA * BASAMAK_D + 1.5)
 		var ust := SIRA * BASAMAK_H + 1.5
 		_kutu(t * Transform3D(Basis(), Vector3(0, ust * 0.5 + 1.0, arka_z)), Vector3(L + 4.0, ust + 2.0, 1.0), koyu)
-		var cati := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-7)), Vector3(0, ust + 4.2, arka_z * 0.55)), Vector3(L + 4.0, 0.5, -arka_z * 1.15), _mat(Color(0.82, 0.84, 0.88), 0.55))
+		var cati := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-7)), Vector3(0, ust + 4.2, arka_z * 0.55)), Vector3(L + 4.0, 0.5, -arka_z * 1.15), _mat(Color(0.32, 0.34, 0.38), 0.75))
 		# çatı gölgesi gerçek zamanlı hesaplanmaz (istem: önceden pişirilir) → çim gölgelendiricisinde güneş açısından
 		cati.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 18):   # çatı direkleri (arka sırada, görüşü kapatmaz)
