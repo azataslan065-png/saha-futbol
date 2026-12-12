@@ -11,6 +11,8 @@ var basili := {}                  # ad → bool
 var bas := {}                     # ad → bu karede basıldı (tek seferlik)
 var birak := {}                   # ad → bu karede bırakıldı + basılı kalma süresi
 var sure := {}                    # ad → basılı kalma süresi
+var cift := {}                    # ad → çift dokunuş (ör. plase şut)
+var _son_bas := {}                # ad → son basış zamanı (ms)
 var _cubuk_parmak := -1
 var _cubuk_merkez := Vector2.ZERO
 var _cubuk_uc := Vector2.ZERO
@@ -60,12 +62,16 @@ func _input(e: InputEvent):
 			else: _birak(harita[e.keycode])
 
 func _bas(ad: String):
+	var simdi := Time.get_ticks_msec()
+	cift[ad] = simdi - _son_bas.get(ad, -9999) < 300
+	_son_bas[ad] = simdi
 	basili[ad] = true; bas[ad] = true; sure[ad] = 0.0
 func _birak(ad: String):
 	basili[ad] = false; birak[ad] = sure[ad]
 
 # Oyun her fizik karesinin sonunda çağırır: tek seferlik olaylar temizlenir.
 func kare_bitti():
+	if not birak.is_empty(): cift.clear()
 	bas.clear(); birak.clear()
 
 func _process(dt):

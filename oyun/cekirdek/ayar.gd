@@ -10,6 +10,7 @@ const KALE_YUK := 2.44
 var kalite := "orta"
 var dusuk_performans := false
 var ag_golgesi := true
+var kos_cubukla := true      # çubuk sonuna kadar itilince koş (oyun kolu/ayar)
 
 func _ready():
 	for a in OS.get_cmdline_user_args():

@@ -21,7 +21,11 @@ Kural: Eski godot/ denemesinden ve eski SAHA'dan kod, grafik, model ALINMAZ. Her
       top.gdshader (panel), test: araclar/top_testi.gd. Top sürme: adım olayına bağlı dokunuş (mac.gd _adim).
 - [~] 6. Kontroller (arayuz/dokunmatik.gd: çubuk, ŞUT güç, PAS, ORTA, KOŞ; topsuz KAY/BASKI/DEĞİŞ) + yayın kamerası (ana.gd)
 - [~] 7. Yapay zekâ ilk sürüm (mac/mac.gd: şekil kayması, 1. ve 2. baskı, topla karar, kaleci plonjon/tutma)
-- [~] 8. Kurallar ilk sürüm: gol, taç/korner/kale vuruşu yazısı + basit yeniden başlatma, süre 1'–90'
+- [x] 8. Kurallar: faul (kayma zamanlaması/açısı, adama müdahale), sarı/kırmızı/ikinci sarı (oyundan çıkar), avantaj,
+      ofsayt (pas anında sondan ikinci savunmacı + top), serbest vuruş + baraj, korner, penaltı, taç, kale vuruşu,
+      uzatma (ölü süreden), devre arası + taraf değişimi, istatistik + olay günlüğü. Duran top kamerası.
+      Simülasyon: araclar/mac_simulasyon.gd (rapor: dokumanlar/mac_simulasyonu.txt). Kök neden düzeltmesi: top elindeki
+      kaleci, dağıtım yerine konumlanma YZ'sine giriyordu → topu sonsuza kadar tutuyordu.
 - KULLANICI (22:59): "Prompt'taki her şeyi ekle" → kalan bütün maddeler sırayla eklenecek.
 - [ ] 9. Stadyum/taraftar/gece/hava · [ ] 10. Menüler/Firebase · [ ] 11. Lig/arkadaş/takım/antrenman · [ ] 12. Ses/tekrar/bildirim
 - [ ] 13. CI: oyun-apk.yml → "oyun-test" sürümü

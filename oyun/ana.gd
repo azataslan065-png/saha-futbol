@@ -15,6 +15,7 @@ var saha
 var isik
 var kamera: Camera3D
 var odak := Vector3.ZERO
+var golge_odak := Vector3.ZERO   # en keskin gölge diliminin odağı (kameranın baktığı yer)
 var oyuncular: Array = []
 var top: Node3D
 var kontrol: Futbolcu
@@ -50,6 +51,7 @@ func _ready():
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
 
 var mac: Mac
+var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 
 func _takimlar():
 	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
@@ -73,7 +75,9 @@ func _takimlar():
 	hm.emission = Color(1, 0.8, 0.1); hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halka.material_override = hm; halka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(halka)
-	mac = Mac.new(); mac.name = "Mac"; add_child(mac)
+	mac = Mac.new(); mac.name = "Mac"
+	mac.yapay_ev = has_meta("yapay_ev")
+	add_child(mac)
 	mac.kur(self, ev, dep, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
 	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)
@@ -85,20 +89,38 @@ func _physics_process(dt: float):
 		var p: Vector3 = o.position
 		o.position = Vector3(clampf(p.x, -57.0, 57.0), 0.0, clampf(p.z, -39.0, 39.0))
 	kontrol = mac.kontrol
-	var p := kontrol.position
+	halka.visible = kontrol != null
+	var p := kontrol.position if kontrol else top.position
 	halka.position = Vector3(p.x, 0.02, p.z)
-	# yayın kamerası: sahanın yan tarafından, 17 m yükseklikten, topu yumuşak takip eder, hücum yönünde önden boşluk
+	_kamera(dt)
+
+# Kamera (istem §7.1): yayın kamerası sahanın yanından 16–18 m yükseklikten, topu yumuşak takip eder, hücum yönünde
+# önden boşluk bırakır; top kameraya yakın taç çizgisine gelince geri çekilip yükselir (top ve oyuncular görünür kalır).
+# Duran toplarda (serbest vuruş, korner, penaltı) topun arkasından kaleye bakan ayrı açı. Sarsıntı yok.
+func _kamera(dt: float):
 	var b := top.position
-	var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
-	odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
-	# top kameraya yakın taç çizgisine yaklaşınca kamera geri çekilir (top ve oyuncular görünür kalır)
-	var geri := clampf((b.z - 18.0) * 0.6, 0.0, 10.0)
-	var yer := Vector3(odak.x * 0.95, 17.0 + geri * 0.35, 34.0 + odak.z * 0.25 + geri)
+	var yer: Vector3; var bak: Vector3
+	var d: Dictionary = mac.duran if mac.durum == "duran" else {}
+	if d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
+		var kale: Vector3 = mac._kale(d.takim)
+		var yon := (kale - b); yon.y = 0; yon = yon.normalized()
+		yer = b - yon * (11.0 if d.tur != "korner" else 8.0) + Vector3(0, 4.5, 0) + yon.cross(Vector3.UP) * 2.0
+		bak = b + yon * 12.0
+		kamera.fov = lerpf(kamera.fov, 48.0, clampf(2.0 * dt, 0.0, 1.0))
+	else:
+		var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
+		odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
+		var geri := clampf((b.z - 16.0) * 0.5, 0.0, 9.0)
+		yer = Vector3(odak.x * 0.95, 17.0 + geri * 0.6, minf(34.0 + odak.z * 0.25 + geri * 0.4, 41.0))
+		bak = Vector3(odak.x, 0.0, lerpf(odak.z - 2.0, b.z - 4.0, geri / 9.0))
+		kamera.fov = lerpf(kamera.fov, 34.0 + geri * 0.9, clampf(2.0 * dt, 0.0, 1.0))
 	kamera.position = kamera.position.lerp(yer, clampf(3.0 * dt, 0.0, 1.0))
-	kamera.look_at(Vector3(odak.x, 0.0, odak.z - 2.0 + geri * 0.3))
+	var hedef_t := kamera.global_transform.looking_at(bak, Vector3.UP)
+	kamera.global_transform.basis = kamera.global_transform.basis.slerp(hedef_t.basis, clampf(4.0 * dt, 0.0, 1.0)).orthonormalized()
+	golge_odak = Vector3(bak.x, 0, bak.z)
 
 func _process(_dt: float):
-	isik.odakla(kamera, odak)
+	isik.odakla(kamera, golge_odak if mac else odak)
 	isik.temas_guncelle(oyuncular, top)
 	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()
 	if mac and stadyum:

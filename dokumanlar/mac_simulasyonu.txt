@@ -1,0 +1,40 @@
+Tam maç simülasyonu (1 oyun dakikası = 10.0 sn, 57464 kare)
+Skor: EV 4 - 1 DEP
+pas         EV 231   DEP 239
+pas_isabet  EV 100   DEP  95
+sut         EV  31   DEP  18
+isabetli    EV  11   DEP   5
+kurtaris    EV   8   DEP  15
+gol         EV   4   DEP   1
+faul        EV   7   DEP   9
+sari        EV   0   DEP   1
+kirmizi     EV   0   DEP   0
+ofsayt      EV   0   DEP   0
+korner      EV   0   DEP   0
+hakimiyet   EV  47%  DEP  52%
+1. devre sahiplik EV/DEP kare: [5636, 7100] · 2. devre: [6971, 6673]
+Olaylar:
+  3' faul DEP Oyuncu_Dep_11
+  4' faul DEP Oyuncu_Dep_11
+  9' faul EV Oyuncu_Ev_10
+  9' faul EV Oyuncu_Ev_11
+  15' faul EV Oyuncu_Ev_11
+  16' faul EV Oyuncu_Ev_10
+  28' gol DEP Oyuncu_Dep_11
+  30' faul DEP Oyuncu_Dep_10
+  30' faul DEP Oyuncu_Dep_11
+  30' sari DEP Oyuncu_Dep_11
+  33' gol EV Oyuncu_Ev_10
+  43' gol EV Oyuncu_Ev_11
+  46' devre_arasi  
+  51' faul EV Oyuncu_Ev_10
+  58' gol EV Oyuncu_Ev_10
+  58' faul DEP Oyuncu_Dep_10
+  59' faul DEP Oyuncu_Dep_10
+  68' gol EV Oyuncu_Ev_10
+  70' faul EV Oyuncu_Ev_11
+  71' faul DEP Oyuncu_Dep_11
+  76' faul DEP Oyuncu_Dep_10
+  78' faul EV Oyuncu_Ev_10
+  85' faul DEP Oyuncu_Dep_11
+  91' mac_sonu  
