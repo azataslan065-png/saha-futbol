@@ -1,0 +1,86 @@
+# SAHA FUTBOL — ana sahne (test sürümü): saha, kaleler, ışık, 22 futbolcu, yönetilen oyuncu, yayın kamerası.
+# Top, yapay zekâ, kurallar ve menüler sonraki adımlarda (bkz. ../DEVAM.md).
+extends Node3D
+const Saha = preload("res://dunya/saha.gd")
+const Isik = preload("res://dunya/isik.gd")
+const Dokunmatik = preload("res://arayuz/dokunmatik.gd")
+
+# 4-4-2, kendi kalesi x = -52.5 olan takım için (hücum +x)
+const DIZILIS := [Vector3(-50, 0, 0), Vector3(-36, 0, -20), Vector3(-38, 0, -7), Vector3(-38, 0, 7), Vector3(-36, 0, 20),
+	Vector3(-20, 0, -22), Vector3(-22, 0, -7), Vector3(-22, 0, 7), Vector3(-20, 0, 22), Vector3(-6, 0, -6), Vector3(-6, 0, 6)]
+
+var saha
+var isik
+var kamera: Camera3D
+var odak := Vector3.ZERO
+var oyuncular: Array = []
+var top: Node3D
+var kontrol: Futbolcu
+var dokunmatik
+var halka: MeshInstance3D
+var test_modu := false          # araclar/ betikleri sahneyi kendisi kurar
+
+func _ready():
+	var arg := OS.get_cmdline_user_args()
+	test_modu = not arg.has("--oyna") and (arg.size() > 0 or get_tree().current_scene != self)
+	isik = Isik.new(); isik.name = "Isik"; add_child(isik); isik.kur("gunduz")
+	saha = Saha.new(); saha.name = "Saha"; add_child(saha); saha.kur()
+	isik.zemin_mat = saha.zemin_mat
+	kamera = Camera3D.new(); kamera.name = "Kamera"; kamera.fov = 34.0; kamera.near = 0.2; kamera.far = 500.0
+	add_child(kamera); kamera.current = true
+	kamera.position = Vector3(0, 17, 40); kamera.look_at(Vector3.ZERO)
+	if test_modu: return
+	_takimlar()
+	var cl := CanvasLayer.new(); add_child(cl)
+	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
+
+var mac: Mac
+
+func _takimlar():
+	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
+		-1: [Color(0.1, 0.25, 0.8), Color(0.95, 0.85, 0.1), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95)]}
+	var kaleci := {1: [Color(0.1, 0.75, 0.3), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.75, 0.3)],
+		-1: [Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1)]}
+	var ev := []; var dep := []
+	for t in [1, -1]:
+		for i in DIZILIS.size():
+			var o := Futbolcu.new(); o.name = "Oyuncu_%s_%d" % ["Ev" if t == 1 else "Dep", i + 1]
+			add_child(o); o.kur()
+			var r: Array = kaleci[t] if i == 0 else renk[t]
+			o.forma(r[0], r[1], r[2], r[3])
+			oyuncular.append(o)
+			(ev if t == 1 else dep).append(o)
+	top = Top.new(); top.name = "Top"; add_child(top); top.kaleler = saha.kaleler
+	halka = MeshInstance3D.new()
+	var tm := TorusMesh.new(); tm.inner_radius = 0.55; tm.outer_radius = 0.68; tm.rings = 32; tm.ring_segments = 6
+	halka.mesh = tm; halka.scale = Vector3(1, 0.04, 1)
+	var hm := StandardMaterial3D.new(); hm.albedo_color = Color(1, 0.85, 0.15); hm.emission_enabled = true
+	hm.emission = Color(1, 0.8, 0.1); hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halka.material_override = hm; halka.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(halka)
+	mac = Mac.new(); mac.name = "Mac"; add_child(mac)
+	mac.kur(self, ev, dep, top)
+
+func _physics_process(dt: float):
+	if test_modu or mac == null: return
+	mac.adim(dt, dokunmatik)
+	for o in oyuncular:
+		var p: Vector3 = o.position
+		o.position = Vector3(clampf(p.x, -57.0, 57.0), 0.0, clampf(p.z, -39.0, 39.0))
+	kontrol = mac.kontrol
+	var p := kontrol.position
+	halka.position = Vector3(p.x, 0.02, p.z)
+	# yayın kamerası: sahanın yan tarafından, 17 m yükseklikten, topu yumuşak takip eder, hücum yönünde önden boşluk
+	var b := top.position
+	var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
+	odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
+	# top kameraya yakın taç çizgisine yaklaşınca kamera geri çekilir (top ve oyuncular görünür kalır)
+	var geri := clampf((b.z - 18.0) * 0.6, 0.0, 10.0)
+	var yer := Vector3(odak.x * 0.95, 17.0 + geri * 0.35, 34.0 + odak.z * 0.25 + geri)
+	kamera.position = kamera.position.lerp(yer, clampf(3.0 * dt, 0.0, 1.0))
+	kamera.look_at(Vector3(odak.x, 0.0, odak.z - 2.0 + geri * 0.3))
+
+func _process(_dt: float):
+	isik.odakla(kamera, odak)
+	isik.temas_guncelle(oyuncular, top)
+	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()

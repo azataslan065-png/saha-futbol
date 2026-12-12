@@ -1,0 +1,65 @@
+# SAHA FUTBOL (sıfırdan, oyun/ klasörü) → Android TEST APK.
+# Kural: test APK'ları GitHub'da herkese açık yayımlanmaz → yalnız iş çıktısı (artifact, 7 gün) olarak saklanır;
+# kullanıcıya sohbette / Uygulama Merkezi üzerinden ulaştırılır. Kök sürüme onaysız geçilmez.
+name: SAHA FUTBOL test APK
+on:
+  push:
+    branches: [main]
+    paths: [oyun/**, .github/workflows/oyun-apk.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GODOT_SURUM: 4.6.1-stable
+      GODOT_SABLON: 4.6.1.stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Godot ve şablonlar
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_linux.x86_64.zip"
+          unzip -q g.zip && mv "Godot_v${GODOT_SURUM}_linux.x86_64" godot && chmod +x godot
+          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
+          unzip -q -j t.tpz 'templates/android_*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
+      - name: İmza ve SDK ayarı
+        run: |
+          keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.6.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          sed -i 's/^ *//' "$HOME/.config/godot/editor_settings-4.6.tres"
+      - name: Derle
+        run: |
+          cd oyun
+          mkdir -p build
+          "$RUNNER_TEMP/godot" --headless --import || true
+          "$RUNNER_TEMP/godot" --headless --export-debug "Android" build/SAHA-Futbol-Test.apk > ../derle.log 2>&1 || true
+          grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -40
+          ls -la build
+          test -f build/SAHA-Futbol-Test.apk
+      - name: Eski herkese açık test sürümünü kaldır
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete oyun-test --yes --cleanup-tag 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAHA-Futbol-Test
+          path: oyun/build/SAHA-Futbol-Test.apk
+          retention-days: 7
