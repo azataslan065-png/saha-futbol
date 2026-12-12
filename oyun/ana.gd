@@ -30,10 +30,18 @@ var stadyum
 var hava
 var saat := "gunduz"            # gunduz · aksam · gece
 var hava_turu := "gunesli"      # gunesli · bulutlu · yagmur · kar
+var _tribun_patlama := 0.0
 
 func _ready():
 	var arg := OS.get_cmdline_user_args()
 	test_modu = not arg.has("--oyna") and (arg.size() > 0 or get_tree().current_scene != self)
+	# menüden gelen maç parametreleri
+	if not test_modu:
+		saat = Ayar.mac.get("saat", Ayar.saat) if Ayar.mac.get("saat", "") != "" else Ayar.saat
+		var hv: String = Ayar.mac.get("hava", Ayar.hava)
+		if hv == "" or hv == "rastgele": hv = ["gunesli", "gunesli", "bulutlu", "yagmur", "kar"][randi() % 5]
+		hava_turu = hv
+		kamera_turu = Ayar.kamera if Ayar.kamera != "dikey" else "yayin"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--saat="): saat = a.trim_prefix("--saat=")
 		if a.begins_with("--hava="): hava_turu = a.trim_prefix("--hava=")
@@ -58,6 +66,12 @@ func _ready():
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
 	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
 	mac.olay.connect(func(tur, _v): if tur == "devre_arasi" and not mac.yapay_ev: menu.ac(true))
+	# sesler (§7.7): düdük, direk, ağ, tribün tepkisi
+	mac.olay.connect(func(tur, _v):
+		if tur in ["faul", "ofsayt", "devre_arasi", "mac_sonu", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
+		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0)
+	top.direge_carpti.connect(func(g): Ses.cal("direk", clampf(g / 15.0, 0.2, 1.0)); _tribun_patlama = maxf(_tribun_patlama, 0.6))
+	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal("vurus", clampf(g / 20.0, 0.1, 0.5)))
 
 var mac: Mac
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
@@ -132,7 +146,7 @@ func _kamera(dt: float):
 		bak = kontrol.position + ileri * 6.0
 		kamera.fov = lerpf(kamera.fov, 55.0, clampf(2.0 * dt, 0.0, 1.0))
 	else:
-		var yuk: float = {"yayin": 17.0, "genis": 24.0, "yakin": 11.5}.get(kamera_turu, 17.0)
+		var yuk: float = {"yayin": 17.0, "genis": 24.0, "yakin": 11.5}.get(kamera_turu, 17.0) * (1.0 + 0.3 * Ayar.kamera_yukseklik) * (1.0 - 0.25 * Ayar.kamera_yakinlik)
 		var aci: float = {"yayin": 34.0, "genis": 42.0, "yakin": 30.0}.get(kamera_turu, 34.0)
 		var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
 		odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
@@ -147,6 +161,10 @@ func _kamera(dt: float):
 
 func _process(_dt: float):
 	isik.odakla(kamera, golge_odak if mac else odak)
+	if mac and not test_modu:
+		_tribun_patlama = maxf(0.0, _tribun_patlama - _dt * 0.25)
+		Ses.ugultu(maxf(smoothstep(25.0, 50.0, absf(top.position.x)) * 0.6, _tribun_patlama))
+	if dokunmatik: dokunmatik.fps_gizli = not Ayar.fps_goster
 	isik.temas_guncelle(oyuncular, top)
 	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()
 	if mac and stadyum:
@@ -169,5 +187,6 @@ func taktik_on_ayar(i: int):
 		dokunmatik.bilgi("TAKTİK %d KAYDEDİLDİ" % (i + 1), 1.5)
 
 func ust_menu():
-	# ana menü eklenince oraya döner; şimdilik maçı baştan başlatır
-	get_tree().reload_current_scene()
+	get_tree().paused = false
+	Ses.ugultu_kapat()
+	get_tree().change_scene_to_file("res://menu.tscn")

@@ -48,3 +48,9 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - Kullanıcı (12 Ara 19:03–19:05): mevcut oyun geliştirilmiyor; grafik/görüntü dahil HER ŞEY sıfırdan. Eski godot/ ve oyuncu.glb kullanılmaz.
 - Model/animasyon kaynağı kararı: Quaternius CC0.
 - Ekran görüntüsü: xvfb + lavapipe Vulkan (/tmp/cek.sh), ayak testi: --fixed-fps 60.
+
+## 2026-12-13
+- [x] Giriş ekranı (§5): canlı 3D sahne, başlık parlaması, "Başlamak için dokun", ad/avatar/SL, ≡ hesap menüsü, bakım modu, zorunlu güncelleme, tanıtım, takım seçimi, bildirim izni, günlük ödül, zayıf cihazda düşük performans önerisi.
+- [x] Ana menü (§6): Lig · Arkadaş maçı · Takım · Antrenman · Ayarlar sekmeleri; Ayarlar kalıcı (user://ayarlar.cfg). Maç → menüye dönüş.
+- [x] Sunucu autoload (Firebase REST, test/ öneki; varliklar/firebase.json yoksa çevrimdışı). Ses autoload (kayıt yoksa sentez düdük/vuruş/direk/ağ, tribün uğultusu).
+- [ ] Sıradaki: firebase.json + kurallar, lig maçı sonucunu yazma, transfer/forma editörü ekranları, antrenman modlarının oyun içi kuralları, tekrar + maç sonu ekranı.

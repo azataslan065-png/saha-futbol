@@ -1,0 +1,94 @@
+# Ses (autoload "Ses", istem §7.7): efektler, tribün uğultusu, tuş sesi, müzik. Kayıtlı ses dosyası yoksa sessiz geçer
+# (spiker ve yorumcu yalnız kayıtlı gerçek insan sesiyle konuşur). Efektler varliklar/ses/ altındaki kayıtlardan çalınır;
+# kayıt yoksa kısa sentez (düdük, vuruş, direk) üretilir. Kayıtlar ileride Yönetim Paneli'nden gelir.
+extends Node
+
+var _oynaticilar: Array[AudioStreamPlayer] = []
+var _ugultu: AudioStreamPlayer
+var _muzik: AudioStreamPlayer
+var _sentez := {}
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 8:
+		var p := AudioStreamPlayer.new(); add_child(p); _oynaticilar.append(p)
+	_ugultu = AudioStreamPlayer.new(); add_child(_ugultu)
+	_muzik = AudioStreamPlayer.new(); add_child(_muzik)
+	_sentez["duduk"] = _ton([[2900.0, 0.18], [0.0, 0.05], [2900.0, 0.5]], 0.35, true)
+	_sentez["vurus"] = _gurultu(0.06, 0.8, 400.0)
+	_sentez["direk"] = _ton([[1250.0, 0.35]], 0.4, false, 7.0)
+	_sentez["ag"] = _gurultu(0.25, 0.35, 1800.0)
+	_sentez["tus"] = _ton([[1500.0, 0.03]], 0.2, false, 30.0)
+	_ugultu.stream = _ugultu_uret()
+	_ugultu.volume_db = -60.0
+
+func _acik(tur: String) -> bool: return Ayar.ses.get("tum", true) and Ayar.ses.get(tur, true)
+
+func cal(ad: String, guc := 1.0, tur := "efekt"):
+	if not _acik(tur): return
+	var s: AudioStream = _kayit(ad)
+	if s == null: s = _sentez.get(ad)
+	if s == null: return
+	for p in _oynaticilar:
+		if not p.playing:
+			p.stream = s; p.volume_db = linear_to_db(clampf(guc, 0.05, 1.2)); p.play(); return
+
+func tus(): cal("tus", 0.5, "tus")
+
+# Tribün uğultusu: pozisyona göre yükselir (0..1)
+func ugultu(seviye: float):
+	if not _acik("efekt"): _ugultu.stop(); return
+	if not _ugultu.playing: _ugultu.play()
+	_ugultu.volume_db = lerpf(_ugultu.volume_db, linear_to_db(0.12 + 0.5 * clampf(seviye, 0.0, 1.0)), 0.05)
+
+func ugultu_kapat(): _ugultu.stop()
+
+func muzik(acik: bool):
+	if not acik or not _acik("muzik"): _muzik.stop(); return
+	var s := _kayit("menu_muzigi")
+	if s and not _muzik.playing: _muzik.stream = s; _muzik.volume_db = linear_to_db(Ayar.muzik_duzey); _muzik.play()
+
+func _kayit(ad: String) -> AudioStream:
+	for uz in ["ogg", "mp3", "wav"]:
+		var y := "res://varliklar/ses/%s.%s" % [ad, uz]
+		if ResourceLoader.exists(y): return load(y)
+	var u := "user://ses/%s.ogg" % ad              # Yönetim Paneli'nden indirilen kayıtlar
+	if FileAccess.file_exists(u): return AudioStreamOggVorbis.load_from_file(u)
+	return null
+
+# ── basit sentez (kayıt yokken) ──
+func _ton(parcalar: Array, duzey: float, titresim := false, sonum := 4.0) -> AudioStreamWAV:
+	var hz := 22050; var veri := PackedByteArray()
+	for p in parcalar:
+		var n := int(p[1] * hz)
+		for i in n:
+			var t := float(i) / hz
+			var f: float = p[0] * (1.0 + (0.04 * sin(t * 2.0 * PI * 28.0) if titresim else 0.0))
+			var v := sin(t * TAU * f) * duzey * exp(-t * sonum * (0.0 if titresim else 1.0)) if p[0] > 0.0 else 0.0
+			veri.append_array(_s16(v))
+	return _wav(veri, hz)
+
+func _gurultu(sure: float, duzey: float, kesim: float) -> AudioStreamWAV:
+	var hz := 22050; var veri := PackedByteArray(); var onceki := 0.0
+	var a := clampf(kesim / hz * TAU, 0.0, 1.0)
+	for i in int(sure * hz):
+		onceki = lerpf(onceki, randf_range(-1, 1), a)
+		veri.append_array(_s16(onceki * duzey * exp(-float(i) / hz * 18.0)))
+	return _wav(veri, hz)
+
+func _ugultu_uret() -> AudioStreamWAV:
+	var hz := 22050; var veri := PackedByteArray(); var a := 0.0; var b := 0.0
+	for i in hz * 4:
+		a = lerpf(a, randf_range(-1, 1), 0.02); b = lerpf(b, randf_range(-1, 1), 0.2)
+		var t := float(i) / hz
+		veri.append_array(_s16((a * 0.8 + b * 0.15) * (0.8 + 0.2 * sin(t * 1.3))))
+	var w := _wav(veri, hz); w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = hz * 4
+	return w
+
+func _s16(v: float) -> PackedByteArray:
+	var x := clampi(int(v * 32767.0), -32768, 32767)
+	return PackedByteArray([x & 0xFF, (x >> 8) & 0xFF])
+
+func _wav(veri: PackedByteArray, hz: int) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = hz; w.stereo = false; w.data = veri
+	return w

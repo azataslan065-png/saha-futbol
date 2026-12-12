@@ -1,0 +1,243 @@
+# İlk açılış ve giriş ekranı (istem §5):
+#  - Tam ekran giriş görseli: canlı 3D sahne (stadyum, turuncu formalı topla koşan futbolcu) + "SAHA FUTBOL" yazısı,
+#    hafif kamera kaydırma ve ışık parlaması. (Admin görseli değiştirince varliklar/giris_gorseli.png gösterilir.)
+#  - "Başlamak için dokun", kayıtlı kullanıcının adı ve avatarı; ana ekranda giriş düğmesi yok, bir dokunuş yeter.
+#  - İsim/şifre ve Google hesabı cihazda bir kez; hesap ayarları sağ alttaki üç çizgili menüde.
+#  - Bağlantı hatası, BAKIM MODU, zorunlu güncelleme, ilk girişte tanıtım + "Takımını seç" + bildirim izni,
+#    günlük giriş ödülü (SL), zayıf cihazda "Düşük performans modu" önerisi.
+extends Node3D
+
+const Isik = preload("res://dunya/isik.gd")
+const Saha = preload("res://dunya/saha.gd")
+const Stadyum = preload("res://dunya/stadyum.gd")
+
+var kamera: Camera3D
+var oyuncu: Futbolcu
+var top: Top
+var isik
+var ui: Control
+var _ipucu: Label
+var _baslik: Label
+var _parilti: ColorRect
+var _t := 0.0
+var _hazir := false
+var _durum := {}
+var _katman: Control
+
+func _ready():
+	isik = Isik.new(); add_child(isik); isik.kur("aksam")
+	var saha = Saha.new(); add_child(saha); saha.kur(); isik.zemin_mat = saha.zemin_mat
+	var st = Stadyum.new(); add_child(st); st.kur(Color(0.95, 0.45, 0.08), Color(0.1, 0.25, 0.8))
+	oyuncu = Futbolcu.new(); add_child(oyuncu); oyuncu.kur()
+	oyuncu.forma(Color(0.98, 0.5, 0.08), Color(0.1, 0.1, 0.12), Color(0.1, 0.1, 0.12), Color(0.98, 0.5, 0.08))
+	oyuncu.kimlik({"no": 10, "soyad": "SAHA"}, Color(0.08, 0.08, 0.1))
+	top = Top.new(); add_child(top)
+	kamera = Camera3D.new(); kamera.fov = 38; add_child(kamera); kamera.current = true
+	_ui_kur()
+	Ses.muzik(true)
+	_baslat()
+
+func _ui_kur():
+	var cl := CanvasLayer.new(); add_child(cl)
+	ui = Control.new(); cl.add_child(ui); ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# alt karartma
+	var alt := TextureRect.new()
+	var g := GradientTexture2D.new(); var gr := Gradient.new()
+	gr.set_color(0, Color(0, 0, 0, 0)); gr.set_color(1, Color(0, 0, 0, 0.75)); g.gradient = gr
+	g.fill_from = Vector2(0, 0); g.fill_to = Vector2(0, 1)
+	alt.texture = g; alt.stretch_mode = TextureRect.STRETCH_SCALE
+	ui.add_child(alt); alt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	alt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# başlık
+	_baslik = Tema.etiket("SAHA FUTBOL", 96, Color(1, 1, 1))
+	_baslik.add_theme_color_override("font_outline_color", Color(0.98, 0.5, 0.08))
+	_baslik.add_theme_constant_override("outline_size", 10)
+	_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(_baslik); _baslik.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_baslik.position.y = 70; _baslik.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# ışık parlaması (başlığın üzerinden geçen parlak şerit)
+	_parilti = ColorRect.new(); _parilti.color = Color(1, 1, 1, 0.0); _parilti.size = Vector2(60, 140)
+	_parilti.rotation = 0.35; _parilti.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := CanvasItemMaterial.new(); mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; _parilti.material = mat
+	ui.add_child(_parilti)
+	# ipucu
+	_ipucu = Tema.etiket("Başlamak için dokun", 30)
+	_ipucu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(_ipucu); _ipucu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_ipucu.position.y -= 80; _ipucu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# kullanıcı adı + avatar (sol üst)
+	var kul := HBoxContainer.new(); kul.position = Vector2(28, 24); ui.add_child(kul)
+	kul.add_theme_constant_override("separation", 12)
+	var av := Panel.new(); av.custom_minimum_size = Vector2(56, 56)
+	av.add_theme_stylebox_override("panel", Tema.kutu_stil(Tema.VURGU, 28))
+	var bas_harf := Tema.etiket(_bas_harf(), 28, Color(0.05, 0.05, 0.05)); bas_harf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bas_harf.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	av.add_child(bas_harf); bas_harf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	kul.add_child(av)
+	var ad_l := Tema.etiket(Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir", 28); kul.add_child(ad_l)
+	var sl := Tema.etiket("%d SL" % int(Ayar.profil.sl), 22, Tema.VURGU); kul.add_child(sl)
+	# sürüm (sağ üst)
+	var surum := Tema.etiket("Sürüm %s · TEST" % Ayar.SURUM, 18, Tema.SOLUK)
+	ui.add_child(surum); surum.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); surum.position += Vector2(-280, 24)
+	# üç çizgili menü (sağ alt)
+	var men := Tema.dugme("≡", _hesap_menusu); men.custom_minimum_size = Vector2(70, 70)
+	men.add_theme_font_size_override("font_size", 40)
+	ui.add_child(men); men.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); men.position += Vector2(-100, -100)
+
+func _bas_harf() -> String:
+	var a: String = Ayar.profil.ad
+	return a.substr(0, 1).to_upper() if a != "" else "?"
+
+func _baslat():
+	_ipucu.text = "Bağlanıyor…"
+	_durum = await Sunucu.acilis_durumu()
+	if not _durum.baglanti:
+		_ipucu.text = "Bağlantı sorunu, tekrar dokun"; _hazir = true; return
+	if _durum.zorunlu_guncelleme:
+		_bilgi_katmani("Güncelleme gerekli", "Yeni sürüm (%s) yayımlandı. Devam etmek için uygulamayı Uygulama Merkezi'nden güncelle." % _durum.son_surum, [])
+		return
+	if _durum.bakim and not _durum.izinli:
+		_bakim(); return
+	_ipucu.text = "Başlamak için dokun"
+	_hazir = true
+
+func _bakim():
+	_bilgi_katmani("Bakım Çalışması", "Oyunda bakım çalışması yapılıyor. Giriş yapılan ad: %s" % (Ayar.profil.ad if Ayar.profil.ad != "" else "—"),
+		[["Tekrar dene", func(): _katman.queue_free(); _baslat()], ["← Giriş ekranına dön", func(): _katman.queue_free(); _ipucu.text = "Bakım sürüyor"]])
+	# izin sonradan verilirse ekran kendiliğinden açılır
+	while is_instance_valid(_katman):
+		await get_tree().create_timer(15.0).timeout
+		var d: Dictionary = await Sunucu.acilis_durumu()
+		if d.izinli or not d.bakim:
+			if is_instance_valid(_katman): _katman.queue_free()
+			_ipucu.text = "Başlamak için dokun"; _hazir = true
+
+func _process(dt: float):
+	_t += dt
+	# topla koşan futbolcu (çember üzerinde), top önünde
+	var r := 16.0; var w := 0.28
+	var a := _t * w
+	var hedef := Vector3(cos(a) * r, 0, sin(a) * r * 0.6)
+	var ileri := Vector3(-sin(a), 0, cos(a) * 0.6).normalized()
+	oyuncu.sur((hedef - oyuncu.position) * 2.0 + ileri * 5.0, dt)
+	top.position = oyuncu.position + oyuncu.global_transform.basis.z * (0.9 + 0.3 * sin(_t * 6.0)) + Vector3(0, Top.R, 0)
+	# hafif kamera kaydırma
+	var k := oyuncu.position + Vector3(6.0 * cos(_t * 0.1) - 4.0, 2.2, 9.0 + 1.5 * sin(_t * 0.13))
+	kamera.position = kamera.position.lerp(k, clampf(dt * 1.5, 0.0, 1.0))
+	kamera.look_at(oyuncu.position + Vector3(0, 1.1, 0))
+	isik.odakla(kamera, oyuncu.position)
+	# yazı ışık parlaması ve ipucu yanıp sönmesi
+	var bs := _baslik.get_global_rect()
+	var p := fmod(_t * 0.45, 1.6)
+	_parilti.position = Vector2(bs.position.x - 80 + p * (bs.size.x + 160), bs.position.y - 20)
+	_parilti.color = Color(1, 0.95, 0.8, 0.35 * clampf(1.0 - absf(p - 0.6), 0.0, 1.0))
+	_ipucu.modulate.a = 0.55 + 0.45 * sin(_t * 3.0)
+
+func _unhandled_input(e: InputEvent):
+	if not _hazir or is_instance_valid(_katman): return
+	if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed):
+		if _ipucu.text.begins_with("Bağlantı"): _hazir = false; _baslat(); return
+		_hazir = false
+		_dokunuldu()
+
+func _dokunuldu():
+	Ses.tus()
+	if Ayar.profil.ad == "":
+		await _isim_sor()
+	if Ayar.profil.ilk_giris:
+		await _tanitim()
+		await _takim_sec()
+		_bildirim_izni()
+		Ayar.profil.ilk_giris = false; Ayar.kaydet()
+		if Ayar.zayif_cihaz() and Ayar.kalite != "dusuk": await _dusuk_mod_onerisi()
+	await _gunluk_odul()
+	get_tree().change_scene_to_file("res://menu.tscn")
+
+# ───────── katmanlar ─────────
+func _bilgi_katmani(baslik: String, metin: String, dugmeler: Array) -> VBoxContainer:
+	_katman = ColorRect.new(); (_katman as ColorRect).color = Color(0.02, 0.03, 0.05, 0.86)
+	ui.add_child(_katman); _katman.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); p.custom_minimum_size = Vector2(760, 0)
+	_katman.add_child(p); p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
+	var b := Tema.etiket(baslik, 36, Tema.VURGU); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(b)
+	if metin != "":
+		var m := Tema.etiket(metin, 24, Tema.YAZI, true); m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(m)
+	for d in dugmeler: v.add_child(Tema.dugme(d[0], d[1], d == dugmeler[0]))
+	return v
+
+func _isim_sor() -> void:
+	var v := _bilgi_katmani("Hoş geldin!", "Adını ve şifreni bir kez gir; bu cihazda bir daha sorulmaz.", [])
+	var ad := LineEdit.new(); ad.placeholder_text = "Adın"; ad.add_theme_font_size_override("font_size", 26); ad.custom_minimum_size = Vector2(0, 56)
+	var sf := LineEdit.new(); sf.placeholder_text = "Şifre"; sf.secret = true; sf.add_theme_font_size_override("font_size", 26); sf.custom_minimum_size = Vector2(0, 56)
+	v.add_child(ad); v.add_child(sf)
+	var hata := Tema.etiket("", 20, Tema.KIRMIZI); v.add_child(hata)
+	var bitti := [false]
+	v.add_child(Tema.dugme("Devam", func():
+		if ad.text.strip_edges().length() < 2: hata.text = "Ad en az 2 harf olmalı"; return
+		var ok: bool = await Sunucu.giris(ad.text.strip_edges(), sf.text, true) or await Sunucu.giris(ad.text.strip_edges(), sf.text)
+		if not ok: hata.text = "Giriş yapılamadı (bağlantı ya da şifre)"; return
+		Ayar.profil.ad = ad.text.strip_edges(); Ayar.profil.kimlik = Sunucu.kullanici_id; Ayar.kaydet(); bitti[0] = true, true))
+	while not bitti[0]: await get_tree().process_frame
+	_katman.queue_free()
+
+func _tanitim() -> void:
+	var adimlar := [
+		["Hoş geldin, %s!" % Ayar.profil.ad, "SAHA FUTBOL'da kendi takımını kur, ligde kendi maçını oyna, arkadaşlarınla karşılaş."],
+		["Kontroller", "Sol yarıda parmağının değdiği yerde çubuk açılır. Sağda ŞUT (basılı tut: güç), PAS, ORTA ve KOŞ var. Top sende değilken düğmeler KAY, BASKI ve DEĞİŞ olur."],
+		["Lig ve takım", "Takımın düşük güçlü bir kadroyla başlar. Maçlardan SL kazan, transfer piyasasından güçlü oyuncular al."],
+	]
+	var i := [0]; var bitti := [false]
+	var goster := func(): pass
+	goster = func():
+		if is_instance_valid(_katman): _katman.queue_free()
+		var son: bool = i[0] == adimlar.size() - 1
+		_bilgi_katmani(adimlar[i[0]][0], adimlar[i[0]][1], [
+			["Başla ✓" if son else "İleri →", func():
+				if son: bitti[0] = true
+				else: i[0] += 1; goster.call()],
+			["Atla", func(): bitti[0] = true]])
+	goster.call()
+	while not bitti[0]: await get_tree().process_frame
+	_katman.queue_free()
+
+func _takim_sec() -> void:
+	var bitti := [false]
+	var takimlar := ["Azatspor FK", "Fehimspor FK", "Mazlumspor FK", "Naimspor FK"]   # ileride ligden okunur
+	var v := _bilgi_katmani("Takımını seç", "", [])
+	for t in takimlar:
+		v.add_child(Tema.dugme(t, func(): Ayar.profil.takim = t; bitti[0] = true))
+	v.add_child(Tema.dugme("Sonra seç", func(): bitti[0] = true))
+	while not bitti[0]: await get_tree().process_frame
+	_katman.queue_free()
+
+func _bildirim_izni():
+	if OS.get_name() == "Android":
+		OS.request_permission("android.permission.POST_NOTIFICATIONS")
+
+func _dusuk_mod_onerisi() -> void:
+	var bitti := [false]
+	_bilgi_katmani("Düşük performans modu", "Cihazın için düşük performans modu öneriliyor: gölge, taraftar ve çözünürlük azaltılır, oyun daha akıcı olur. Ayarlar'dan istediğin zaman değiştirebilirsin.",
+		[["Aç", func(): Ayar.kalite = "dusuk"; Ayar.kaydet(); bitti[0] = true], ["Şimdi değil", func(): bitti[0] = true]])
+	while not bitti[0]: await get_tree().process_frame
+	_katman.queue_free()
+
+func _gunluk_odul() -> void:
+	var bugun := Time.get_date_string_from_system()
+	if Ayar.profil.son_odul == bugun: return
+	var miktar := 500   # ileride admin belirler
+	Ayar.profil.sl = int(Ayar.profil.sl) + miktar; Ayar.profil.son_odul = bugun; Ayar.kaydet()
+	var bitti := [false]
+	_bilgi_katmani("Günlük giriş ödülü", "+%d SL hesabına eklendi." % miktar, [["Tamam", func(): bitti[0] = true]])
+	while not bitti[0]: await get_tree().process_frame
+	_katman.queue_free()
+
+# ───────── hesap menüsü (≡) ─────────
+func _hesap_menusu():
+	if is_instance_valid(_katman): return
+	_bilgi_katmani("Hesap", "Giriş yapılan ad: %s" % (Ayar.profil.ad if Ayar.profil.ad != "" else "—"), [
+		["İsim / şifre", func(): _katman.queue_free(); await _isim_sor()],
+		["Google hesabını bağla", func(): _katman.queue_free(); _bilgi_katmani("Google", "Google bağlama, Firebase yapılandırması eklenince açılacak.", [["Tamam", func(): _katman.queue_free()]])],
+		["Çıkış", func(): Ayar.profil.ad = ""; Ayar.profil.kimlik = ""; Ayar.kaydet(); get_tree().reload_current_scene()],
+		["Kapat", func(): _katman.queue_free()]])

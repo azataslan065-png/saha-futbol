@@ -37,6 +37,7 @@ func _ready():
 	position.y = R
 
 func vur(v: Vector3, falso := Vector3.ZERO):
+	if v.length() > 6.0 and is_inside_tree() and get_node_or_null("/root/Ses"): get_node("/root/Ses").cal("vurus", clampf(v.length() / 30.0, 0.25, 1.0))
 	hiz = v
 	donus = falso
 	sahip = null

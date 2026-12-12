@@ -18,6 +18,7 @@ var _cubuk_merkez := Vector2.ZERO
 var _cubuk_uc := Vector2.ZERO
 var _parmak := {}                 # dokunma index → düğme adı
 var fps_yazi := ""
+var fps_gizli := false
 signal duraklat_istendi
 var skor_yazi := ""
 var bilgi_yazi := ""
@@ -118,7 +119,7 @@ func _draw():
 	draw_circle(dk, 26, Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(dk + Vector2(-9, -11), Vector2(6, 22)), Color(1, 1, 1))
 	draw_rect(Rect2(dk + Vector2(3, -11), Vector2(6, 22)), Color(1, 1, 1))
-	draw_string(f, Vector2(boy.x - 120, 34), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	if not fps_gizli: draw_string(f, Vector2(boy.x - 120, 34), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	if bilgi_sure > 0.0:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		draw_string(f, Vector2((boy.x - g2) * 0.5, boy.y * 0.3), bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, minf(bilgi_sure, 1.0)))
