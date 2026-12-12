@@ -19,6 +19,8 @@ var _cubuk_uc := Vector2.ZERO
 var _parmak := {}                 # dokunma index → düğme adı
 var fps_yazi := ""
 var fps_gizli := false
+var gizli_dugmeler := false      # tekrar sırasında
+var ruzgar := Vector2.ZERO        # m/s, ekran yönünde (x sağ, y aşağı)
 signal duraklat_istendi
 var skor_yazi := ""
 var bilgi_yazi := ""
@@ -95,11 +97,11 @@ func bilgi(y: String, s := 2.0):
 func _draw():
 	var f := ThemeDB.fallback_font
 	var boy := get_viewport_rect().size
-	if _cubuk_parmak >= 0:
+	if _cubuk_parmak >= 0 and not gizli_dugmeler:
 		draw_circle(_cubuk_merkez, CUBUK_R, Color(1, 1, 1, 0.1))
 		draw_arc(_cubuk_merkez, CUBUK_R, 0, TAU, 48, Color(1, 1, 1, 0.45), 3.0, true)
 		draw_circle(_cubuk_uc, 34.0, Color(1, 1, 1, 0.5))
-	for d in DUGMELER:
+	for d in (DUGMELER if not gizli_dugmeler else []):
 		var m := _merkez(d); var c: Color = d[5]
 		draw_circle(m, d[4], Color(c, 0.55 if basili[d[0]] else 0.28))
 		draw_arc(m, d[4], 0, TAU, 48, Color(c.lightened(0.3), 0.9), 3.5, true)
@@ -114,6 +116,13 @@ func _draw():
 	# skorbord
 	draw_rect(Rect2(16, 12, 300, 40), Color(0.05, 0.08, 0.12, 0.75))
 	draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
+	# rüzgâr oku (yön + km/sa)
+	if ruzgar.length() > 0.3:
+		var rm := Vector2(345, 32); var ry := ruzgar.normalized()
+		draw_circle(rm, 22, Color(0.05, 0.08, 0.12, 0.75))
+		draw_line(rm - ry * 13, rm + ry * 13, Color(0.6, 0.85, 1.0), 3.0, true)
+		draw_colored_polygon(PackedVector2Array([rm + ry * 16, rm + ry * 6 + ry.orthogonal() * 7, rm + ry * 6 - ry.orthogonal() * 7]), Color(0.6, 0.85, 1.0))
+		draw_string(f, rm + Vector2(28, 7), "%d km/sa" % roundi(ruzgar.length() * 3.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85))
 	# duraklat düğmesi
 	var dk := Vector2(boy.x - 180, 32)
 	draw_circle(dk, 26, Color(0, 0, 0, 0.45))

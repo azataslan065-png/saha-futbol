@@ -247,3 +247,7 @@ func _kutu(t: Transform3D, s: Vector3, m: Material, golge := true) -> MeshInstan
 func _dortgen(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3):
 	for p in [a, b, c, a, c, d]:
 		st.set_normal(n); st.add_vertex(p)
+
+# Antrenman: boş stadyum (taraftarlar gizli)
+func bos():
+	for c in find_children("Taraftar*", "MultiMeshInstance3D", true, false): c.visible = false

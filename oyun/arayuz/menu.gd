@@ -130,29 +130,107 @@ func _arkadas():
 # ───────── TAKIM ─────────
 func _takim():
 	_baslik("Takım")
-	var kadro := Kadro.olustur(7)
-	var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 26)
-	for h in ["No", "Oyuncu", "Mevki", "Güç", "Değer"]: g.add_child(Tema.etiket(h, 22, Tema.SOLUK))
-	for o in kadro:
-		g.add_child(Tema.etiket(str(o.no), 22))
-		g.add_child(Tema.etiket("%s %s%s" % [o.ad, o.soyad, "  (K)" if o.get("kaptan", false) else ""], 22))
+	var kadro := Kadro.kullanici()
+	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 24)
+	for h in ["No", "Oyuncu", "Mevki", "Güç", "Hız", "Şut", "Pas"]: g.add_child(Tema.etiket(h, 20, Tema.SOLUK))
+	for i in kadro.size():
+		var o: Dictionary = kadro[i]
+		var renk := Tema.YAZI if i < 11 else Tema.SOLUK
+		g.add_child(Tema.etiket(str(o.no), 22, renk))
+		g.add_child(Tema.etiket("%s %s%s" % [o.ad, o.soyad, "  (K)" if o.get("kaptan", false) else ""], 22, renk))
 		g.add_child(Tema.etiket(o.mevki, 22, Tema.SOLUK))
 		g.add_child(Tema.etiket(str(o.guc), 22, Tema.VURGU))
-		g.add_child(Tema.etiket("%d SL" % (o.guc * o.guc * 4), 22, Tema.SOLUK))
-	icerik.add_child(g)
+		for k in ["hiz", "sut", "pas"]: g.add_child(Tema.etiket(str(o[k]), 22, renk))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
 	for d in [["Transfer piyasası", _transfer], ["Forma düzenle", _forma_duzenle], ["Duran top uzmanları", _uzmanlar], ["Sponsorlar", _sponsorlar]]:
 		var b := Tema.dugme(d[0], d[1], false, 22); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
 	icerik.add_child(h)
+	_not("Gri satırlar yedekler. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler.")
+	icerik.add_child(g)
+
+func _temizle():
+	for c in icerik.get_children(): c.queue_free()
 
 func _transfer():
-	_mesaj("Transfer piyasası", "Güçlü oyuncular SL ile alınır; teklif → kabul/ret akışı lig sunucusu üzerinden yürür. Bakiyen: %d SL" % int(Ayar.profil.sl))
+	_temizle()
+	_baslik("Transfer piyasası")
+	_not("Bakiyen: %d SL · Satın aldığın oyuncu, kadronda aynı mevkideki en zayıf oyuncunun yerine geçer; giden oyuncunun değerinin yarısı hesabına döner. Piyasa her gün yenilenir." % int(Ayar.profil.sl))
+	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 22)
+	for x in ["Oyuncu", "Mevki", "Güç", "Hız", "Şut", "Pas", ""]: g.add_child(Tema.etiket(x, 20, Tema.SOLUK))
+	var alinan: Array = Ayar.profil.get("alinan", [])
+	for o in Kadro.piyasa():
+		var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
+		g.add_child(Tema.etiket("%s %s" % [o.ad, o.soyad], 22))
+		g.add_child(Tema.etiket(o.mevki, 22, Tema.SOLUK))
+		g.add_child(Tema.etiket(str(o.guc), 22, Tema.VURGU))
+		for k in ["hiz", "sut", "pas"]: g.add_child(Tema.etiket(str(o[k]), 22))
+		var fiyat := Kadro.fiyat(o)
+		var b := Tema.dugme("Al · %d SL" % fiyat, func(): _satin_al(o, anahtar), false, 20)
+		b.custom_minimum_size = Vector2(220, 48)
+		b.disabled = alinan.has(anahtar) or int(Ayar.profil.sl) < fiyat
+		if alinan.has(anahtar): b.text = "Alındı"
+		g.add_child(b)
+	icerik.add_child(g)
+	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
+func _satin_al(o: Dictionary, anahtar: String):
+	var kadro := Kadro.kullanici()
+	var en := -1
+	for i in kadro.size():
+		if kadro[i].mevki == o.mevki and (en < 0 or kadro[i].guc < kadro[en].guc): en = i
+	if en < 0:
+		for i in range(1, kadro.size()):
+			if kadro[i].mevki != "K" and (en < 0 or kadro[i].guc < kadro[en].guc): en = i
+	var giden: Dictionary = kadro[en]
+	var yeni := o.duplicate(); yeni.no = giden.no; yeni.kaptan = giden.get("kaptan", false)
+	kadro[en] = yeni
+	Ayar.profil.sl = int(Ayar.profil.sl) - Kadro.fiyat(o) + Kadro.fiyat(giden) / 2
+	var alinan: Array = Ayar.profil.get("alinan", []); alinan.append(anahtar); Ayar.profil["alinan"] = alinan
+	Ayar.profil.kadro = kadro; Ayar.kaydet()
+	Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "alinan": yeni, "giden": giden})
+	_mesaj("Transfer tamam", "%s %s takımına katıldı (yerine %s %s ayrıldı)." % [yeni.ad, yeni.soyad, giden.ad, giden.soyad])
+	_transfer()
+
+const RENKLER := ["c8141a", "f07f0f", "f5c518", "1f9e4a", "0e5c2f", "1a3fcc", "0b1f4d", "6fb4ff", "7a1fa0", "ffffff", "1a1a1e", "8a8f98"]
+
 func _forma_duzenle():
-	_mesaj("Forma", "Forma rengi, şort, tozluk ve yazı rengini seç; değişiklik bir sonraki maçta görünür.")
+	_temizle()
+	_baslik("Forma düzenle")
+	var f: Array = Ayar.profil.get("forma", ["c8141a", "ffffff", "ffffff", "c8141a", "ffffff"])
+	var onizleme := HBoxContainer.new(); onizleme.add_theme_constant_override("separation", 10)
+	var kutular := []
+	for i in 5:
+		var r := ColorRect.new(); r.custom_minimum_size = Vector2(90, 90); r.color = Color(f[i]); onizleme.add_child(r); kutular.append(r)
+	_not("Önizleme: forma · ikinci renk · şort · tozluk · sırt yazısı")
+	icerik.add_child(onizleme)
+	for i in 5:
+		var ad: String = ["Forma", "İkinci renk (kol, yaka)", "Şort", "Tozluk", "Numara ve isim"][i]
+		icerik.add_child(Tema.etiket(ad, 22))
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+		for c in RENKLER:
+			var b := Button.new(); b.custom_minimum_size = Vector2(56, 48)
+			var st := Tema.kutu_stil(Color(c), 8, Tema.VURGU if f[i] == c else Color(0, 0, 0, 0))
+			for d in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(d, st)
+			b.pressed.connect(func(): f[i] = c; kutular[i].color = Color(c); Ayar.profil["forma"] = f; Ayar.kaydet(); _forma_duzenle())
+			h.add_child(b)
+		icerik.add_child(h)
+	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
 func _uzmanlar():
-	_mesaj("Duran top uzmanları", "Serbest vuruş, korner ve penaltı atacak oyuncuyu seç. Seçilmezse en yüksek şut değerli oyuncu atar.")
+	_temizle()
+	_baslik("Duran top uzmanları")
+	_not("Seçilen oyuncu sahadaysa bu duran topları o kullanır; seçilmezse topa en yakın oyuncu gelir.")
+	var kadro := Kadro.kullanici().slice(0, 11)
+	var uz: Dictionary = Ayar.profil.get("uzman", {})
+	var adlar := ["Otomatik"]; var nolar := [-1]
+	for o in kadro: adlar.append("%d  %s %s  (şut %d)" % [o.no, o.ad, o.soyad, o.sut]); nolar.append(o.no)
+	for tur in [["serbest", "Serbest vuruş"], ["korner", "Korner"], ["penalti", "Penaltı"]]:
+		icerik.add_child(Tema.secenek(tur[1], adlar, nolar.find(uz.get(tur[0], -1)), func(i):
+			uz[tur[0]] = nolar[i]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
+	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
 func _sponsorlar():
-	_mesaj("Sponsorlar", "Sponsor teklifleri Yönetim Paneli'nden gelir; kabul edersen forma ve LED panolarda görünür, maç başına SL öder.")
+	_mesaj("Sponsorlar", "Sponsor teklifleri Yönetim Paneli'nden gelir; kabul edersen forma ve LED panolarda görünür, maç başına SL öder. Şu an teklif yok.")
 
 # ───────── ANTRENMAN ─────────
 func _antrenman():

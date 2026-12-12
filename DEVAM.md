@@ -53,4 +53,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Giriş ekranı (§5): canlı 3D sahne, başlık parlaması, "Başlamak için dokun", ad/avatar/SL, ≡ hesap menüsü, bakım modu, zorunlu güncelleme, tanıtım, takım seçimi, bildirim izni, günlük ödül, zayıf cihazda düşük performans önerisi.
 - [x] Ana menü (§6): Lig · Arkadaş maçı · Takım · Antrenman · Ayarlar sekmeleri; Ayarlar kalıcı (user://ayarlar.cfg). Maç → menüye dönüş.
 - [x] Sunucu autoload (Firebase REST, test/ öneki; varliklar/firebase.json yoksa çevrimdışı). Ses autoload (kayıt yoksa sentez düdük/vuruş/direk/ağ, tribün uğultusu).
-- [ ] Sıradaki: firebase.json + kurallar, lig maçı sonucunu yazma, transfer/forma editörü ekranları, antrenman modlarının oyun içi kuralları, tekrar + maç sonu ekranı.
+- [x] Gol tekrarı (yayın + kale arkası ağır çekim, dokununca atla), maç sonu ekranı (istatistik, maçın adamı, SL ödülü, lig tablosuna işleme, golleri izle).
+- [x] Antrenman modları: serbest, şut, serbest vuruş, penaltı, pas, koni slalomu; en iyi derece kaydı.
+- [x] Transfer piyasası (günlük), forma renk düzenleyici, duran top uzmanları; oyuncu hız/şut/pas değerleri maçı etkiler.
+- [x] Skorbordda takım kısaltmaları, rüzgâr oku.
+- [ ] Firebase yapılandırması (proje bilgisi AZAT'tan bekleniyor), sesler için gerçek kayıtlar, VAR, sakatlık, yetenek hareketleri, Yönetim Paneli içeriği (§8), bildirimler (§9).

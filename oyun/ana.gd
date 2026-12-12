@@ -66,14 +66,64 @@ func _ready():
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
 	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
 	mac.olay.connect(func(tur, _v): if tur == "devre_arasi" and not mac.yapay_ev: menu.ac(true))
+	if Ayar.mac.get("tur", "") == "antrenman":
+		antrenman = Antrenman.new(); antrenman.name = "Antrenman"; add_child(antrenman)
+		antrenman.kur(self, Ayar.mac.get("mod", "serbest_antrenman"))
 	# sesler (§7.7): düdük, direk, ağ, tribün tepkisi
 	mac.olay.connect(func(tur, _v):
 		if tur in ["faul", "ofsayt", "devre_arasi", "mac_sonu", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
-		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0)
+		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_tekrari(_v)
+		if tur == "mac_sonu" and not mac.yapay_ev: _mac_bitti())
 	top.direge_carpti.connect(func(g): Ses.cal("direk", clampf(g / 15.0, 0.2, 1.0)); _tribun_patlama = maxf(_tribun_patlama, 0.6))
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal("vurus", clampf(g / 20.0, 0.1, 0.5)))
 
 var mac: Mac
+var tekrar: Tekrar
+var antrenman: Antrenman
+
+func antrenman_sonu(ad: String, sonuc: String, en_iyi: String, rekor: bool):
+	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
+	var k := ColorRect.new(); k.color = Color(0, 0, 0, 0.75); cl.add_child(k); k.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); p.custom_minimum_size = Vector2(700, 0); k.add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
+	for e in [Tema.etiket(ad + " BİTTİ", 36, Tema.VURGU), Tema.etiket("Sonuç: " + sonuc, 30), Tema.etiket(("YENİ REKOR!  " if rekor else "") + "En iyi: " + en_iyi, 26, Tema.YESIL if rekor else Tema.SOLUK)]:
+		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(e)
+	v.add_child(Tema.dugme("Tekrar dene", func(): get_tree().reload_current_scene(), true))
+	v.add_child(Tema.dugme("Ana menü", ust_menu))
+var _mac_sonu: MacSonu
+
+# Duran top uzmanı (Takım → Duran top uzmanları)
+func duran_top_uzmani(t: int, tur: String, _nokta: Vector3):
+	if t != 1 or mac.yapay_ev: return null
+	var no: int = int(Ayar.profil.get("uzman", {}).get(tur, -1))
+	if no < 0: return null
+	for o in mac.takim[1]:
+		if int(o.bilgi.get("no", -2)) == no: return o
+	return null
+
+func kisa_ad(t: int) -> String:
+	return takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
+
+func takim_adi(t: int) -> String:
+	if t == 1: return Ayar.profil.takim if Ayar.profil.get("takim", "") != "" else "EV"
+	return Ayar.mac.get("rakip_adi", "Fehimspor FK" if Ayar.profil.get("takim", "") != "Fehimspor FK" else "Naimspor FK")
+
+func _gol_tekrari(veri: Dictionary):
+	await get_tree().create_timer(1.4).timeout
+	var o = veri.get("oyuncu")
+	var yazi: String = (o.bilgi.get("soyad", "") if o else "") + (" (k.k.)" if veri.get("kendi_kalesine", false) else "")
+	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0))
+	if not Ayar.tekrarlar or mac.yapay_ev: return
+	mac.bekle = true
+	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  %d'  %s" % [veri.get("dakika", 0), yazi])
+	mac.bekle = false
+
+func _mac_bitti():
+	await get_tree().create_timer(2.5).timeout
+	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
+	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 
 func _takimlar():
@@ -81,6 +131,8 @@ func _takimlar():
 		-1: [Color(0.1, 0.25, 0.8), Color(0.95, 0.85, 0.1), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95)]}
 	var kaleci := {1: [Color(0.1, 0.75, 0.3), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.75, 0.3)],
 		-1: [Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1)]}
+	var pf = Ayar.profil.get("forma")
+	if pf is Array and pf.size() >= 4: renk[1] = [Color(pf[0]), Color(pf[1]), Color(pf[2]), Color(pf[3])]
 	var ev := []; var dep := []
 	for t in [1, -1]:
 		for i in DIZILIS.size():
@@ -108,12 +160,16 @@ func _takimlar():
 	mac.yapay_ev = has_meta("yapay_ev")
 	add_child(mac)
 	mac.kur(self, ev, dep, top)
+	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
 	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)
 
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
+	if tekrar.oynuyor: return
 	mac.adim(dt, dokunmatik)
+	if not mac.bekle: tekrar.kaydet()
+	if antrenman: antrenman.adim(dt)
 	for o in oyuncular:
 		var p: Vector3 = o.position
 		o.position = Vector3(clampf(p.x, -57.0, 57.0), 0.0, clampf(p.z, -39.0, 39.0))
@@ -160,11 +216,17 @@ func _kamera(dt: float):
 	golge_odak = Vector3(bak.x, 0, bak.z)
 
 func _process(_dt: float):
+	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z)
 	isik.odakla(kamera, golge_odak if mac else odak)
 	if mac and not test_modu:
 		_tribun_patlama = maxf(0.0, _tribun_patlama - _dt * 0.25)
 		Ses.ugultu(maxf(smoothstep(25.0, 50.0, absf(top.position.x)) * 0.6, _tribun_patlama))
-	if dokunmatik: dokunmatik.fps_gizli = not Ayar.fps_goster
+	if dokunmatik:
+		dokunmatik.fps_gizli = not Ayar.fps_goster
+		# rüzgâr: dünya yönünü kameraya göre ekrana çevir
+		var r: Vector3 = top.ruzgar if top else Vector3.ZERO
+		var sag := kamera.global_transform.basis.x; sag.y = 0; var ileri := -kamera.global_transform.basis.z; ileri.y = 0
+		dokunmatik.ruzgar = Vector2(r.dot(sag.normalized()), -r.dot(ileri.normalized()))
 	isik.temas_guncelle(oyuncular, top)
 	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()
 	if mac and stadyum:

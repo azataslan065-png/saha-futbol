@@ -49,10 +49,13 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			o.adim_atti.connect(func(sol): _adim(o, sol))
 	kontrol = null if yapay_ev else ev[9]
 	for tt in [1, -1]:
-		var kadro := Kadro.olustur(7 if tt == 1 else 19)
+		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev else Kadro.olustur(7 if tt == 1 else 19)
 		ist[tt]["kadro"] = kadro
 		for i in takim[tt].size():
-			takim[tt][i].kimlik(kadro[i], Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1))
+			var yr := Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1)
+			var pf = Ayar.profil.get("forma")
+			if tt == 1 and not yapay_ev and pf is Array and pf.size() >= 5: yr = Color(pf[4])
+			takim[tt][i].kimlik(kadro[i], yr)
 	baslama_vurusu(1)
 
 func _takim(o) -> int: return o.get_meta("takim")
@@ -90,7 +93,9 @@ func baslama_vurusu(t: int):
 	durum = "duran"; durum_sure = 0.0
 
 # ═════════════ ana döngü ═════════════
+var bekle := false                   # tekrar oynarken maç durur
 func adim(dt: float, giris):
+	if bekle: return
 	match durum:
 		"gol":
 			durum_sure -= dt; _olu_sure += dt
@@ -104,8 +109,9 @@ func adim(dt: float, giris):
 			_olu_sure += dt
 			_duran_top(dt, giris)
 		"oyun":
-			sure += dt
-			_sure_kontrol()
+			if not antrenman:
+				sure += dt
+				_sure_kontrol()
 		"bitti":
 			pass
 	if surucu: ist[_takim(surucu)]["hakimiyet"] += 1
@@ -124,7 +130,7 @@ func adim(dt: float, giris):
 		_yapay_zeka(dt)
 		if durum == "oyun":
 			_sahiplik(dt)
-			_faul_kontrol()
+			if not antrenman: _faul_kontrol()
 			_kurallar()
 	if giris:
 		giris.toplu = surucu == kontrol or (durum == "duran" and duran.get("vurucu") == kontrol)
@@ -132,7 +138,7 @@ func adim(dt: float, giris):
 		var limit := 45 if devre == 1 else 90
 		var uz: int = uzatma[devre]
 		var sure_y := ("%d'" % mini(dk, limit)) + (" +%d" % uz if dk > limit and uz > 0 else "")
-		giris.skor_yazi = "EV  %d - %d  DEP   %s" % [skor[1], skor[-1], sure_y]
+		giris.skor_yazi = "%s  %d - %d  %s   %s" % [ana.kisa_ad(1), skor[1], skor[-1], ana.kisa_ad(-1), sure_y]
 		giris.kare_bitti()
 
 func _sure_kontrol():
@@ -152,7 +158,7 @@ func _sure_kontrol():
 
 func _olay(tur: String, o, veri: Dictionary):
 	var t: int = _takim(o) if o else 0
-	olaylar.append([dakika(), tur, t, o.name if o else ""])
+	olaylar.append([dakika(), tur, t, (o.bilgi.get("soyad", o.name) if o.bilgi else o.name) if o else ""])
 	veri["dakika"] = dakika(); veri["takim"] = t; veri["oyuncu"] = o
 	olay.emit(tur, veri)
 
@@ -280,7 +286,8 @@ func _pas(o: Futbolcu, yon: Vector3, tur: String):
 	else:
 		v = d.normalized() * clampf(sqrt(2.0 * 1.8 * uz) + 2.5, 7.0, 24.0)
 	# beceri hata payı (robotik değil)
-	v = v.rotated(Vector3.UP, randf_range(-0.04, 0.04))
+	var pas_d: float = 0.07 - 0.06 * o.bilgi.get("pas", 60) / 99.0
+	v = v.rotated(Vector3.UP, randf_range(-pas_d, pas_d))
 	o.eylem("pas", 1.3)
 	_bekleyen_vurus[o] = [0.22, v, Vector3.ZERO, "pas"]
 	ist[t]["pas"] += 1
@@ -291,6 +298,7 @@ func _pas(o: Futbolcu, yon: Vector3, tur: String):
 	surucu = null
 
 func _ofsayt_konumu(a: Futbolcu) -> bool:
+	if antrenman: return false
 	var t := _takim(a); var y := hy(t)
 	var s := a.position.x * y
 	if s <= 0.0: return false                         # kendi yarı sahası
@@ -314,7 +322,7 @@ func _sut(o: Futbolcu, guc: float, istek: Vector3, tur := "normal"):
 	if tur == "asirt":
 		var sure_h := clampf(uz / 16.0, 0.8, 1.6); v = d / sure_h; v.y = 0.5 * Top.G * sure_h * 1.05
 	# isabet: güç arttıkça sapma artar; plase daha isabetli
-	var sapma := (0.02 + guc * 0.06) * (0.5 if tur == "plase" else 1.0)
+	var sapma: float = (0.02 + guc * 0.06) * (0.5 if tur == "plase" else 1.0) * (1.45 - 0.8 * o.bilgi.get("sut", 60) / 99.0)
 	v = v.rotated(Vector3.UP, randf_range(-sapma, sapma))
 	v.y *= randf_range(0.85, 1.15)
 	var falso := Vector3(0, -istek.x * 40.0 * hy(t), 0) if absf(istek.x) > 0.3 else Vector3.ZERO
@@ -439,8 +447,16 @@ func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
 	return true
 
 # ═════════════ kurallar: gol ve top dışarı ═════════════
+var antrenman := false               # antrenman: süre işlemez, faul/ofsayt yok, top dışarı çıkınca ana.antrenman karar verir
 func _kurallar():
 	var p := top.position
+	if antrenman:
+		if absf(p.x) > Ayar.SAHA_X + Top.R or absf(p.z) > Ayar.SAHA_Z + Top.R:
+			var gol: bool = absf(p.x) > Ayar.SAHA_X + Top.R and absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK and signf(p.x) == hy(1)
+			if gol: skor[1] += 1; _yaz("GOL!", 1.2); Ses.cal("ag", 1.0)
+			surucu = null
+			ana.antrenman.top_cikti(gol)
+		return
 	if absf(p.x) > Ayar.SAHA_X + Top.R:
 		if absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK:
 			_gol_atan = 1 if signf(p.x) == hy(1) else -1

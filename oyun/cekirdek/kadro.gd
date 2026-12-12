@@ -19,3 +19,25 @@ static func olustur(tohum: int) -> Array:
 			"mevki": MEVKI[i], "guc": g, "hiz": clampi(g + r.randi_range(-8, 8), 30, 99),
 			"sut": clampi(g + r.randi_range(-8, 8), 30, 99), "pas": clampi(g + r.randi_range(-8, 8), 30, 99), "kaptan": i == 6})
 	return k
+
+# Kullanıcının kendi kadrosu (transferlerle değişir); cihazda Ayar.profil.kadro'da tutulur.
+static func kullanici() -> Array:
+	var ayar = Engine.get_main_loop().root.get_node("Ayar")
+	var k = ayar.profil.get("kadro")
+	if k is Array and k.size() >= 18: return k
+	k = olustur(7); ayar.profil["kadro"] = k; ayar.kaydet()
+	return k
+
+# Transfer piyasası: güçlü oyuncular (gün değişince yenilenir). Fiyat = güç² × 4 SL.
+static func piyasa() -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = hash(Time.get_date_string_from_system())
+	var l := []
+	for i in 12:
+		var g := r.randi_range(62, 88)
+		l.append({"no": 0, "ad": ADLAR[r.randi() % ADLAR.size()], "soyad": SOYADLAR[r.randi() % SOYADLAR.size()],
+			"mevki": ["K", "STP", "SĞB", "SLB", "MO", "SĞK", "SLK", "SF"][r.randi() % 8], "guc": g,
+			"hiz": clampi(g + r.randi_range(-8, 8), 30, 99), "sut": clampi(g + r.randi_range(-8, 8), 30, 99),
+			"pas": clampi(g + r.randi_range(-8, 8), 30, 99), "kaptan": false})
+	return l
+
+static func fiyat(o: Dictionary) -> int: return int(o.guc) * int(o.guc) * 4

@@ -1,0 +1,91 @@
+# Tekrar (istem §7.8): son ~10 sn sürekli kaydedilir (60 Hz; 22 oyuncu + top + tek seferlik hareketler).
+# Golde: önce yayın açısından gerçek hızda, sonra kale arkasından ağır çekim (0,5×). Ekrana dokununca atlanır.
+# Maç sonunda "Maçın golleri" de aynı kayıtlardan oynatılır (her gol için ayrı klip saklanır).
+class_name Tekrar
+extends Node
+
+const KARE := 600                    # 10 sn
+var ana: Node3D
+var oyuncular: Array = []
+var top: Top
+var _tampon: Array = []              # her kare: [PackedFloat32Array oyuncular(6×n), Vector3 top, Array eylemler]
+var oynuyor := false
+var _atla := false
+var klipler: Array = []              # gol klipleri: {dakika, yazi, kareler}
+var kamera_yer := Vector3.ZERO
+var kamera_bak := Vector3.ZERO
+
+func kur(a: Node3D, liste: Array, t: Top):
+	ana = a; oyuncular = liste; top = t
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func kaydet():
+	if oynuyor: return
+	var p := PackedFloat32Array(); p.resize(oyuncular.size() * 6)
+	var e := []
+	for i in oyuncular.size():
+		var o: Futbolcu = oyuncular[i]
+		p[i * 6] = o.position.x; p[i * 6 + 1] = o.position.y; p[i * 6 + 2] = o.position.z
+		p[i * 6 + 3] = o.rotation.y; p[i * 6 + 4] = o.hiz.x; p[i * 6 + 5] = o.hiz.z
+		if not o.son_eylem.is_empty(): e.append([i, o.son_eylem[0], o.son_eylem[1]]); o.son_eylem = []
+	_tampon.append([p, top.position, e])
+	if _tampon.size() > KARE: _tampon.pop_front()
+
+func gol_klibi_sakla(yazi: String, dk: int):
+	klipler.append({"yazi": yazi, "dakika": dk, "kareler": _tampon.slice(maxi(0, _tampon.size() - 420))})
+
+func _unhandled_input(e: InputEvent):
+	if oynuyor and ((e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed)): _atla = true
+
+# Kareleri oynatır. kameralar: [["yayin"|"kale"|"yan", hız], ...]
+func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
+	if kareler.size() < 10: return
+	oynuyor = true; _atla = false
+	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = true
+	var son: Array = kareler[kareler.size() - 1]
+	top.set_physics_process(false)
+	for k in kameralar:
+		if _atla: break
+		var tur: String = k[0]; var hiz: float = k[1]
+		var bas := 0 if tur == "yayin" else maxi(0, kareler.size() - 210)
+		var t := float(bas)
+		if ana.dokunmatik: ana.dokunmatik.bilgi(yazi + ("  ·  AĞIR ÇEKİM" if hiz < 1.0 else ""), (kareler.size() - bas) / 60.0 / hiz)
+		while t < kareler.size() - 1 and not _atla:
+			_uygula(kareler[int(t)])
+			_kamera(tur, kareler, int(t))
+			await get_tree().physics_frame
+			t += hiz
+	_uygula(son)
+	top.set_physics_process(true)
+	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = false
+	oynuyor = false
+
+func _uygula(k: Array):
+	var p: PackedFloat32Array = k[0]
+	for i in oyuncular.size():
+		var o: Futbolcu = oyuncular[i]
+		o.tekrar_kare(Vector3(p[i * 6], p[i * 6 + 1], p[i * 6 + 2]), p[i * 6 + 3], Vector3(p[i * 6 + 4], 0, p[i * 6 + 5]))
+	top.position = k[1]
+	for e in k[2]: oyuncular[e[0]].eylem(e[1], e[2])
+
+func _kamera(tur: String, kareler: Array, i: int):
+	var b: Vector3 = kareler[i][1]
+	var kam: Camera3D = ana.kamera
+	var son_top: Vector3 = kareler[kareler.size() - 1][1]
+	var yer: Vector3; var bak: Vector3
+	match tur:
+		"kale":       # golün atıldığı kalenin arkası, yüksekten
+			var sx := signf(son_top.x) if son_top.x != 0.0 else 1.0
+			yer = Vector3(sx * (Ayar.SAHA_X + 9.0), 6.5, clampf(b.z * 0.3, -6.0, 6.0))
+			bak = Vector3(b.x * 0.7 + sx * 6.0, 0.8, b.z * 0.8)
+			kam.fov = lerpf(kam.fov, 42.0, 0.1)
+		"yan":
+			yer = b + Vector3(0, 2.2, 12.0); bak = b + Vector3(0, 0.8, 0)
+			kam.fov = lerpf(kam.fov, 45.0, 0.1)
+		_:
+			yer = Vector3(b.x * 0.9, 13.0, 30.0 + b.z * 0.3); bak = Vector3(b.x, 0, b.z * 0.7)
+			kam.fov = lerpf(kam.fov, 36.0, 0.1)
+	if i == 0 or kam.position.distance_to(yer) > 25.0: kam.position = yer
+	kam.position = kam.position.lerp(yer, 0.12)
+	kam.look_at(bak)
+	kamera_yer = yer; kamera_bak = bak

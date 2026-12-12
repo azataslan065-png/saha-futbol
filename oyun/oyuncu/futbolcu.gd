@@ -73,8 +73,11 @@ func _kumas_kur():
 		_kumas[ad.get_slice("_", 1)] = mt
 
 # Tek seferlik hareket (ör. "pas", "sut", "kay_1"). hiz_carpani: oynatma hızı.
+var son_eylem := []              # tekrar kaydı için: [ad, hız çarpanı] (kaydedici okuyup temizler)
+
 func eylem(ad: String, hiz_carpani := 1.0):
 	if not _kutuphane.has_animation(ad): return
+	son_eylem = [ad, hiz_carpani]
 	_eylem_anim.animation = ad
 	agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani
@@ -189,7 +192,7 @@ func _hiz_esle(v: float) -> Vector2:
 func sur(hedef: Vector3, dt: float):
 	eylem_suresi = maxf(eylem_suresi - dt, 0.0)
 	hedef.y = 0.0
-	hedef = hedef.limit_length(AZAMI_HIZ)
+	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0))
 	var hizlaniyor := hedef.length() > hiz.length()
 	hiz = hiz.move_toward(hedef, (IVME if hizlaniyor else FREN) * dt)
 	position += hiz * dt
@@ -198,6 +201,15 @@ func sur(hedef: Vector3, dt: float):
 		var aci := atan2(hiz.x, hiz.z)
 		var donus := clampf((12.0 - v) * dt, 0.0, 1.0)            # hız arttıkça dönüş yarıçapı büyür
 		rotation.y = lerp_angle(rotation.y, aci, donus)
+	var e := _hiz_esle(v)
+	agac.set("parameters/hareket/blend_position", e.x)
+	agac.set("parameters/tempo/scale", e.y)
+	agac.set("parameters/karis/blend_amount", smoothstep(0.0, _noktalar[0][0], v))
+
+# Tekrar oynatımı: konum/yön/hız kayıttan gelir, animasyon aynı hız eşlemesiyle sürer.
+func tekrar_kare(p: Vector3, ry: float, h: Vector3):
+	position = p; rotation.y = ry; hiz = h
+	var v := h.length()
 	var e := _hiz_esle(v)
 	agac.set("parameters/hareket/blend_position", e.x)
 	agac.set("parameters/tempo/scale", e.y)
