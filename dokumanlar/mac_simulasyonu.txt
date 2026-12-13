@@ -1,40 +1,26 @@
-Tam maç simülasyonu (1 oyun dakikası = 10.0 sn, 57464 kare)
-Skor: EV 4 - 1 DEP
-pas         EV 231   DEP 239
-pas_isabet  EV 100   DEP  95
-sut         EV  31   DEP  18
-isabetli    EV  11   DEP   5
-kurtaris    EV   8   DEP  15
-gol         EV   4   DEP   1
-faul        EV   7   DEP   9
-sari        EV   0   DEP   1
+Tam maç simülasyonu (1 oyun dakikası = 8.0 sn, 44969 kare)
+Skor: EV 4 - 0 DEP
+pas         EV  78   DEP  88
+pas_isabet  EV  72   DEP  82
+sut         EV  13   DEP   7
+isabetli    EV   4   DEP   2
+kurtaris    EV   6   DEP   4
+gol         EV   4   DEP   0
+faul        EV   0   DEP   2
+sari        EV   0   DEP   0
 kirmizi     EV   0   DEP   0
-ofsayt      EV   0   DEP   0
+ofsayt      EV   1   DEP   0
 korner      EV   0   DEP   0
-hakimiyet   EV  47%  DEP  52%
-1. devre sahiplik EV/DEP kare: [5636, 7100] · 2. devre: [6971, 6673]
+hakimiyet   EV  57%  DEP  42%
+1. devre sahiplik EV/DEP kare: [6068, 4736] · 2. devre: [6174, 4145]
 Olaylar:
-  3' faul DEP Oyuncu_Dep_11
-  4' faul DEP Oyuncu_Dep_11
-  9' faul EV Oyuncu_Ev_10
-  9' faul EV Oyuncu_Ev_11
-  15' faul EV Oyuncu_Ev_11
-  16' faul EV Oyuncu_Ev_10
-  28' gol DEP Oyuncu_Dep_11
-  30' faul DEP Oyuncu_Dep_10
-  30' faul DEP Oyuncu_Dep_11
-  30' sari DEP Oyuncu_Dep_11
-  33' gol EV Oyuncu_Ev_10
-  43' gol EV Oyuncu_Ev_11
+  12' gol  
+  20' ofsayt EV Ateş
+  29' faul DEP Kurt
   46' devre_arasi  
-  51' faul EV Oyuncu_Ev_10
-  58' gol EV Oyuncu_Ev_10
-  58' faul DEP Oyuncu_Dep_10
-  59' faul DEP Oyuncu_Dep_10
-  68' gol EV Oyuncu_Ev_10
-  70' faul EV Oyuncu_Ev_11
-  71' faul DEP Oyuncu_Dep_11
-  76' faul DEP Oyuncu_Dep_10
-  78' faul EV Oyuncu_Ev_10
-  85' faul DEP Oyuncu_Dep_11
+  48' faul DEP Koç
+  67' gol EV Ateş
+  69' gol EV Özdemir
+  82' gol EV Özdemir
   91' mac_sonu  
+     at: cleanup (core/object/object.cpp:2641)

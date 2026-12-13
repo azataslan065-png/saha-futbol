@@ -13,6 +13,7 @@ func _initialize():
 	var mac = ana.mac
 	if mac == null: print("mac yok"); quit(1); return
 	mac.SURE_DAKIKA_SN = dk_sn
+	mac._pas_teshis = {"_": 0}
 	if a.has("--ters"): mac.ters = true; mac.baslama_vurusu(1)
 	var kare := 0
 	var yari := {1: [0, 0], 2: [0, 0]}
@@ -20,9 +21,16 @@ func _initialize():
 		await physics_frame
 		kare += 1
 		if mac.surucu: yari[mac.devre][0 if mac._takim(mac.surucu) == 1 else 1] += 1
+		if kare % 30 == 0 and mac.surucu and mac.durum == "oyun":
+			var tt: int = mac._takim(mac.surucu)
+			for i in [9, 10]:
+				var f = mac.takim[tt][i]
+				mac._pas_teshis["ornek"] = mac._pas_teshis.get("ornek", 0) + 1
+				if mac._ofsayt_konumu(f): mac._pas_teshis["forvet_ofsaytta"] = mac._pas_teshis.get("forvet_ofsaytta", 0) + 1
 	var r := []
 	r.append("Tam maç simülasyonu (1 oyun dakikası = %.1f sn, %d kare)" % [dk_sn, kare])
 	r.append("Skor: EV %d - %d DEP" % [mac.skor[1], mac.skor[-1]])
+	r.append("Pas teşhisi: %s" % str(mac._pas_teshis))
 	var top_h: float = mac.ist[1]["hakimiyet"] + mac.ist[-1]["hakimiyet"]
 	for k in ["pas", "pas_isabet", "sut", "isabetli", "kurtaris", "gol", "faul", "sari", "kirmizi", "ofsayt", "korner"]:
 		r.append("%-11s EV %3d   DEP %3d" % [k, mac.ist[1][k], mac.ist[-1][k]])
