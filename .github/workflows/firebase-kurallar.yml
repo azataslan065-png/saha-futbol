@@ -26,8 +26,15 @@ jobs:
           from google.auth.transport.requests import Request
           # telefondan kopyalanınca özel anahtardaki "\n"ler gerçek satır sonuna dönüşebiliyor: esnek oku
           bilgi = json.loads(open("/tmp/anahtar.json").read(), strict=False)
+          # telefondaki görüntüleyici uzun satırları kırıp araya satır sonu ekleyebiliyor → alanları onar
+          import re, textwrap
+          for a, d in list(bilgi.items()):
+              if isinstance(d, str) and a != "private_key": bilgi[a] = re.sub(r"\s+", "", d)
+          govde = re.sub(r"-----(BEGIN|END) PRIVATE KEY-----", "", bilgi.get("private_key", "")).replace("\\n", "")
+          govde = re.sub(r"\s+", "", govde)
+          bilgi["private_key"] = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(govde, 64)) + "\n-----END PRIVATE KEY-----\n"
           pk = bilgi.get("private_key", "")
-          print("proje:", bilgi.get("project_id"), "| hesap:", bilgi.get("client_email"), "| tür:", bilgi.get("type"),
+          print("proje:", bilgi.get("project_id"), "| hesap sonu:", bilgi.get("client_email", "")[-40:], "| tür:", bilgi.get("type"),
                 "| anahtar satırı:", pk.count("\n"), "| başı doğru:", pk.startswith("-----BEGIN PRIVATE KEY-----"),
                 "| anahtar no uzunluğu:", len(bilgi.get("private_key_id", "")))
           k = service_account.Credentials.from_service_account_info(bilgi,
