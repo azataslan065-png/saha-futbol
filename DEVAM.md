@@ -68,3 +68,17 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Çevrimiçi arkadaş maçı (ev sahibi yetkili, ~9 anlık görüntü/sn, SSE); menüde davet haberi.
 - [ ] Telefona bildirim: Admin Paneli → Bildirim "telefona" Uygulama Merkezi üzerinden; SAHA FUTBOL Uygulama Merkezi'ne eklenince çalışır. Oyunun kendi olayları (davet vb.) için sunucusuz aktarıcı (GitHub Actions) gerekirse sonra.
 - [ ] Kalan: medya depolama, otomatik çözünürlük (FPS'e göre), M51'de 60 FPS ölçümü, yana/çapraz hareketteki ara sıra ayak kayması.
+
+## 2026-12-13 (akşam) — kullanıcı: kamera çatı kesmesi, top yapışması, arayüz yeniden tasarım, panel ayarları
+- [x] Kamera: kameranın arkasındaki tribünün çatı/duvar/direkleri gizlenir (stadyum.kamera_ayarla), kamera basamaklara giremez
+      (kamera_sinir), kadraj topun derinliğini izler, köşelerde ±44 m. Araç: araclar/kamera_goruntu.gd
+- [x] Top sürme dokunuş modeli: top hep serbest fizik; dokunuş ayak ucu temasında (AyakKilidi.son_parmak) ya da oyuncu topa
+      basmak üzereyken; hedef = oyuncunun simüle edilen (Futbolcu.tahmin) T sn sonraki yerinin L m önü; taban ile durdurma;
+      oyuncu topa yönelir (_topa_yonel). Karşılama yastığı (gelen hızın %8–22'si). Kopma 4,5 m; açılan topa daha yakın rakip alır.
+      Test: araclar/surme_testi.gd (kayıp 0, yapışık kare 0). Simülasyon: pas isabeti ~%89. Not: faul sayısı düştü.
+- [x] Arayüz yeniden tasarım: arayuz/tema.gd (Barlow Condensed OFL, kök tema + varsayılan tema birleşimi), arayuz/simge.gd
+      (vektör simgeler + Arma), menü (sol ray, Ana sayfa, lig tablosu + fikstür, kadro tablosu, antrenman kutucukları, ayar
+      kartları), maç içi düğmeler/çubuk/şut yayı, skorbord olay simgeleri, duraklatma, maç sonu.
+- [x] Panel: merkez.js "liste" alan türü (futbol-ligi 6d707de, test 2026-12-13-C). SAHA FUTBOL yonetim.json: takimlar,
+      hakem, varsayilan_hava/saat, sponsorlar (oyuncuya özel), led_yazilari, piyasa_oyunculari. Oyun: cekirdek/takimlar.gd.
+- Kök: hâlâ AZAT'tan firebase_kok.json bilgisi + FIREBASE_KOK_HIZMET + IMZA_PAROLASI bekleniyor.
