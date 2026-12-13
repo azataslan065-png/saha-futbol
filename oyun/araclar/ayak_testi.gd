@@ -43,7 +43,7 @@ func _initialize():
 			var dt := 1.0 / 60.0
 			var hedef := Vector3(p[1], 0, 0)
 			hizlaniyor = absf(oyuncu.hiz.length() - p[1]) > 0.15
-			if faz != onceki_faz: print(faz, " erisilemez ", oyuncu.kilit.erisilemez, "/", oyuncu.kilit.cozum); onceki_faz = faz
+			if faz != onceki_faz: print(faz, " hiz ", oyuncu.hiz.length(), " erisilemez ", oyuncu.kilit.erisilemez, "/", oyuncu.kilit.cozum); onceki_faz = faz
 			oyuncu.sur(hedef, dt)
 			# yerden bakan yakın kamera (yan, 0,45 m yükseklik)
 			var o := oyuncu.position
@@ -85,9 +85,12 @@ func _olc():
 		var topuk := A.y - bilek_y < 0.015
 		var uc := U.y - parmak_y < 0.015
 		var iz: Dictionary = izler.get(yan, {"adim": false})
-		if OS.get_cmdline_user_args().has("--iz") and faz == "depar" and yan == "L":
+		if OS.get_cmdline_user_args().has("--iz") and faz == "yurume" and yan == "R":
 			var bk = oyuncu.kilit.bacaklar[0 if yan == "L" else 1]
 			print("kalca %.3f " % (sk.global_transform * sk.get_bone_global_pose(0)).origin.y, yan, " evre %d w%.2f kilit(%.3f %.3f) A(%.3f %.3f %.3f) U(%.3f %.3f %.3f) topuk%s uc%s" % [bk.evre, bk.agirlik, bk.kilit.x, bk.kilit.z, A.x, A.y, A.z, U.x, U.y, U.z, topuk, uc])
+		if OS.get_cmdline_user_args().has("--neden") and faz.begins_with("fren") and (topuk or uc):
+			var bk = oyuncu.kilit.bacaklar[0 if yan == "L" else 1]
+			print("F ", yan, " evre=%d A=(%.3f %.3f) U.y=%.3f dusus=%.3f w=%.2f v=%.2f" % [bk.evre, A.x, A.y, U.y, oyuncu.kilit._dusus, bk.agirlik, oyuncu.hiz.length()])
 		if (topuk or uc) and not iz["adim"]:
 			iz = {"adim": true, "faz": faz + ("_ivme" if hizlaniyor else ""), "azami": 0.0, "t0": null, "u0": null}
 		if iz["adim"]:

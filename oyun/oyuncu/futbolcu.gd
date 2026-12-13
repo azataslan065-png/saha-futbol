@@ -18,6 +18,10 @@ const BEKLE := "bekle"
 const AZAMI_HIZ := 8.2
 const IVME := 7.5
 const FREN := 12.0
+# Bekleme ↔ yürüme karışımı yalnız bu hızın altında: daha geniş karışımda bekleme pozundaki sabit ayaklar
+# gövdeyle birlikte kayıyordu (yürümeye başlarken 17–28 cm kayma). Üstünde tam yürüme, adım temposu hıza göre.
+const KALKIS_HIZ := 0.3
+const KALKIS_FAZ := 0.25         # yürüme döngüsünde ayakların yan yana olduğu an (1 = bir döngü)
 
 static var _olcum := {}
 static var _kutuphane: AnimationLibrary
@@ -157,7 +161,10 @@ func _agac_kur():
 	kok.add_node("hareket", bs, Vector2(0, 200))
 	kok.add_node("tempo", tempo, Vector2(200, 200))
 	kok.add_node("karis", karis, Vector2(400, 100))
-	kok.connect_node("tempo", 0, "hareket")
+	var ara := AnimationNodeTimeSeek.new()
+	kok.add_node("ara", ara, Vector2(100, 200))
+	kok.connect_node("ara", 0, "hareket")
+	kok.connect_node("tempo", 0, "ara")
 	kok.connect_node("karis", 0, "bekle")
 	kok.connect_node("karis", 1, "tempo")
 	# tek seferlik eylemler (pas, şut, kayma, kafa…): OneShot üst katman, 0,12 sn karışımla girer/çıkar
@@ -194,6 +201,10 @@ func sur(hedef: Vector3, dt: float):
 	hedef.y = 0.0
 	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0))
 	var hizlaniyor := hedef.length() > hiz.length()
+	var onceki_v := hiz.length()
+	# Kalkış: yürüme döngüsü ayakların yan yana olduğu fazdan başlar (bekleme duruşuna en yakın an)
+	if onceki_v < 0.05 and hedef.length() >= 0.05:
+		agac.set("parameters/ara/seek_request", KALKIS_FAZ)
 	hiz = hiz.move_toward(hedef, (IVME if hizlaniyor else FREN) * dt)
 	position += hiz * dt
 	var v := hiz.length()
@@ -204,7 +215,8 @@ func sur(hedef: Vector3, dt: float):
 	var e := _hiz_esle(v)
 	agac.set("parameters/hareket/blend_position", e.x)
 	agac.set("parameters/tempo/scale", e.y)
-	agac.set("parameters/karis/blend_amount", smoothstep(0.0, _noktalar[0][0], v))
+	agac.set("parameters/karis/blend_amount", smoothstep(0.0, KALKIS_HIZ, v))
+	if onceki_v < KALKIS_HIZ and v >= KALKIS_HIZ and kilit: kilit.birak()
 
 # Tekrar oynatımı: konum/yön/hız kayıttan gelir, animasyon aynı hız eşlemesiyle sürer.
 func tekrar_kare(p: Vector3, ry: float, h: Vector3):
@@ -213,4 +225,4 @@ func tekrar_kare(p: Vector3, ry: float, h: Vector3):
 	var e := _hiz_esle(v)
 	agac.set("parameters/hareket/blend_position", e.x)
 	agac.set("parameters/tempo/scale", e.y)
-	agac.set("parameters/karis/blend_amount", smoothstep(0.0, _noktalar[0][0], v))
+	agac.set("parameters/karis/blend_amount", smoothstep(0.0, KALKIS_HIZ, v))

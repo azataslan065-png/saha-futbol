@@ -11,6 +11,7 @@ const PARMAK_ESIK := 0.015
 const BIRAK_MESAFE := 0.35
 const GIRIS := 0.0001     # kilit noktası temas anındaki konum olduğundan karışım gerekmez
 const CIKIS := 0.09
+const ACIKLIK := 0.025       # salınan ayağın parmak ucu en az bu kadar yerden yüksek
 const GIRIS_HIZ := 1.5       # ayak hâlâ bu hızdan hızlı ilerliyorsa (savruluyor) kilitlenmez
 
 class Bacak:
@@ -38,6 +39,13 @@ var bilek_y := 0.1
 var parmak_y := 0.014
 var kalca: int = -1
 var _dusus := 0.0               # kalça düzeltmesi (m), yumuşatılmış
+
+
+# Kilitleri bırakır (yürümeye başlarken, bekleme→yürüme karışımı bitince): bekleme duruşunda kilitlenen ayak,
+# yürüme adımının beklediği yerde değil; tutulursa bacak uzanamıyor, kalça iniyor, öbür ayak yerde kayıyordu.
+func birak():
+	for b in bacaklar:
+		b.evre = 0; b.agirlik = 0.0
 
 func kur(sk: Skeleton3D, sol: Array, sag: Array, bilek: float, parmak: float):   # [uyluk, baldır, ayak, parmak]
 	bilek_y = bilek; parmak_y = parmak
@@ -91,9 +99,16 @@ func _process_modification_with_delta(dt: float):
 			hedef = Vector3(b.kilit.x + fark.x, A.y, b.kilit.z + fark.z)
 		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > BIRAK_MESAFE:
 			b.evre = 0; hedef = A
+		# Serbest (salınan) ayak zemine sürtünmesin: parmak ucu temas bandının hemen üstünde ilerliyorsa ayak
+		# AÇIKLIK kadar kaldırılır. (Mixamo yürümesinde salınımın başında parmak ucu 1 cm yükseklikte sürükleniyordu.)
+		var kaldir := 0.0
+		var alt := minf(ha, hu); var hz := maxf(va, vu)
+		if b.evre == 0 and alt < ACIKLIK and hz > 0.3:
+			kaldir = (ACIKLIK - maxf(alt, 0.0)) * smoothstep(0.3, 0.8, hz)
 		b.agirlik = move_toward(b.agirlik, 1.0 if b.evre != 0 else 0.0, dt / (GIRIS if b.evre != 0 else CIKIS))
 		var w := smoothstep(0.0, 1.0, b.agirlik)
 		var son := A.lerp(hedef, w) if b.evre != 0 else A.lerp(b.son_bilek, w)
+		son.y += kaldir
 		son.y = maxf(son.y, zemin + bilek_y * o - 0.003)          # gömülme yok
 		b.hedef = ters * son
 		b.yon = ayak_gp.basis
