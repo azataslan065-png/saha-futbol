@@ -96,9 +96,11 @@ func _bas_harf() -> String:
 
 func _baslat():
 	_ipucu.text = "Bağlanıyor…"
+	await Sunucu.oturum_yenile()
 	_durum = await Sunucu.acilis_durumu()
 	if not _durum.baglanti:
-		_ipucu.text = "Bağlantı sorunu, tekrar dokun"; _hazir = true; return
+		# sunucuya ulaşılamadı: oyun yine açılır (çevrimdışı), lig sonuçları bağlantı gelince gönderilir
+		_ipucu.text = "Çevrimdışı · Başlamak için dokun"; _hazir = true; return
 	if _durum.zorunlu_guncelleme:
 		_bilgi_katmani("Güncelleme gerekli", "Yeni sürüm (%s) yayımlandı. Devam etmek için uygulamayı Uygulama Merkezi'nden güncelle." % _durum.son_surum, [])
 		return
@@ -144,7 +146,6 @@ func _unhandled_input(e: InputEvent):
 
 func _dokunus():
 	if not _hazir or is_instance_valid(_katman): return
-	if _ipucu.text.begins_with("Bağlantı"): _hazir = false; _baslat(); return
 	_hazir = false
 	_dokunuldu()
 
@@ -184,9 +185,13 @@ func _isim_sor() -> void:
 	var bitti := [false]
 	v.add_child(Tema.dugme("Devam", func():
 		if ad.text.strip_edges().length() < 2: hata.text = "Ad en az 2 harf olmalı"; return
-		var ok: bool = await Sunucu.giris(ad.text.strip_edges(), sf.text, true) or await Sunucu.giris(ad.text.strip_edges(), sf.text)
-		if not ok: hata.text = "Giriş yapılamadı (bağlantı ya da şifre)"; return
-		Ayar.profil.ad = ad.text.strip_edges(); Ayar.profil.kimlik = Sunucu.kullanici_id; Ayar.kaydet(); bitti[0] = true, true))
+		if sf.text.length() < 6: hata.text = "Şifre en az 6 karakter olmalı"; return
+		hata.add_theme_color_override("font_color", Tema.SOLUK); hata.text = "Giriş yapılıyor…"
+		var s: String = await Sunucu.giris(ad.text.strip_edges(), sf.text)
+		hata.add_theme_color_override("font_color", Tema.KIRMIZI)
+		if s == "sifre": hata.text = "Bu ad başka bir şifreyle kayıtlı. Şifreyi kontrol et."; return
+		Ayar.profil.ad = ad.text.strip_edges(); Ayar.profil.kimlik = Sunucu.kullanici_id
+		Ayar.kaydet(); bitti[0] = true, true))
 	while not bitti[0]: await get_tree().process_frame
 	_katman.queue_free()
 

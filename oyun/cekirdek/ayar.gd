@@ -6,7 +6,7 @@ const SAHA_X := 52.5
 const SAHA_Z := 34.0
 const KALE_YARI := 3.66
 const KALE_YUK := 2.44
-const SURUM := "2026-12-13-B"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
+const SURUM := "2026-12-13-C"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
 const DOSYA := "user://ayarlar.cfg"
 
 # ── görüntü ──

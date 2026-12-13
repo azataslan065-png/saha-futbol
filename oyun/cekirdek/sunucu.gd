@@ -9,6 +9,7 @@ var yapilandirma := {}
 var cevrimici := false
 var kimlik_belirteci := ""              # Firebase Auth idToken
 var kullanici_id := ""
+var son_hata := 0                       # 0 tamam · -1 ağa ulaşılamadı · >0 HTTP kodu
 
 signal hazir(durum: Dictionary)
 
@@ -25,7 +26,9 @@ func acilis_durumu() -> Dictionary:
 	var d := {"baglanti": true, "bakim": false, "izinli": false, "zorunlu_guncelleme": false, "son_surum": Ayar.SURUM}
 	if not cevrimici: return d
 	var r0: Variant = await oku("ayarlar/uygulama")
-	if not (r0 is Dictionary): d.baglanti = r0 != null or false; return d
+	# Yalnız ağa hiç ulaşılamadıysa "bağlantı sorunu"; boş veri ya da izin hatası oyunu kilitlemez
+	if son_hata == -1: d.baglanti = false; return d
+	if not (r0 is Dictionary): return d
 	var r: Dictionary = r0
 	d.bakim = r.get("bakim", false)
 	var izinli: Array = r.get("bakim_izinli", [])
@@ -38,10 +41,12 @@ func oku(yol: String) -> Variant:
 	if not cevrimici: return null
 	var url := "%s/%s.json%s" % [yapilandirma.databaseURL, _yol(yol), ("?auth=" + kimlik_belirteci) if kimlik_belirteci != "" else ""]
 	var h := HTTPRequest.new(); add_child(h); h.timeout = 8.0
-	if h.request(url) != OK: h.queue_free(); return null
+	if h.request(url) != OK: h.queue_free(); son_hata = -1; return null
 	var sonuc: Array = await h.request_completed
 	h.queue_free()
-	if sonuc[0] != HTTPRequest.RESULT_SUCCESS or sonuc[1] >= 400: return null
+	if sonuc[0] != HTTPRequest.RESULT_SUCCESS: son_hata = -1; return null
+	son_hata = 0 if sonuc[1] < 400 else int(sonuc[1])
+	if son_hata != 0: return null
 	return JSON.parse_string((sonuc[3] as PackedByteArray).get_string_from_utf8())
 
 func yaz(yol: String, veri: Variant, yontem := HTTPClient.METHOD_PUT) -> bool:
@@ -53,20 +58,61 @@ func yaz(yol: String, veri: Variant, yontem := HTTPClient.METHOD_PUT) -> bool:
 	h.queue_free()
 	return sonuc[0] == HTTPRequest.RESULT_SUCCESS and sonuc[1] < 400
 
-# Firebase Auth (e-posta/şifre hesabı kullanıcı adından türetilir; Google bağlama ileride)
-func giris(ad: String, sifre: String, yeni := false) -> bool:
-	if not cevrimici: return true
-	var uc := "signUp" if yeni else "signInWithPassword"
-	var url := "https://identitytoolkit.googleapis.com/v1/accounts:%s?key=%s" % [uc, yapilandirma.apiKey]
+# Firebase Auth (e-posta/şifre; e-posta kullanıcı adından türetilir). Sonuç: "tamam" · "sifre" (yanlış şifre)
+# · "kisa" (şifre 6 karakterden kısa) · "cevrimdisi" (sunucuya ulaşılamadı ya da yöntem kapalı → cihazda devam)
+func giris(ad: String, sifre: String) -> String:
+	if not cevrimici: return "cevrimdisi"
+	if sifre.length() < 6: return "kisa"
+	var r: Dictionary = await _auth("signInWithPassword", ad, sifre)
+	if r.kod == "tamam": return "tamam"
+	if r.kod in ["INVALID_LOGIN_CREDENTIALS", "EMAIL_NOT_FOUND"]:
+		var y: Dictionary = await _auth("signUp", ad, sifre)
+		if y.kod == "tamam": return "tamam"
+		if y.kod == "EMAIL_EXISTS": return "sifre"
+		return "cevrimdisi"
+	if r.kod == "INVALID_PASSWORD": return "sifre"
+	return "cevrimdisi"
+
+func _auth(uc: String, ad: String, sifre: String) -> Dictionary:
+	var url: String = "https://identitytoolkit.googleapis.com/v1/accounts:%s?key=%s" % [uc, yapilandirma.apiKey]
 	var h := HTTPRequest.new(); add_child(h); h.timeout = 10.0
-	var govde := JSON.stringify({"email": "%s@sahafutbol.oyun" % ad.to_lower().replace(" ", "."), "password": sifre, "returnSecureToken": true})
-	if h.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, govde) != OK: h.queue_free(); return false
+	var govde := JSON.stringify({"email": "%s@sahafutbol.oyun" % _eposta_adi(ad), "password": sifre, "returnSecureToken": true})
+	if h.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, govde) != OK: h.queue_free(); return {"kod": "ag"}
 	var sonuc: Array = await h.request_completed
 	h.queue_free()
-	if sonuc[1] >= 400: return false
-	var j: Dictionary = JSON.parse_string((sonuc[3] as PackedByteArray).get_string_from_utf8())
+	if sonuc[0] != HTTPRequest.RESULT_SUCCESS: return {"kod": "ag"}
+	var j = JSON.parse_string((sonuc[3] as PackedByteArray).get_string_from_utf8())
+	if not (j is Dictionary): return {"kod": "ag"}
+	if sonuc[1] >= 400:
+		var m: String = str(j.get("error", {}).get("message", "hata"))
+		return {"kod": m.split(" ")[0]}
 	kimlik_belirteci = j.get("idToken", ""); kullanici_id = j.get("localId", "")
-	return kimlik_belirteci != ""
+	Ayar.profil["yenileme"] = j.get("refreshToken", "")       # şifre cihazda tutulmaz, yalnız yenileme belirteci
+	return {"kod": "tamam"}
+
+# Türkçe harfler e-postada geçersiz: ad → ascii (Azat Aslan → azat.aslan)
+func _eposta_adi(ad: String) -> String:
+	var t := ad.strip_edges().to_lower()
+	for c in [["ç", "c"], ["ğ", "g"], ["ı", "i"], ["ö", "o"], ["ş", "s"], ["ü", "u"], ["i̇", "i"], [" ", "."]]: t = t.replace(c[0], c[1])
+	var s := ""
+	for ch in t: if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == "." or ch == "_" or ch == "-": s += ch
+	return s if s != "" else "oyuncu"
+
+# Kayıtlı oturum: kimlik belirteci 1 saatte dolar; açılışta yenileme belirteciyle sessizce yenilenir
+func oturum_yenile() -> void:
+	var y: String = Ayar.profil.get("yenileme", "")
+	if y == "" or not cevrimici: return
+	var h := HTTPRequest.new(); add_child(h); h.timeout = 10.0
+	var url: String = "https://securetoken.googleapis.com/v1/token?key=" + str(yapilandirma.apiKey)
+	if h.request(url, ["Content-Type: application/x-www-form-urlencoded"], HTTPClient.METHOD_POST, "grant_type=refresh_token&refresh_token=" + y) != OK:
+		h.queue_free(); return
+	var sonuc: Array = await h.request_completed
+	h.queue_free()
+	if sonuc[0] != HTTPRequest.RESULT_SUCCESS or sonuc[1] >= 400: return
+	var j = JSON.parse_string((sonuc[3] as PackedByteArray).get_string_from_utf8())
+	if j is Dictionary:
+		kimlik_belirteci = j.get("id_token", ""); kullanici_id = j.get("user_id", "")
+		Ayar.profil["yenileme"] = j.get("refresh_token", y); Ayar.kaydet()
 
 # Teşhis kaydı (istem §9): kullanıcı adı yazılmaz
 func teshis(tur: String, veri: Dictionary):

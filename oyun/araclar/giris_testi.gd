@@ -28,7 +28,7 @@ func _initialize():
 	print("1) hazir=", g._hazir, " ipucu=", g._ipucu.text, " katman: ", is_instance_valid(g._katman))
 	if not is_instance_valid(g._katman): quit(1); return
 	var le: Array = g._katman.find_children("*", "LineEdit", true, false)
-	le[0].text = "AZAT"; le[1].text = "1234"
+	le[0].text = "AZAT"; le[1].text = "123456"
 	var dev: Button = null
 	for b in g._katman.find_children("*", "Button", true, false): if b.text == "Devam": dev = b
 	dev.pressed.emit()

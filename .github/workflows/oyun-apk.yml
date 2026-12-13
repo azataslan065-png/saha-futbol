@@ -26,7 +26,7 @@ jobs:
           if [ -n "$API" ] && [ -n "$DB" ]; then
             printf '{"apiKey":"%s","databaseURL":"%s"}' "$API" "${DB%/}" > oyun/varliklar/firebase.json
             echo "firebase.json yazıldı"
-          else echo "Firebase gizlileri yok"; fi
+          else echo "Firebase gizlileri yok; depodaki test yapılandırması (oyun/varliklar/firebase.json) kullanılır"; fi
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: Godot ve şablonlar
@@ -62,6 +62,11 @@ jobs:
           grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -40
           ls -la build
           test -f build/SAHA-Futbol-Test.apk
+      - name: Firebase bağlantı testi
+        continue-on-error: true
+        run: |
+          cd oyun
+          timeout 90 "$RUNNER_TEMP/godot" --headless -s res://araclar/sunucu_testi.gd 2>&1 | grep -E "SUNUCU TESTİ|SCRIPT ERROR" || true
       - name: Eski herkese açık test sürümünü kaldır
         env:
           GH_TOKEN: ${{ github.token }}
