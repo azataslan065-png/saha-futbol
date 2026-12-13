@@ -33,7 +33,11 @@ var _onceki := {}               # misafir: önceki anlık görüntü (ara değer
 var _simdiki := {}
 var _ara := 0.0
 var _son_yz := ""
-var _gonderiliyor := false
+var _ucusta := 0                 # aynı anda yolda olan yazma isteği (en çok 4; sıra numarasıyla eskisi yok sayılır)
+const UCUS := 4
+var _son_n := 0
+var _aralik := 0.1
+var _son_varis := 0.0                  # ev sahibi: işlenen son tuş paketi no
 var bitti := false
 
 func kur(a: Node3D, r: String, id: String):
@@ -58,6 +62,8 @@ func _veri(_olay: String, yol: String, veri: Variant):
 	_son_veri = _simdi()
 	if rol == "ev":
 		if yol != "/" or not (veri is Dictionary): return
+		if int(veri.get("n", 0)) < _son_n: return          # sırası karışmış eski paket
+		_son_n = int(veri.get("n", 0))
 		var g: AgGiris = ana.mac.uzak_giris
 		if g == null: g = AgGiris.new(); ana.mac.uzak_giris = g; ana.dokunmatik.bilgi("Rakip geri döndü", 1.5)
 		var y: Array = veri.get("y", [0, 0])
@@ -71,15 +77,19 @@ func _veri(_olay: String, yol: String, veri: Variant):
 			else: g.birak[e[2]] = float(e[3]); g.cift[e[2]] = bool(e[4])
 	else:
 		if yol == "/" and veri is Dictionary:
+			if not _simdiki.is_empty() and int(veri.get("k", 0)) <= int(_simdiki.get("k", 0)): return
 			_onceki = _simdiki if not _simdiki.is_empty() else veri
 			_simdiki = veri; _ara = 0.0
+			var su := _simdi()
+			_aralik = clampf(su - _son_varis, 0.08, 0.5) if _son_varis > 0.0 else 0.1
+			_son_varis = su
 
 func ev_adim(dt: float):
 	var m: Mac = ana.mac
 	if m.uzak_giris and _simdi() - _son_veri > 15.0:
 		m.uzak_giris = null; ana.dokunmatik.bilgi("Rakibin bağlantısı koptu · yapay zekâ oynuyor", 3.0)
 	_gonder_t += dt
-	if _gonder_t < 0.1 or _gonderiliyor: return
+	if _gonder_t < 0.1 or _ucusta >= UCUS: return
 	_gonder_t = 0.0
 	_kare += 1
 	var o := PackedFloat32Array(); var gor := []
@@ -98,9 +108,9 @@ func ev_adim(dt: float):
 		bitti = true
 		anlik["son"] = {"ist": {"1": m.ist[1], "-1": m.ist[-1]}, "olaylar": m.olaylar}
 		Sunucu.yaz("maclar/%s/durum" % mac_id, "bitti")
-	_gonderiliyor = true
+	_ucusta += 1
 	await Sunucu.yaz("maclar/%s/anlik" % mac_id, anlik)
-	_gonderiliyor = false
+	_ucusta -= 1
 
 # ═════════════ misafir ═════════════
 func misafir_adim(dt: float):
@@ -111,20 +121,20 @@ func misafir_adim(dt: float):
 	g.kare_bitti()
 	while _bekleyen_olaylar.size() > 12: _bekleyen_olaylar.pop_front()
 	_gonder_t += dt
-	if _gonder_t >= 0.066 and not _gonderiliyor:
+	if _gonder_t >= 0.066 and _ucusta < UCUS:
 		_gonder_t = 0.0; _girdi_no += 1
 		var y: Vector2 = -g.yon
-		_gonderiliyor = true
+		_ucusta += 1
 		await Sunucu.yaz("maclar/%s/girdi" % mac_id, {"n": _girdi_no, "y": [snappedf(y.x, 0.01), snappedf(y.y, 0.01)],
 			"b": {"kos": g.basili["kos"], "pas": g.basili["pas"], "sut": g.basili["sut"], "orta": g.basili["orta"]}, "e": _bekleyen_olaylar.duplicate()})
-		_gonderiliyor = false
+		_ucusta -= 1
 	if _simdi() - _son_veri > 10.0 and not bitti:
 		g.bilgi("Bağlantı bekleniyor…", 1.0)
 	_oynat(dt)
 
 func _oynat(dt: float):
 	if _simdiki.is_empty(): return
-	_ara = minf(_ara + dt / 0.1, 1.0)
+	_ara = minf(_ara + dt / _aralik, 1.0)
 	var a: Array = _onceki.get("o", []); var b: Array = _simdiki.get("o", [])
 	var gor: Array = _simdiki.get("g", [])
 	for i in ana.oyuncular.size():
