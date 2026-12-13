@@ -9,6 +9,11 @@ const PROFIL := [   # [süre sn, hedef hız m/s, ad]
 	[1.0, 0.0, "bekleme"], [2.5, 1.5, "yurume"], [2.5, 3.5, "hafif_kosu"], [2.5, 5.6, "kosu"],
 	[2.5, 7.9, "depar"], [1.4, 0.0, "fren"], [1.0, 0.0, "bekleme2"]]
 
+# --yonlu: oyuncu hep +x'e bakar; geri geri ve yana hareket (yönlü karışım)
+const YONLU_PROFIL := [
+	[1.0, Vector3.ZERO, "bekleme"], [2.5, Vector3(-1.2, 0, 0), "geri_yuru"], [2.5, Vector3(-1.9, 0, 0), "geri_jog"],
+	[1.0, Vector3.ZERO, "dur1"], [2.5, Vector3(0, 0, -1.5), "yan_sol"], [2.5, Vector3(0, 0, 2.2), "yan_sag_jog"],
+	[2.5, Vector3(-1.2, 0, 1.2), "capraz_geri"], [1.2, Vector3.ZERO, "dur2"]]
 var oyuncu: Futbolcu
 var faz := "baslangic"
 var hizlaniyor := false
@@ -36,13 +41,15 @@ func _initialize():
 	await process_frame
 	var n := 0
 	var t := 0.0
-	for p in PROFIL:
+	var yonlu := arg.has("--yonlu")
+	if yonlu: oyuncu.bakis = Vector3(1, 0, 0)
+	for p in (YONLU_PROFIL if yonlu else PROFIL):
 		faz = p[2]
 		var bitis: float = t + p[0]
 		while t < bitis:
 			var dt := 1.0 / 60.0
-			var hedef := Vector3(p[1], 0, 0)
-			hizlaniyor = absf(oyuncu.hiz.length() - p[1]) > 0.15
+			var hedef: Vector3 = p[1] if yonlu else Vector3(p[1], 0, 0)
+			hizlaniyor = absf(oyuncu.hiz.length() - hedef.length()) > 0.15
 			if faz != onceki_faz: print(faz, " hiz ", oyuncu.hiz.length(), " erisilemez ", oyuncu.kilit.erisilemez, "/", oyuncu.kilit.cozum); onceki_faz = faz
 			oyuncu.sur(hedef, dt)
 			# yerden bakan yakın kamera (yan, 0,45 m yükseklik)
@@ -62,7 +69,7 @@ func _initialize():
 		if l.is_empty(): continue
 		var ort := 0.0
 		for x in l: ort += x
-		var sinir := 3.0 if f in ["yurume", "hafif_kosu", "kosu", "depar"] else 6.0
+		var sinir := 3.0 if f in ["yurume", "hafif_kosu", "kosu", "depar", "geri_yuru", "geri_jog", "yan_sol", "yan_sag_jog", "capraz_geri"] else 6.0
 		satirlar.append("%s;%d;%.2f;%.2f;%.0f" % [f, l.size(), ort / l.size() * 100.0, l.max() * 100.0, sinir])
 		if OS.get_cmdline_user_args().has("--ayrinti"): print(f, " ", l.map(func(x): return snappedf(x * 100.0, 0.1)))
 	var dosya := FileAccess.open("%s/ayak_kaymasi%s.csv" % [klasor, "_ik_kapali" if arg.has("--ik=kapali") else ""], FileAccess.WRITE)

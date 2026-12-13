@@ -6,7 +6,7 @@ extends SceneTree
 
 const KAYNAK := "res://varliklar/mixamo/ch38_nonpbr.fbx"
 const ANIM := "res://varliklar/anim/futbolcu_anim.res"
-const DONGULER := ["bekle", "yuru", "jog", "kos", "depar"]
+const DONGULER := ["bekle", "yuru", "jog", "kos", "depar", "geri_yuru", "geri_jog", "yan_sol_yuru", "yan_sag_yuru", "yan_sol_jog", "yan_sag_jog"]
 const SOL := "mixamorig5_LeftFoot"
 const SAG := "mixamorig5_RightFoot"
 const UC := {"mixamorig5_LeftFoot": "mixamorig5_LeftToeBase", "mixamorig5_RightFoot": "mixamorig5_RightToeBase"}
@@ -48,6 +48,15 @@ func _initialize():
 			var temas_bas := -1.0
 			# Doğal hız: gövde v hızıyla ilerlerken (dünya = iskelet + v·t) yere basan noktanın (topuk bandında bilek,
 			# değilse parmak ucu) temas boyunca kaymasını EN AZ yapan v. Kayma testinin ölçtüğü büyüklüğün kendisi.
+			# Hareket yönü (iskelet uzayında): yerdeki ayağın kayışının tersi. İleri kliplerde +z, geri -z, yana ±x.
+			var kay := Vector3.ZERO
+			for b in [SOL, SAG]:
+				var ym: float = ayak[b].map(func(p): return p.y).min()
+				for i in N:
+					if ayak[b][i].y - ym < 0.02: kay += ayak[b][(i + 1) % N] - ayak[b][i] if i + 1 < N else Vector3.ZERO
+			kay.y = 0.0
+			var d := -kay.normalized() if kay.length() > 1e-4 else Vector3(0, 0, 1)
+			r["yon"] = [d.x, d.z]
 			var en_iyi := 0.0; var en_az := 1e9
 			for k in 1200:
 				var v := 0.01 * k
@@ -61,8 +70,8 @@ func _initialize():
 						var j := i % N
 						var ya: float = ayak[b][j].y - ymin_a
 						var yp: float = parmak[b][j].y - ymin_p
-						var za: float = ayak[b][j].z + v * (T * i / N)
-						var zp: float = parmak[b][j].z + v * (T * i / N)
+						var za: float = ayak[b][j].dot(d) + v * (T * i / N)
+						var zp: float = parmak[b][j].dot(d) + v * (T * i / N)
 						if ya < 0.025:
 							if bas_a == null: bas_a = za
 							azami = maxf(azami, absf(za - bas_a))
@@ -76,14 +85,14 @@ func _initialize():
 				if ort < en_az: en_az = ort; en_iyi = v
 			# Kalan kayma büyükse (ayak ucuyla basan hızlı koşu: temas bandı belirsiz) yedek yöntem: dinlenme
 			# yüksekliğine en yakın noktanın (bilek ya da parmak) temas karelerindeki anlık geri hızlarının ortancası.
-			if en_az > 0.05:
+			if en_az > 0.05 or en_iyi <= 0.0:
 				var anlik: Array[float] = []
 				for b in [SOL, SAG]:
 					for i in N:
 						var oa: float = ayak[b][i].y - zemin_a; var op: float = parmak[b][i].y - zemin_p
 						if minf(oa, op) < 0.015:
 							var dizi: Array = ayak[b] if oa < op else parmak[b]
-							anlik.append(-(dizi[i + 1].z - dizi[i].z) / (T / N))
+							anlik.append(-(dizi[i + 1] - dizi[i]).dot(d) / (T / N))
 				anlik.sort()
 				if anlik.size() > 0: en_iyi = anlik[anlik.size() / 2]
 				r["yontem"] = "anlik_ortanca"
@@ -102,7 +111,7 @@ func _initialize():
 			var dongu := 0
 			var adim := maxi(N / 48, 1)
 			for i in range(0, N, adim):
-				var z0: float = ayak[SOL][(i - adim + N) % N].z; var z1: float = ayak[SOL][i].z; var z2: float = ayak[SOL][(i + adim) % N].z
+				var z0: float = ayak[SOL][(i - adim + N) % N].dot(d); var z1: float = ayak[SOL][i].dot(d); var z2: float = ayak[SOL][(i + adim) % N].dot(d)
 				if z1 > z0 and z1 >= z2 and z1 > 0.05: dongu += 1
 			r["dongu_sayisi"] = maxi(dongu, 1)
 			r["dogal_hiz"] = v

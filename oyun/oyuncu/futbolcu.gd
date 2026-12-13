@@ -15,6 +15,10 @@ const P := "mixamorig5_"
 # hız ekseni (bekleme hariç): yürüme · hafif koşu · koşu · depar
 const DONGU := [["yuru", "yuru"], ["jog", "jog"], ["kos", "kos"], ["depar", "depar"]]
 const BEKLE := "bekle"
+# Yönlü hareket (yüz bir yöne bakarken başka yöne gitmek: geri geri koşma, yana kayma). Yerel hız düzleminde
+# (x: sol +, z: ileri +) her klip ölçülen doğal hızında bir nokta olur.
+const YONLU := ["yuru", "jog", "geri_yuru", "geri_jog", "yan_sol_yuru", "yan_sag_yuru", "yan_sol_jog", "yan_sag_jog"]
+const YONLU_AZAMI := 3.2         # bundan hızlıyken oyuncu hep gittiği yöne döner (yönlü hareket kapanır)
 const AZAMI_HIZ := 8.2
 const IVME := 7.5
 const FREN := 12.0
@@ -36,6 +40,11 @@ var _noktalar := []              # [hız, adım boyu]
 var _kumas := {}                 # mesh adı → ShaderMaterial (forma renkleri)
 var _eylem_anim: AnimationNodeAnimation
 var eylem_suresi := 0.0          # >0: tek seferlik hareket sürüyor
+var bakis := Vector3.ZERO        # ≠0: oyuncu bu yöne bakar, hareket yönlü animasyonla (geri, yana) yapılır
+var _yonlu_noktalar := []        # [yerel hız Vector2, adım boyu]
+var _yonlu_agirlik := 0.0
+var _egim := Vector2.ZERO        # gövde eğimi (ileri/yan), radyan
+var _govde: GovdeEgimi
 signal adim_atti(sol: bool)      # ayak yere bastı (top sürme dokunuşları buna bağlı)
 
 func kur():
@@ -47,7 +56,7 @@ func kur():
 	for ap in model.find_children("*", "AnimationPlayer", true, false): ap.queue_free()   # modelin kendi "Take 001"i
 	if _kutuphane == null:
 		_kutuphane = load(ANIM)
-		for d in [[BEKLE]] + DONGU:
+		for d in [[BEKLE]] + DONGU + YONLU.map(func(x): return [x]):
 			var a := _kutuphane.get_animation(d[0])
 			Yerinde.yap(a, iskelet, [P + "Hips"])
 			a.loop_mode = Animation.LOOP_LINEAR
@@ -57,6 +66,9 @@ func kur():
 	oynatici.add_animation_library("", _kutuphane)
 	_kumas_kur()
 	_agac_kur()
+	_govde = GovdeEgimi.new(); _govde.name = "GovdeEgimi"
+	iskelet.add_child(_govde)
+	_govde.kur(iskelet, [P + "Spine", P + "Spine1", P + "Spine2"])
 	kilit = AyakKilidi.new(); kilit.name = "AyakKilidi"
 	iskelet.add_child(kilit)
 	kilit.adim.connect(func(sol): adim_atti.emit(sol))
@@ -157,6 +169,23 @@ func _agac_kur():
 	bs.min_space = vmin; bs.max_space = vmax
 	var tempo := AnimationNodeTimeScale.new()
 	var karis := AnimationNodeBlend2.new()
+	var bs2 := AnimationNodeBlendSpace2D.new()
+	bs2.sync = true
+	bs2.min_space = Vector2(-3, -3); bs2.max_space = Vector2(3, 3)
+	for ad in YONLU:
+		var o2: Dictionary = _olcum[ad]
+		var n2 := AnimationNodeAnimation.new(); n2.animation = ad
+		n2.use_custom_timeline = true
+		n2.timeline_length = float(o2.get("dongu_sayisi", 1))
+		n2.stretch_time_scale = true
+		n2.start_offset = float(o2.get("sol_temas", 0.0)) * float(o2["sure"])
+		n2.loop_mode = Animation.LOOP_LINEAR
+		var yon: Array = o2.get("yon", [0.0, 1.0])
+		var p2 := Vector2(yon[0], yon[1]).normalized() * float(o2["dogal_hiz"])
+		bs2.add_blend_point(n2, p2)
+		_yonlu_noktalar.append([p2, float(o2["adim_boyu"])])
+	var tempo2 := AnimationNodeTimeScale.new()
+	var yonlu := AnimationNodeBlend2.new()
 	kok.add_node("bekle", bekle, Vector2(0, 0))
 	kok.add_node("hareket", bs, Vector2(0, 200))
 	kok.add_node("tempo", tempo, Vector2(200, 200))
@@ -165,8 +194,14 @@ func _agac_kur():
 	kok.add_node("ara", ara, Vector2(100, 200))
 	kok.connect_node("ara", 0, "hareket")
 	kok.connect_node("tempo", 0, "ara")
+	kok.add_node("yon2d", bs2, Vector2(0, 400))
+	kok.add_node("tempo2", tempo2, Vector2(200, 400))
+	kok.add_node("yonlu", yonlu, Vector2(300, 300))
+	kok.connect_node("tempo2", 0, "yon2d")
+	kok.connect_node("yonlu", 0, "tempo")
+	kok.connect_node("yonlu", 1, "tempo2")
 	kok.connect_node("karis", 0, "bekle")
-	kok.connect_node("karis", 1, "tempo")
+	kok.connect_node("karis", 1, "yonlu")
 	# tek seferlik eylemler (pas, şut, kayma, kafa…): OneShot üst katman, 0,12 sn karışımla girer/çıkar
 	var eylem_anim := AnimationNodeAnimation.new(); eylem_anim.animation = "pas"
 	var eylem := AnimationNodeOneShot.new()
@@ -208,15 +243,49 @@ func sur(hedef: Vector3, dt: float):
 	hiz = hiz.move_toward(hedef, (IVME if hizlaniyor else FREN) * dt)
 	position += hiz * dt
 	var v := hiz.length()
-	if v > 0.3:
+	var yonlu_ister := bakis.length_squared() > 0.01 and v < YONLU_AZAMI and eylem_suresi <= 0.0
+	if yonlu_ister:
+		rotation.y = lerp_angle(rotation.y, atan2(bakis.x, bakis.z), clampf(8.0 * dt, 0.0, 1.0))
+	elif v > 0.3:
 		var aci := atan2(hiz.x, hiz.z)
 		var donus := clampf((12.0 - v) * dt, 0.0, 1.0)            # hız arttıkça dönüş yarıçapı büyür
 		rotation.y = lerp_angle(rotation.y, aci, donus)
+	_yonlu_agirlik = move_toward(_yonlu_agirlik, 1.0 if yonlu_ister else 0.0, dt * 4.0)
+	agac.set("parameters/yonlu/blend_amount", _yonlu_agirlik)
+	if _yonlu_agirlik > 0.0:
+		var yerel := global_transform.basis.inverse() * hiz
+		var lv := Vector2(yerel.x, yerel.z)
+		agac.set("parameters/yon2d/blend_position", lv)
+		agac.set("parameters/tempo2/scale", lv.length() / _yonlu_adim(lv))
+	# Gövde eğimi: ivmelenirken öne, frende geriye, dönüşte içe (en çok ~9°)
+	var ivme_yerel := global_transform.basis.inverse() * ((hiz - _onceki_hiz) / maxf(dt, 1e-4))
+	_onceki_hiz = hiz
+	var hedef_egim := Vector2(clampf(ivme_yerel.z * 0.018, -0.1, 0.16), clampf(-ivme_yerel.x * 0.012, -0.12, 0.12))
+	_egim = _egim.lerp(hedef_egim, clampf(dt * 6.0, 0.0, 1.0))
+	_govde.egim = _egim
 	var e := _hiz_esle(v)
 	agac.set("parameters/hareket/blend_position", e.x)
 	agac.set("parameters/tempo/scale", e.y)
 	agac.set("parameters/karis/blend_amount", smoothstep(0.0, KALKIS_HIZ, v))
 	if onceki_v < KALKIS_HIZ and v >= KALKIS_HIZ and kilit: kilit.birak()
+
+var _onceki_hiz := Vector3.ZERO
+
+# Yönlü hareketin adım boyu: yerel hız yönüne en yakın iki klibin adım boyları, hıza göre yürüme/koşu arası
+func _yonlu_adim(lv: Vector2) -> float:
+	if lv.length() < 0.05: return 1.0
+	var en := []
+	for p in _yonlu_noktalar:
+		var benzer := lv.normalized().dot((p[0] as Vector2).normalized())
+		if benzer > 0.3: en.append([benzer, p])
+	if en.is_empty(): return 1.2
+	var top := 0.0; var ag := 0.0
+	for e in en:
+		var p: Array = e[1]
+		var hiz_benzer := 1.0 / (0.3 + absf(lv.length() - (p[0] as Vector2).length()))
+		var w: float = e[0] * e[0] * hiz_benzer
+		top += w * float(p[1]); ag += w
+	return maxf(top / ag, 0.3)
 
 # Tekrar oynatımı: konum/yön/hız kayıttan gelir, animasyon aynı hız eşlemesiyle sürer.
 func tekrar_kare(p: Vector3, ry: float, h: Vector3):
