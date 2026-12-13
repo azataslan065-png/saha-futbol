@@ -24,6 +24,7 @@ func _ready():
 	kamera = Camera3D.new(); kamera.fov = 50; add_child(kamera); kamera.current = true
 	_ui_kur()
 	sec(Ayar.mac.get("donus_sekmesi", "lig"))
+	_davet_bekci()
 	Ses.muzik(true)
 
 func _process(dt: float):
@@ -138,6 +139,22 @@ func _arkadas():
 		_davetleri_yukle(liste)
 	_baslik("Bu cihazda")
 	icerik.add_child(Tema.dugme("▶  Hızlı maç (yapay zekâya karşı)", func(): mac_baslat("serbest")))
+
+# Menünün her yerinde gelen davet haberi (10 sn'de bir): kutu çıkar, "Tamam" Arkadaş sekmesini açar
+var _haber_verilen := {}
+func _davet_bekci() -> void:
+	while is_inside_tree():
+		if Sunucu.kimlik_belirteci != "" and Ayar.profil.ad != "" and secili != "arkadas":
+			var v = await Sunucu.oku("davetler/" + Ortak.profil_of(Ayar.profil.ad))
+			if v is Dictionary:
+				for g in v:
+					var d: Dictionary = v[g]
+					var anahtar := "%s:%s" % [g, d.get("mac", "")]
+					if _haber_verilen.has(anahtar) or Time.get_unix_time_from_system() - float(d.get("t", 0)) / 1000.0 > 600.0: continue
+					_haber_verilen[anahtar] = true
+					Ses.cal("duduk", 0.4)
+					Ortak.kutu("Maç daveti", "%s seni çevrimiçi maça davet ediyor." % d.get("ad", "?"), "davet:" + anahtar, func(): if is_inside_tree(): sec("arkadas"))
+		await get_tree().create_timer(10.0).timeout
 
 func _davetleri_yukle(liste: VBoxContainer) -> void:
 	var benim := Ortak.profil_of(Ayar.profil.ad)

@@ -58,3 +58,13 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Transfer piyasası (günlük), forma renk düzenleyici, duran top uzmanları; oyuncu hız/şut/pas değerleri maçı etkiler.
 - [x] Skorbordda takım kısaltmaları, rüzgâr oku.
 - [ ] Firebase yapılandırması (proje bilgisi AZAT'tan bekleniyor), sesler için gerçek kayıtlar, VAR, sakatlık, yetenek hareketleri, Yönetim Paneli içeriği (§8), bildirimler (§9).
+
+## 2026-12-13 (öğleden sonra)
+- [x] Ayak senkronu bütün fazlarda sınır içinde; yönlü hareket (geri/yan), gövde eğimi.
+- [x] Yapay zekâ: pas seçimi, pas isabeti %80–90; şut bloğu, kaleci kornere çeler, ofsayt zamanlaması.
+- [x] Yetenek hareketleri, ikinci basış, VAR, sakatlık, zemine göre oyuncu, zorluk, kontrol yardımı.
+- [x] Admin Paneli'ne bağlandı (futbol-ligi Merkez, ortak sistem; karma: oyun verisi saha-futbol-test'te). Ayrı yönetim paneli kaldırıldı.
+- [x] Lig: takımlar/sezon panelden, fikstür oyunda; sonuçlar lig/s<sezon>/sonuclar.
+- [x] Çevrimiçi arkadaş maçı (ev sahibi yetkili, ~9 anlık görüntü/sn, SSE); menüde davet haberi.
+- [ ] Telefona bildirim: Admin Paneli → Bildirim "telefona" Uygulama Merkezi üzerinden; SAHA FUTBOL Uygulama Merkezi'ne eklenince çalışır. Oyunun kendi olayları (davet vb.) için sunucusuz aktarıcı (GitHub Actions) gerekirse sonra.
+- [ ] Kalan: medya depolama, otomatik çözünürlük (FPS'e göre), M51'de 60 FPS ölçümü, yana/çapraz hareketteki ara sıra ayak kayması.
