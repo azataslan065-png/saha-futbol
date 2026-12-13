@@ -1,15 +1,91 @@
 {
- "surum": 1,
+ "surum": 2,
  "bolumler": [
   {
    "baslik": "Lig",
    "alanlar": [
     {
-     "anahtar": "lig_takimlar",
-     "ad": "Ligdeki takımlar",
-     "tur": "uzunMetin",
-     "varsayilan": "Azatspor FK, Fehimspor FK, Mazlumspor FK, Naimspor FK",
-     "aciklama": "Virgülle ayır. Oyun bu takımlarla çift devreli fikstürü kendisi kurar (her takım herkesle iç sahada ve deplasmanda birer kez)."
+     "anahtar": "takimlar",
+     "ad": "Takımlar",
+     "tur": "liste",
+     "ekle": "Takım ekle",
+     "en_cok": 20,
+     "aciklama": "Ligdeki ve hızlı maçtaki takımlar. Renkler forma ve şort; güç 40–99 (rakip yapay zekânın oyuncu değerleri). En az 2 takım; boşsa varsayılan 4 takım.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Takım adı",
+       "tur": "metin",
+       "zorunlu": true,
+       "ipucu": "Azatspor FK"
+      },
+      {
+       "anahtar": "kisa",
+       "ad": "Kısaltma (3 harf)",
+       "tur": "metin",
+       "ipucu": "AZA"
+      },
+      {
+       "anahtar": "forma",
+       "ad": "Forma rengi",
+       "tur": "renk",
+       "varsayilan": "#d11a1a"
+      },
+      {
+       "anahtar": "sort",
+       "ad": "Şort rengi",
+       "tur": "renk",
+       "varsayilan": "#f2f2f2"
+      },
+      {
+       "anahtar": "guc",
+       "ad": "Güç",
+       "tur": "sayi",
+       "min": 40,
+       "max": 99,
+       "varsayilan": 72
+      },
+      {
+       "anahtar": "ligde",
+       "ad": "Ligde oynasın",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ],
+     "varsayilan": [
+      {
+       "ad": "Azatspor FK",
+       "kisa": "AZA",
+       "forma": "#d11a1a",
+       "sort": "#f2f2f2",
+       "guc": 74,
+       "ligde": true
+      },
+      {
+       "ad": "Fehimspor FK",
+       "kisa": "FEH",
+       "forma": "#1a40cc",
+       "sort": "#f2d91a",
+       "guc": 72,
+       "ligde": true
+      },
+      {
+       "ad": "Mazlumspor FK",
+       "kisa": "MAZ",
+       "forma": "#1a8c3a",
+       "sort": "#ffffff",
+       "guc": 70,
+       "ligde": true
+      },
+      {
+       "ad": "Naimspor FK",
+       "kisa": "NAI",
+       "forma": "#f2a51a",
+       "sort": "#1a1a1a",
+       "guc": 71,
+       "ligde": true
+      }
+     ]
     },
     {
      "anahtar": "lig_sezon",
@@ -89,6 +165,82 @@
       ]
      ],
      "varsayilan": "orta"
+    },
+    {
+     "anahtar": "hakem",
+     "ad": "Hakem sertliği",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "yumusak",
+       "Yumuşak (az kart)"
+      ],
+      [
+       "normal",
+       "Normal"
+      ],
+      [
+       "sert",
+       "Sert (çok faul/kart)"
+      ]
+     ],
+     "varsayilan": "normal"
+    },
+    {
+     "anahtar": "varsayilan_hava",
+     "ad": "Maç havası",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "oyuncu",
+       "Oyuncunun seçimi"
+      ],
+      [
+       "gunesli",
+       "Güneşli"
+      ],
+      [
+       "bulutlu",
+       "Bulutlu"
+      ],
+      [
+       "yagmur",
+       "Yağmurlu"
+      ],
+      [
+       "kar",
+       "Karlı"
+      ],
+      [
+       "rastgele",
+       "Rastgele"
+      ]
+     ],
+     "varsayilan": "oyuncu"
+    },
+    {
+     "anahtar": "varsayilan_saat",
+     "ad": "Maç saati",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "oyuncu",
+       "Oyuncunun seçimi"
+      ],
+      [
+       "gunduz",
+       "Gündüz"
+      ],
+      [
+       "aksam",
+       "Akşam"
+      ],
+      [
+       "gece",
+       "Gece (projektör)"
+      ]
+     ],
+     "varsayilan": "oyuncu"
     }
    ]
   },
@@ -146,41 +298,151 @@
    ]
   },
   {
-   "baslik": "Sponsor teklifi",
+   "baslik": "Sponsorlar",
    "alanlar": [
     {
-     "anahtar": "sponsor_acik",
-     "ad": "Teklif yayında",
-     "tur": "anahtar",
-     "varsayilan": false,
-     "aciklama": "Oyuncular Takım → Sponsorlar'dan kabul eder; LED panolarda yazı döner, her maçta ödeme alır."
+     "anahtar": "sponsorlar",
+     "ad": "Sponsor teklifleri",
+     "tur": "liste",
+     "ekle": "Sponsor gönder",
+     "en_cok": 20,
+     "aciklama": "Her satır oyunculara giden bir teklif. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Oyuncu Takım → Sponsorlar'dan kabul eder; kabul edenin maçlarında LED panolarda sponsor yazısı döner ve maç başına SL alır. Kapalı satır teklif olarak görünmez.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Sponsor adı",
+       "tur": "metin",
+       "zorunlu": true,
+       "ipucu": "Aslan Market"
+      },
+      {
+       "anahtar": "led",
+       "ad": "LED yazısı",
+       "tur": "metin",
+       "ipucu": "ASLAN MARKET · HER GÜN TAZE"
+      },
+      {
+       "anahtar": "ucret",
+       "ad": "Maç başına SL",
+       "tur": "sayi",
+       "min": 0,
+       "max": 100000,
+       "varsayilan": 100
+      },
+      {
+       "anahtar": "sure",
+       "ad": "Süre (maç)",
+       "tur": "sayi",
+       "min": 1,
+       "max": 500,
+       "varsayilan": 10
+      },
+      {
+       "anahtar": "renk",
+       "ad": "LED rengi",
+       "tur": "renk",
+       "varsayilan": "#ffd21a"
+      },
+      {
+       "anahtar": "oyuncu",
+       "ad": "Oyuncu adı (boş = herkes)",
+       "tur": "metin"
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Teklif açık",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
     },
     {
-     "anahtar": "sponsor_ad",
-     "ad": "Sponsor adı",
-     "tur": "metin"
-    },
+     "anahtar": "led_yazilari",
+     "ad": "Stadyum LED reklamları",
+     "tur": "uzunMetin",
+     "aciklama": "Virgülle ayır. Sponsoru olmayan maçlarda LED panolarda bunlar döner. Boşsa: SAHA FUTBOL, İYİ MAÇLAR…"
+    }
+   ]
+  },
+  {
+   "baslik": "Transfer piyasası",
+   "alanlar": [
     {
-     "anahtar": "sponsor_led",
-     "ad": "LED pano yazısı",
-     "tur": "metin",
-     "aciklama": "Büyük harfle yazılır."
-    },
-    {
-     "anahtar": "sponsor_ucret",
-     "ad": "Maç başına ödeme (SL)",
-     "tur": "sayi",
-     "min": 0,
-     "max": 100000,
-     "varsayilan": 100
-    },
-    {
-     "anahtar": "sponsor_sure",
-     "ad": "Süre (maç)",
-     "tur": "sayi",
-     "min": 1,
-     "max": 1000,
-     "varsayilan": 10
+     "anahtar": "piyasa_oyunculari",
+     "ad": "Piyasaya oyuncu ekle",
+     "tur": "liste",
+     "ekle": "Oyuncu ekle",
+     "en_cok": 30,
+     "aciklama": "Eklenen oyuncular günlük piyasanın başında hep görünür. Fiyat boşsa güce göre (güç² × 4 SL).",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Ad",
+       "tur": "metin",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "soyad",
+       "ad": "Soyad",
+       "tur": "metin",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "mevki",
+       "ad": "Mevki",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "K",
+         "Kaleci"
+        ],
+        [
+         "STP",
+         "Stoper"
+        ],
+        [
+         "SĞB",
+         "Sağ bek"
+        ],
+        [
+         "SLB",
+         "Sol bek"
+        ],
+        [
+         "MO",
+         "Orta saha"
+        ],
+        [
+         "SĞK",
+         "Sağ kanat"
+        ],
+        [
+         "SLK",
+         "Sol kanat"
+        ],
+        [
+         "SF",
+         "Santrfor"
+        ]
+       ],
+       "varsayilan": "SF"
+      },
+      {
+       "anahtar": "guc",
+       "ad": "Güç",
+       "tur": "sayi",
+       "min": 30,
+       "max": 99,
+       "varsayilan": 80
+      },
+      {
+       "anahtar": "fiyat",
+       "ad": "Fiyat (SL)",
+       "tur": "sayi",
+       "min": 0,
+       "max": 10000000
+      }
+     ]
     }
    ]
   },

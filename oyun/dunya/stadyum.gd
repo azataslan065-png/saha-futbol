@@ -199,21 +199,27 @@ func _led(t: Transform3D, L: float):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
 		var sp: Dictionary = Ayar.profil.get("sponsor", {})
-		var yazilar := ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
-		if not sp.is_empty(): yazilar = ["SAHA FUTBOL", String(sp.led), String(sp.ad).to_upper(), String(sp.led)]
-		led_mat.set_shader_parameter("yazi", _yazi_dokusu(yazilar))
+		var yazilar := []
+		for y in str(Ortak.ayar("led_yazilari", "")).split(","):           # Admin Paneli → Stadyum LED reklamları
+			if y.strip_edges() != "": yazilar.append(y.strip_edges().to_upper())
+		if yazilar.is_empty(): yazilar = ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
+		var renk := Color(1, 0.82, 0.1)
+		if not sp.is_empty():
+			yazilar = ["SAHA FUTBOL", String(sp.led), String(sp.ad).to_upper(), String(sp.led)]
+			if Color.html_is_valid(str(sp.get("renk", ""))): renk = Color.html(str(sp.renk))
+		led_mat.set_shader_parameter("yazi", _yazi_dokusu(yazilar, renk))
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(L, 0.9, 0.2); m.mesh = b
 	m.transform = t; m.material_override = led_mat
 	m.set_instance_shader_parameter("uzunluk", L)
 	add_child(m)
 
-func _yazi_dokusu(yazilar: Array) -> ImageTexture:
+func _yazi_dokusu(yazilar: Array, ana_renk := Color(1, 0.85, 0.1)) -> ImageTexture:
 	# SubViewport olmadan: yazılar küçük bir görüntüye Font ile çizilir (bir kez)
 	var w := 2048; var h := 64
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8); img.fill(Color(0.02, 0.05, 0.12))
 	var f := ThemeDB.fallback_font
 	var x := 20.0
-	var renkler := [Color(1, 0.85, 0.1), Color(1, 1, 1), Color(0.3, 0.8, 1.0), Color(1, 0.4, 0.3)]
+	var renkler := [ana_renk, Color(1, 1, 1), ana_renk, Color(0.3, 0.8, 1.0)]
 	var i := 0
 	# Font'u görüntüye çizmek için TextLine + RenderingServer gerekir; sade yaklaşım: büyük harf blok yazı
 	for y in yazilar:

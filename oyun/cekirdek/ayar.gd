@@ -44,6 +44,7 @@ var sessiz_saat := true
 var profil := {"ad": "", "kimlik": "", "google": false, "takim": "", "ilk_giris": true, "sl": -1, "son_odul": ""}   # sl -1: başlangıç parası henüz verilmedi
 
 func _ready():
+	Tema.kur(get_tree().root)                 # ortak arayüz teması (yazı tipi, düğme, anahtar, seçim)
 	yukle()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--kalite="): kalite = a.trim_prefix("--kalite=")

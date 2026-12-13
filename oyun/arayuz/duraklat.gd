@@ -16,17 +16,17 @@ func _ready():
 	var arka := ColorRect.new(); arka.color = Color(0.02, 0.04, 0.07, 0.78)
 	add_child(arka); arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var kutu := PanelContainer.new()
-	kutu.custom_minimum_size = Vector2(760, 470)
-	var st := StyleBoxFlat.new(); st.bg_color = Color(0.07, 0.1, 0.15, 0.96); st.corner_radius_top_left = 18
-	st.corner_radius_top_right = 18; st.corner_radius_bottom_left = 18; st.corner_radius_bottom_right = 18
-	st.border_color = Color(0.95, 0.75, 0.15); st.border_width_top = 3
-	st.content_margin_left = 24; st.content_margin_right = 24; st.content_margin_top = 18; st.content_margin_bottom = 18
+	kutu.custom_minimum_size = Vector2(820, 480)
+	var st := Tema.kutu_stil(Color(0.05, 0.075, 0.12, 0.97), 18, Color(1, 1, 1, 0.07))
+	st.border_color = Tema.VURGU; st.border_width_top = 4
+	st.content_margin_left = 26; st.content_margin_right = 26; st.content_margin_top = 18; st.content_margin_bottom = 20
+	st.shadow_color = Color(0, 0, 0, 0.5); st.shadow_size = 24
 	kutu.add_theme_stylebox_override("panel", st)
 	add_child(kutu)
 	kutu.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	kutu.grow_horizontal = Control.GROW_DIRECTION_BOTH; kutu.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); kutu.add_child(v)
-	_baslik = Label.new(); _baslik.add_theme_font_size_override("font_size", 34)
+	_baslik = Tema.etiket("", 34, Tema.VURGU, false, "Bold")
 	_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(_baslik)
 	_govde = VBoxContainer.new(); _govde.add_theme_constant_override("separation", 10)
 	_govde.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(_govde)
@@ -49,26 +49,24 @@ func _temizle():
 	for c in _govde.get_children(): c.queue_free()
 
 func _dugme(yazi: String, f: Callable, ana_dugme := false) -> Button:
-	var b := Button.new(); b.text = yazi
-	b.custom_minimum_size = Vector2(0, 58)
-	b.add_theme_font_size_override("font_size", 26)
-	var st := StyleBoxFlat.new(); st.bg_color = Color(0.95, 0.72, 0.12) if ana_dugme else Color(0.16, 0.21, 0.29)
-	st.corner_radius_top_left = 12; st.corner_radius_top_right = 12; st.corner_radius_bottom_left = 12; st.corner_radius_bottom_right = 12
-	b.add_theme_stylebox_override("normal", st)
-	var st2 := st.duplicate(); st2.bg_color = st.bg_color.lightened(0.2); b.add_theme_stylebox_override("pressed", st2)
-	b.add_theme_stylebox_override("hover", st)
-	b.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05) if ana_dugme else Color(1, 1, 1))
-	b.pressed.connect(f)
-	return b
+	return Tema.dugme(yazi, f, ana_dugme, 26)
 
 func _ana_menu():
 	_temizle()
 	_baslik.text = "DEVRE ARASI" if devre_arasi else "DURAKLATILDI"
 	var m = ana.mac
-	var bilgi := Label.new(); bilgi.add_theme_font_size_override("font_size", 22)
+	# skor satırı: arma · takım · skor · takım · arma, altında şut ve topa sahip olma
+	var sk := HBoxContainer.new(); sk.alignment = BoxContainer.ALIGNMENT_CENTER; sk.add_theme_constant_override("separation", 18); _govde.add_child(sk)
+	var renk := func(t: int) -> Dictionary: return {"forma": ana.takim_rengi(t), "sort": Color.WHITE, "kisa": ana.kisa_ad(t)}
+	sk.add_child(Simge.Arma.yeni(renk.call(1), 48))
+	sk.add_child(Tema.etiket(ana.takim_adi(1), 26, Tema.YAZI, false, "Bold"))
+	sk.add_child(Tema.rozet("%d  –  %d" % [m.skor[1], m.skor[-1]], Tema.YAZI, 32))
+	sk.add_child(Tema.etiket(ana.takim_adi(-1), 26, Tema.YAZI, false, "Bold"))
+	sk.add_child(Simge.Arma.yeni(renk.call(-1), 48))
+	var bilgi := Tema.etiket("Şut %d – %d   ·   Topa sahip olma %%%d – %%%d   ·   %d'" % [m.ist[1]["sut"], m.ist[-1]["sut"],
+		int(100.0 * m.ist[1]["hakimiyet"] / maxf(m.ist[1]["hakimiyet"] + m.ist[-1]["hakimiyet"], 1.0)),
+		100 - int(100.0 * m.ist[1]["hakimiyet"] / maxf(m.ist[1]["hakimiyet"] + m.ist[-1]["hakimiyet"], 1.0)), m.dakika()], 20, Tema.SOLUK)
 	bilgi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bilgi.text = "EV %d - %d DEP   ·   Şut %d-%d   ·   Topa sahip olma %%%d" % [m.skor[1], m.skor[-1], m.ist[1]["sut"], m.ist[-1]["sut"],
-		int(100.0 * m.ist[1]["hakimiyet"] / maxf(m.ist[1]["hakimiyet"] + m.ist[-1]["hakimiyet"], 1.0))]
 	_govde.add_child(bilgi)
 	var izgara := GridContainer.new(); izgara.columns = 2
 	izgara.add_theme_constant_override("h_separation", 12); izgara.add_theme_constant_override("v_separation", 12)
@@ -91,7 +89,7 @@ func _degisiklik_menu():
 	var sahadakiler: Array = ana.mac.takim[1].filter(func(o): return o.get_meta("oyunda"))
 	for o in sahadakiler:
 		var b: Dictionary = o.bilgi
-		sol.add_item("%2d  %s  %s  %s" % [b.get("no", 0), b.get("mevki", ""), b.get("soyad", ""), "🟨" if o.get_meta("sari") > 0 else ""])
+		sol.add_item("%2d  %s  %s  %s" % [b.get("no", 0), b.get("mevki", ""), b.get("soyad", ""), "· SARI KART" if o.get_meta("sari") > 0 else ""])
 	var yedek := _yedekler()
 	for k in yedek: sag.add_item("%2d  %s  %s  (%d)" % [k.no, k.mevki, k.soyad, k.guc])
 	var sec := [-1, -1]
@@ -126,7 +124,7 @@ func _taktik_menu():
 
 func _secenek(ad: String, liste: Array, secili: int, f: Callable):
 	var h := HBoxContainer.new(); _govde.add_child(h)
-	var l := Label.new(); l.text = ad; l.add_theme_font_size_override("font_size", 24); l.custom_minimum_size = Vector2(260, 0); h.add_child(l)
+	var l := Tema.etiket(ad, 24); l.custom_minimum_size = Vector2(260, 0); h.add_child(l)
 	var o := OptionButton.new(); o.add_theme_font_size_override("font_size", 24); o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	o.custom_minimum_size = Vector2(0, 52)
 	for x in liste: o.add_item(str(x))
@@ -138,7 +136,7 @@ func _kadro_menu():
 	l.max_columns = 2; l.same_column_width = true
 	for o in ana.mac.takim[1]:
 		var b: Dictionary = o.bilgi
-		var d := "" if o.get_meta("oyunda") else "  🟥"
+		var d := "" if o.get_meta("oyunda") else "  · OYUN DIŞI"
 		l.add_item("%2d %s %s  güç %d%s%s" % [b.no, b.mevki, b.soyad, b.guc, "  ©" if b.get("kaptan", false) else "", d])
 	_govde.add_child(l); _govde.add_child(_geri())
 

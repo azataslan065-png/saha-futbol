@@ -57,7 +57,9 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 	kontrol = null if yapay_ev else ev[9]
 	for tt in [1, -1]:
 		var cevrimici_mac: bool = Ayar.mac.has("ag_rol")
-		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19)
+		var tk: Dictionary = Takimlar.bul(ana.takim_adi(tt))
+		var guc: int = int(tk.get("guc", 72)) - 15 if not tk.is_empty() else 57          # panel gücü 40–99 → kadro ortalaması
+		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19, guc)
 		_yedek[tt] = kadro.slice(11)
 		ist[tt]["kadro"] = kadro
 		for i in takim[tt].size():
@@ -157,15 +159,16 @@ func adim(dt: float, giris):
 		var dakf: float = sure / SURE_DAKIKA_SN
 		var dk_t: int = int(dakf) + (0 if devre == 1 else 45)
 		var top_h: float = maxf(1.0, ist[1].get("hakimiyet", 0) + ist[-1].get("hakimiyet", 0))
-		var son := ""
+		var son := ""; var son_tur := ""
 		for i in range(olaylar.size() - 1, maxi(-1, olaylar.size() - 8), -1):
 			var ol: Array = olaylar[i]
-			var simge: String = {"gol": "⚽", "sari": "🟨", "kirmizi": "🟥", "ikinci_sari": "🟥", "gol_iptal": "VAR ✗"}.get(ol[1], "")
-			if simge != "": son = "%s %d'  %s  (%s)" % [simge, ol[0], ol[3], ana.kisa_ad(ol[2])]; break
+			if ol[1] in ["gol", "sari", "kirmizi", "ikinci_sari", "gol_iptal"]:
+				son = "%s%d'  %s  (%s)" % ["VAR: GOL İPTAL · " if ol[1] == "gol_iptal" else "", ol[0], ol[3], ana.kisa_ad(ol[2])]
+				son_tur = "kirmizi" if ol[1] == "ikinci_sari" else ol[1]; break
 		giris.skorbord = {"ev": ana.kisa_ad(1), "dep": ana.kisa_ad(-1), "ev_renk": ana.takim_rengi(1), "dep_renk": ana.takim_rengi(-1),
 			"skor": [skor[1], skor[-1]], "dk": mini(dk_t, limit + uz), "sn": int(fmod(dakf, 1.0) * 60.0),
 			"devre_yazi": "1. YARI" if devre == 1 else "2. YARI", "uzatma": uz if dk > limit else 0,
-			"kirmizi": [_kirmizi_say(1), _kirmizi_say(-1)], "son_olay": son, "hakimiyet": ist[1].get("hakimiyet", 0) / top_h}
+			"kirmizi": [_kirmizi_say(1), _kirmizi_say(-1)], "son_olay": son, "son_tur": son_tur, "hakimiyet": ist[1].get("hakimiyet", 0) / top_h}
 		giris.kare_bitti()
 	if uzak_giris:
 		uzak_giris.toplu = surucu == kontrol_dep or (durum == "duran" and duran.get("vurucu") == kontrol_dep)
@@ -660,7 +663,8 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 	if Ortak.ayar("sakatlik_acik", true) != false and randf() < (0.12 if arkadan else 0.04) and not magdur.has_meta("sakat") and not _kaleci(magdur): _sakatlik(magdur)
 	# kart: arkadan sert müdahale sarı (bazen kırmızı); son adamken net pozisyonu engelleme kırmızı
 	var son_adam := _son_adam(faulcu)
-	if (arkadan and randf() < 0.3) or (son_adam and randf() < 0.45) or randf() < 0.1:
+	var hk: float = {"yumusak": 0.6, "sert": 1.5}.get(str(Ortak.ayar("hakem", "normal")), 1.0)     # Admin Paneli → hakem sertliği
+	if (arkadan and randf() < 0.3 * hk) or (son_adam and randf() < 0.45 * hk) or randf() < 0.1 * hk:
 		if (son_adam and randf() < 0.25) or randf() < 0.03: _kart(faulcu, "kirmizi")
 		else: _kart(faulcu, "sari")
 	# avantaj: fauldan sonra top hâlâ fauldan zarar gören takımdaysa ve rakip yarı sahadaysa oyun sürer

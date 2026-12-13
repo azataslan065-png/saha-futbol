@@ -24,7 +24,12 @@ func goster(a: Node3D):
 	# skor
 	var sk := HBoxContainer.new(); sk.alignment = BoxContainer.ALIGNMENT_CENTER; sk.add_theme_constant_override("separation", 40)
 	var ev_ad: String = ana.takim_adi(1); var dep_ad: String = ana.takim_adi(-1)
-	sk.add_child(Tema.etiket(ev_ad, 34)); sk.add_child(Tema.etiket("%d  –  %d" % [m.skor[1], m.skor[-1]], 56, Tema.VURGU)); sk.add_child(Tema.etiket(dep_ad, 34))
+	sk.add_theme_constant_override("separation", 26)
+	sk.add_child(Simge.Arma.yeni({"forma": ana.takim_rengi(1), "sort": Color.WHITE, "kisa": ana.kisa_ad(1)}, 64))
+	sk.add_child(Tema.etiket(ev_ad, 34, Tema.YAZI, false, "Bold"))
+	sk.add_child(Tema.etiket("%d  –  %d" % [m.skor[1], m.skor[-1]], 64, Tema.VURGU, false, "Bold"))
+	sk.add_child(Tema.etiket(dep_ad, 34, Tema.YAZI, false, "Bold"))
+	sk.add_child(Simge.Arma.yeni({"forma": ana.takim_rengi(-1), "sort": Color.WHITE, "kisa": ana.kisa_ad(-1)}, 64))
 	v.add_child(sk)
 	# goller ve kartlar (iki sütun)
 	var gk := HBoxContainer.new(); gk.add_theme_constant_override("separation", 30); v.add_child(gk)
@@ -32,11 +37,19 @@ func goster(a: Node3D):
 		var s := VBoxContainer.new(); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gk.add_child(s)
 		for o in m.olaylar:
 			if o[2] != t: continue
-			var simge: String = {"gol": "⚽", "sari": "🟨", "kirmizi": "🟥", "ikinci_sari": "🟨🟥"}.get(o[1], "")
-			if simge == "": continue
-			var l := Tema.etiket("%s  %d'  %s" % [simge, o[0], o[3]], 22)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if t == 1 else HORIZONTAL_ALIGNMENT_LEFT
-			s.add_child(l)
+			if not (o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"]): continue
+			# olay satırı: gol için top simgesi, kart için renkli küçük kart (emoji yazı tipine bağımlı değil)
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
+			h.alignment = BoxContainer.ALIGNMENT_END if t == 1 else BoxContainer.ALIGNMENT_BEGIN
+			var isaret: Control
+			if o[1] == "gol": isaret = Simge.yeni("top", 26, Tema.YAZI)
+			else:
+				var kr := ColorRect.new(); kr.custom_minimum_size = Vector2(16, 22); kr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				kr.color = Color(1, 0.85, 0.1) if o[1] == "sari" else Tema.KIRMIZI; isaret = kr
+			var l := Tema.etiket("%d'  %s" % [o[0], o[3]], 22)
+			if t == 1: h.add_child(l); h.add_child(isaret)
+			else: h.add_child(isaret); h.add_child(l)
+			s.add_child(h)
 	# istatistikler
 	var top_hak: int = maxi(1, m.ist[1].hakimiyet + m.ist[-1].hakimiyet)
 	var satirlar := [

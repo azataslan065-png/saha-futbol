@@ -117,7 +117,8 @@ var _renkler := {1: Color(0.82, 0.08, 0.1), -1: Color(0.1, 0.25, 0.8)}
 func takim_rengi(t: int) -> Color: return _renkler.get(t, Color.WHITE)
 
 func kisa_ad(t: int) -> String:
-	return takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
+	var tk := Takimlar.bul(takim_adi(t))
+	return tk.kisa if not tk.is_empty() else takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
 
 func takim_adi(t: int) -> String:
 	if ag_rol() != "": return str(Ayar.mac.get("ev_ad" if t == 1 else "dep_ad", "EV" if t == 1 else "DEP"))
@@ -147,8 +148,18 @@ func _takimlar():
 		-1: [Color(0.1, 0.25, 0.8), Color(0.95, 0.85, 0.1), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95)]}
 	var kaleci := {1: [Color(0.1, 0.75, 0.3), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.75, 0.3)],
 		-1: [Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1)]}
+	# Admin Paneli → Takımlar: takımın forma/şort rengi (kullanıcı kendi formasını düzenlediyse o geçer)
+	for t in [1, -1]:
+		var tk := Takimlar.bul(takim_adi(t))
+		if not tk.is_empty():
+			var f: Color = tk.forma; var s: Color = tk.sort
+			renk[t] = [f, s, f, s.lerp(Color.WHITE, 0.3)]
 	var pf = Ayar.profil.get("forma") if ag_rol() == "" else null
 	if pf is Array and pf.size() >= 4: renk[1] = [Color(pf[0]), Color(pf[1]), Color(pf[2]), Color(pf[3])]
+	# iki forma birbirine çok benziyorsa deplasman ikinci rengini (şort rengini) giyer
+	var a: Color = renk[1][0]; var b: Color = renk[-1][0]
+	if Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.35:
+		var d: Array = renk[-1]; renk[-1] = [d[1], d[0], d[1], d[0]]
 	_renkler = {1: renk[1][0], -1: renk[-1][0]}
 	var ev := []; var dep := []
 	for t in [1, -1]:

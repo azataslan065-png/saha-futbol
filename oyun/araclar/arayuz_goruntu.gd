@@ -19,9 +19,12 @@ func _initialize():
 	g._gunluk_odul()
 	await _kaydet(k, "giris_odul")
 	g.queue_free()
+	if OS.get_cmdline_user_args().has("--yalniz_menu"): pass
 	var m: Node3D = load("res://menu.tscn").instantiate(); root.add_child(m)
 	for i in 40: await process_frame
-	for s in ["lig", "arkadas", "takim", "antrenman", "ayarlar"]:
+	for s in ["ana", "lig", "arkadas", "takim", "antrenman", "ayarlar"]:
 		m.sec(s)
 		await _kaydet(k, "menu_" + s)
+	m._transfer(); await _kaydet(k, "menu_transfer")
+	m._sponsorlar(); await _kaydet(k, "menu_sponsor")
 	quit()

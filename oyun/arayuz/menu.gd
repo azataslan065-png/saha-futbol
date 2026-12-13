@@ -11,12 +11,18 @@ var isik
 var ui: Control
 var icerik: VBoxContainer
 var sekme_dugmeleri := {}
-var secili := "lig"
+var secili := "ana"
 var _t := 0.0
 var _katman: Control
 var _kaydirici: ScrollContainer
+var _sl_yazi: Label
+var _zil_rozet: PanelContainer
 
-const SEKMELER := [["lig", "Lig"], ["arkadas", "Arkadaş maçı"], ["takim", "Takım"], ["antrenman", "Antrenman"], ["ayarlar", "Ayarlar"]]
+# Yeniden tasarım (13 Ara): solda simgeli dikey gezinme rayı, üstte oyuncu kartı (avatar, ad, SL) ve zil, ortada
+# kaydırılabilir sayfa. Arkada canlı 3D stadyum; okunurluk için soldan sağa koyulaşan geçiş. Yeni "Ana sayfa":
+# sıradaki maç (armalar, VS, OYNA), hızlı maç / arkadaş / antrenman kutucukları, sponsor ve bakiye bilgisi.
+const SEKMELER := [["ana", "Ana sayfa", "ev"], ["lig", "Lig", "kupa"], ["arkadas", "Arkadaş", "arkadas"],
+	["takim", "Takım", "forma"], ["antrenman", "Antrenman", "koni"], ["ayarlar", "Ayarlar", "ayar"]]
 
 func _ready():
 	isik = Isik.new(); add_child(isik); isik.kur("aksam")
@@ -24,7 +30,7 @@ func _ready():
 	var st = Stadyum.new(); add_child(st); st.kur(Color(0.95, 0.45, 0.08), Color(0.1, 0.25, 0.8))
 	kamera = Camera3D.new(); kamera.fov = 50; add_child(kamera); kamera.current = true
 	_ui_kur()
-	sec(Ayar.mac.get("donus_sekmesi", "lig"))
+	sec(Ayar.mac.get("donus_sekmesi", "ana"))
 	_davet_bekci()
 	Ses.muzik(true)
 
@@ -38,48 +44,93 @@ func _process(dt: float):
 func _ui_kur():
 	var cl := CanvasLayer.new(); add_child(cl)
 	ui = Control.new(); cl.add_child(ui); ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var kok := VBoxContainer.new(); ui.add_child(kok); kok.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# okunurluk geçişi: solda koyu, sağda stadyum görünür
+	var gec := TextureRect.new(); ui.add_child(gec); gec.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var gt := GradientTexture2D.new(); var gr := Gradient.new()
+	gr.set_color(0, Color(0.02, 0.035, 0.06, 0.94)); gr.set_color(1, Color(0.02, 0.035, 0.06, 0.55))
+	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(1, 0); gt.width = 64; gt.height = 4
+	gec.texture = gt; gec.stretch_mode = TextureRect.STRETCH_SCALE; gec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var kok := HBoxContainer.new(); ui.add_child(kok); kok.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	kok.add_theme_constant_override("separation", 0)
-	# üst çubuk
-	var ust := PanelContainer.new(); ust.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(0.03, 0.05, 0.08, 0.92), 0))
-	kok.add_child(ust)
-	var uh := HBoxContainer.new(); uh.add_theme_constant_override("separation", 20); ust.add_child(uh)
-	var bas := Tema.etiket("SAHA FUTBOL", 34, Tema.VURGU); uh.add_child(bas)
+	# ── sol ray ──
+	var ray := PanelContainer.new(); kok.add_child(ray)
+	var rs := Tema.kutu_stil(Color(0.015, 0.025, 0.045, 0.92), 0); rs.content_margin_left = 14; rs.content_margin_right = 14
+	rs.content_margin_top = 18; rs.border_width_right = 2; rs.border_color = Tema.CIZGI
+	ray.add_theme_stylebox_override("panel", rs); ray.custom_minimum_size = Vector2(210, 0)
+	var rv := VBoxContainer.new(); rv.add_theme_constant_override("separation", 6); ray.add_child(rv)
+	var logo := VBoxContainer.new(); logo.add_theme_constant_override("separation", -14); rv.add_child(logo)
+	logo.add_child(Tema.etiket("SAHA", 44, Tema.YAZI, false, "Bold"))
+	logo.add_child(Tema.etiket("FUTBOL", 44, Tema.VURGU, false, "Bold"))
+	var bosl := Control.new(); bosl.custom_minimum_size = Vector2(0, 14); rv.add_child(bosl)
+	for sk in SEKMELER:
+		var b := Button.new(); b.custom_minimum_size = Vector2(0, 58); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = "      " + sk[1]; b.add_theme_font_size_override("font_size", 26)
+		var ik := Simge.yeni(sk[2], 26, Tema.SOLUK); b.add_child(ik); ik.position = Vector2(16, 16)
+		b.set_meta("simge", ik)
+		b.pressed.connect(func(): Ses.tus(); sec(sk[0]))
+		rv.add_child(b); sekme_dugmeleri[sk[0]] = b
+	# ── sağ: üst çubuk + sayfa ──
+	var sag := VBoxContainer.new(); sag.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kok.add_child(sag)
+	sag.add_theme_constant_override("separation", 0)
+	var ust := MarginContainer.new(); sag.add_child(ust)
+	for k in [["left", 34], ["right", 30], ["top", 14], ["bottom", 4]]: ust.add_theme_constant_override("margin_" + k[0], k[1])
+	var uh := HBoxContainer.new(); uh.add_theme_constant_override("separation", 14); ust.add_child(uh)
+	var bas_yazi := Tema.etiket("", 30, Tema.YAZI, false, "Bold"); bas_yazi.name = "SayfaBasligi"; uh.add_child(bas_yazi)
 	var bos := Control.new(); bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; uh.add_child(bos)
-	uh.add_child(Tema.etiket(Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir", 26))
-	uh.add_child(Tema.etiket("%d SL" % maxi(0, int(Ayar.profil.sl)), 26, Tema.VURGU))
-	var zil := Tema.dugme("🔔", _bildirimler); zil.custom_minimum_size = Vector2(64, 52); uh.add_child(zil)
-	# içerik (kaydırılabilir, yarı saydam panel; 3D stadyum arkada görünür)
-	var orta := MarginContainer.new(); orta.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for k in ["left", "right"]: orta.add_theme_constant_override("margin_" + k, 60)
-	orta.add_theme_constant_override("margin_top", 18); orta.add_theme_constant_override("margin_bottom", 18)
-	kok.add_child(orta)
-	var p := Tema.panel(); orta.add_child(p)
-	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(kay)
+	# oyuncu kartı
+	var pk := Tema.kart(Color(0.06, 0.09, 0.15, 0.9)); uh.add_child(pk)
+	(pk.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_top = 6; (pk.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_bottom = 6
+	(pk.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 8
+	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 12); pk.add_child(ph)
+	var ad: String = Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir"
+	var av := PanelContainer.new(); av.add_theme_stylebox_override("panel", Tema.kutu_stil(Tema.VURGU, 22)); av.custom_minimum_size = Vector2(44, 44)
+	var avh := Tema.etiket(ad.substr(0, 1).to_upper(), 24, Color(0.05, 0.05, 0.06), false, "Bold"); avh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	av.add_child(avh); ph.add_child(av)
+	var pv := VBoxContainer.new(); pv.add_theme_constant_override("separation", -6); ph.add_child(pv)
+	pv.add_child(Tema.etiket(ad, 24, Tema.YAZI, false, "Bold"))
+	pv.add_child(Tema.etiket(Ayar.profil.get("takim", "") if str(Ayar.profil.get("takim", "")) != "" else "Takım seçilmedi", 17, Tema.SOLUK))
+	var slh := HBoxContainer.new(); slh.add_theme_constant_override("separation", 6); ph.add_child(slh)
+	slh.add_child(Simge.yeni("para", 26, Tema.VURGU))
+	_sl_yazi = Tema.etiket("%s" % _sayi(maxi(0, int(Ayar.profil.sl))), 26, Tema.VURGU, false, "Bold"); slh.add_child(_sl_yazi)
+	var zil := Button.new(); zil.custom_minimum_size = Vector2(58, 58); uh.add_child(zil)
+	var zs := Simge.yeni("zil", 30, Tema.YAZI); zil.add_child(zs); zs.position = Vector2(14, 14)
+	zil.pressed.connect(func(): Ses.tus(); _bildirimler())
+	var n := Ortak.son_bildirimler().size()
+	if n > 0:
+		_zil_rozet = Tema.rozet(str(mini(n, 9)), Tema.KIRMIZI, 15, false); zil.add_child(_zil_rozet); _zil_rozet.position = Vector2(36, -4)
+	# sayfa
+	var orta := MarginContainer.new(); orta.size_flags_vertical = Control.SIZE_EXPAND_FILL; sag.add_child(orta)
+	for k in [["left", 34], ["right", 30], ["top", 8], ["bottom", 14]]: orta.add_theme_constant_override("margin_" + k[0], k[1])
+	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; orta.add_child(kay)
 	kay.scroll_deadzone = 14; _kaydirici = kay
 	icerik = VBoxContainer.new(); icerik.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	icerik.add_theme_constant_override("separation", 12); kay.add_child(icerik)
-	# alt sekmeler
-	var alt := PanelContainer.new(); alt.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(0.03, 0.05, 0.08, 0.95), 0))
-	kok.add_child(alt)
-	var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 8); alt.add_child(ah)
-	for s in SEKMELER:
-		var b := Tema.dugme(s[1], func(): sec(s[0]), false, 24)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 72)
-		ah.add_child(b); sekme_dugmeleri[s[0]] = b
+	icerik.add_theme_constant_override("separation", 14); kay.add_child(icerik)
+
+static func _sayi(n: int) -> String:
+	var s := str(absi(n)); var r := ""
+	while s.length() > 3: r = "." + s.substr(s.length() - 3) + r; s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + r
 
 func sec(ad: String):
+	if not sekme_dugmeleri.has(ad): ad = "ana"
 	secili = ad
 	Ortak.ekran("menü: " + ad)
 	for k in sekme_dugmeleri:
 		var b: Button = sekme_dugmeleri[k]
-		var st := Tema.kutu_stil(Tema.VURGU if k == ad else Tema.KUTU, 12)
-		for d in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(d, st)
-		b.add_theme_color_override("font_color", Color(0.05, 0.05, 0.06) if k == ad else Tema.YAZI)
+		var acik: bool = k == ad
+		var st := Tema.kutu_stil(Color(Tema.VURGU, 0.14) if acik else Color(0, 0, 0, 0), 10)
+		if acik: st.border_width_left = 4; st.border_color = Tema.VURGU
+		for d in ["normal", "hover", "focus", "pressed", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(c, Tema.VURGU if acik else Tema.SOLUK)
+		var ik: Simge = b.get_meta("simge"); ik.renk = Tema.VURGU if acik else Tema.SOLUK; ik.queue_redraw()
+	for sk in SEKMELER:
+		if sk[0] == ad: (ui.find_child("SayfaBasligi", true, false) as Label).text = sk[1] if ad != "ana" else "Hoş geldin, " + (Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir")
 	for c in icerik.get_children(): c.queue_free()
 	_kaydirici.scroll_vertical = 0
 	_kaydirma_ayarla.call_deferred()
 	match ad:
+		"ana": _ana_sayfa()
 		"lig": _lig()
 		"arkadas": _arkadas()
 		"takim": _takim()
@@ -94,66 +145,203 @@ func _kaydirma_ayarla():
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 	await get_tree().process_frame
 	for c in icerik.find_children("*", "Control", true, false):
-		if c is Slider or c is LineEdit or c is TextEdit: continue
+		if c is Slider or c is LineEdit or c is TextEdit or c is Simge or c is Simge.Arma: continue
 		(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
-func _baslik(s: String): icerik.add_child(Tema.etiket(s, 34, Tema.VURGU))
-func _not(s: String): icerik.add_child(Tema.etiket(s, 22, Tema.SOLUK, true))
+# bölüm başlığı: altın çizgi + büyük harf
+func _baslik(s_: String):
+	if _alt_sayfa:                    # alt sayfa (Transfer, Sponsorlar…): üst başlık da o sayfanın adı olur
+		_alt_sayfa = false; (ui.find_child("SayfaBasligi", true, false) as Label).text = s_; return
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
+	var c := ColorRect.new(); c.color = Tema.VURGU; c.custom_minimum_size = Vector2(5, 26); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(c); h.add_child(Tema.etiket(s_.to_upper(), 26, Tema.YAZI, false, "Bold"))
+	icerik.add_child(h)
+func _not(s_: String): icerik.add_child(Tema.etiket(s_, 21, Tema.SOLUK, true))
+
+# kart içinde dikey kutu
+func _kart(ebeveyn: Control = null, renk := Tema.KART) -> VBoxContainer:
+	var k := Tema.kart(renk); (ebeveyn if ebeveyn else icerik).add_child(k)
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); k.add_child(v)
+	return v
+
+# dokunulabilir kutucuk: simge, başlık, alt yazı (kartın tamamı düğme)
+func _kutucuk(ebeveyn: Control, simge: String, renk: Color, baslik: String, alt: String, f: Callable) -> Button:
+	var b := Button.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 150)
+	var st := Tema.kutu_stil(Tema.KART, 16, Tema.CIZGI); var st2 := Tema.kutu_stil(Tema.KART.lightened(0.08), 16, Color(renk, 0.8))
+	for d in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(d, st)
+	b.add_theme_stylebox_override("pressed", st2); b.add_theme_stylebox_override("hover_pressed", st2)
+	b.pressed.connect(func(): Ses.tus(); f.call())
+	var m := MarginContainer.new(); b.add_child(m); m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for k in [["left", 20], ["right", 16], ["top", 16], ["bottom", 14]]: m.add_theme_constant_override("margin_" + k[0], k[1])
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); m.add_child(v); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dairek := PanelContainer.new(); dairek.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(renk, 0.18), 24))
+	dairek.custom_minimum_size = Vector2(50, 50); dairek.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var sm := Simge.yeni(simge, 28, renk); dairek.add_child(sm); v.add_child(dairek)
+	var bs := Control.new(); bs.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(bs)
+	v.add_child(Tema.etiket(baslik, 28, Tema.YAZI, false, "Bold"))
+	v.add_child(Tema.etiket(alt, 18, Tema.SOLUK))
+	for c in v.find_children("*", "Control", true, false): (c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ebeveyn.add_child(b)
+	return b
+
+func _takim_karti(ad: String, ev: bool) -> VBoxContainer:
+	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tk := Takimlar.bul(ad)
+	if tk.is_empty(): tk = {"forma": Color(0.4, 0.45, 0.5), "sort": Color.WHITE, "kisa": ad.substr(0, 3).to_upper()}
+	var arma := Simge.Arma.yeni(tk, 86); arma.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(arma)
+	var l := Tema.etiket(ad, 24, Tema.YAZI, false, "Bold"); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var l2 := Tema.etiket("İÇ SAHA" if ev else "DEPLASMAN", 15, Tema.SOLUK, false, "Bold"); l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l2)
+	return v
+
+# ───────── ANA SAYFA ─────────
+func _ana_sayfa():
+	var takim: String = Ayar.profil.takim
+	var m := Lig.siradaki(takim) if takim != "" else {}
+	# sıradaki maç
+	var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
+	var ust := HBoxContainer.new(); kv.add_child(ust)
+	ust.add_child(Tema.ust_yazi(("Sıradaki maç · Lig · %d. hafta" % int(m.get("hafta", 1))) if not m.is_empty() else "Hazırlık maçı", Tema.VURGU))
+	var bs := Control.new(); bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(bs)
+	ust.add_child(Tema.ust_yazi("Sezon %d" % Lig.sezon()))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
+	var ev_ad: String; var dep_ad: String
+	if not m.is_empty(): ev_ad = m.ev; dep_ad = m.dep
+	else:
+		ev_ad = takim if takim != "" else Takimlar.liste()[0].ad
+		dep_ad = _rastgele_rakip(ev_ad)
+	h.add_child(_takim_karti(ev_ad, true))
+	var vs := VBoxContainer.new(); vs.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(vs)
+	var vl := Tema.etiket("VS", 46, Tema.VURGU, false, "Bold"); vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vs.add_child(vl)
+	h.add_child(_takim_karti(dep_ad, false))
+	var oyna := Tema.dugme("OYNA", func():
+		if takim == "": sec("lig"); return
+		if m.is_empty(): mac_baslat("serbest", {"rakip_adi": dep_ad})
+		else:
+			var rakip: String = m.dep if m.ev == takim else m.ev
+			mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 32)
+	oyna.custom_minimum_size = Vector2(0, 66)
+	kv.add_child(oyna)
+	# kutucuklar
+	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
+	_kutucuk(g, "top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}))
+	_kutucuk(g, "arkadas", Tema.VURGU2, "Arkadaşla oyna", "Çevrimiçi davet", func(): sec("arkadas"))
+	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "6 çalışma modu", func(): sec("antrenman"))
+	# bilgi şeridi: sponsor + transfer
+	var g2 := HBoxContainer.new(); g2.add_theme_constant_override("separation", 14); icerik.add_child(g2)
+	var sp: Dictionary = Ayar.profil.get("sponsor", {})
+	var tek := sponsor_teklifleri().size()
+	_kutucuk(g2, "sponsor", Tema.VURGU, "Sponsor", (str(sp.ad) + " · %d maç kaldı" % int(sp.kalan)) if not sp.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar)
+	_kutucuk(g2, "transfer", Color(0.75, 0.45, 1.0), "Transfer", "Günlük piyasa", _transfer)
+	_kutucuk(g2, "siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Lig puanı", _siralama)
+
+func _rastgele_rakip(ben: String) -> String:
+	var l: Array = Takimlar.liste().filter(func(x): return x.ad != ben)
+	return l[randi() % l.size()].ad if not l.is_empty() else "DEP"
 
 func mac_baslat(tur: String, ek := {}):
 	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
+	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
+	if ph != "oyuncu" and tur != "antrenman": Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
+	if ps != "oyuncu" and tur != "antrenman": Ayar.mac.saat = ps
 	if ek.has("ag_rol"): Ayar.mac.hava = "gunesli"; Ayar.mac.saat = "aksam"     # iki cihazda aynı sahne
 	Ses.muzik(false)
 	get_tree().change_scene_to_file("res://ana.tscn")
 
 # ───────── LİG ─────────
+# tablo satırı: sıra, arma, takım, O, AG, Av, P (kullanıcının takımı vurgulu)
+func _tablo_satiri(v: VBoxContainer, hucreler: Array, baslik := false, vurgu := false, tk := {}):
+	var sat := PanelContainer.new()
+	var st := Tema.kutu_stil(Color(Tema.VURGU, 0.16) if vurgu else Color(0, 0, 0, 0), 8); st.content_margin_top = 4; st.content_margin_bottom = 4
+	sat.add_theme_stylebox_override("panel", st); v.add_child(sat)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); sat.add_child(h)
+	for i in hucreler.size():
+		if i == 1 and not baslik:
+			var ar := Simge.Arma.yeni(tk, 30); ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ar)
+		var l := Tema.etiket(str(hucreler[i]), 18 if baslik else 24, Tema.SOLUK if baslik else (Tema.VURGU if vurgu and i in [1, 5] else Tema.YAZI), false, "Bold" if (i == 5 or baslik) else "")
+		if i == 1: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else: l.custom_minimum_size = Vector2(46, 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if i == 1 and baslik: l.text = "      " + l.text
+		h.add_child(l)
+
 func _lig():
-	_baslik("Lig")
 	var takim: String = Ayar.profil.takim
 	var tablo := Lig.tablo()
-	var g := GridContainer.new(); g.columns = 6; g.add_theme_constant_override("h_separation", 26)
-	for h in ["#", "Takım", "O", "AG", "Av", "P"]: g.add_child(Tema.etiket(h, 22, Tema.SOLUK))
+	if takim == "":
+		var sv := _kart()
+		sv.add_child(Tema.etiket("Lig maçı oynamak için takımını seç", 26, Tema.YAZI, false, "Bold"))
+		var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); sv.add_child(g)
+		for t in tablo:
+			var b := Tema.dugme(t[0], func(): Ayar.profil.takim = t[0]; Ayar.kaydet(); sec("lig"), false, 22); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
+	var m := Lig.siradaki(takim) if takim != "" else {}
+	if takim != "":
+		var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
+		if m.is_empty():
+			kv.add_child(Tema.ust_yazi("Fikstür tamamlandı", Tema.VURGU))
+			kv.add_child(Tema.etiket("Oynanacak lig maçın kalmadı. Yeni sezonu yönetim başlatır; bu arada hazırlık maçı oynayabilirsin (sonuç tabloya işlenmez).", 21, Tema.SOLUK, true))
+			kv.add_child(Tema.dugme("Hazırlık maçı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}), true))
+		else:
+			var rakip: String = m.dep if m.ev == takim else m.ev
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); kv.add_child(h)
+			var ar := Simge.Arma.yeni(Takimlar.bul(rakip), 58); h.add_child(ar)
+			var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 0); h.add_child(v)
+			v.add_child(Tema.ust_yazi("%d. hafta · %s" % [int(m.get("hafta", 1)), "iç saha" if m.ev == takim else "deplasman"], Tema.VURGU))
+			v.add_child(Tema.etiket("%s – %s" % [m.ev, m.dep], 28, Tema.YAZI, false, "Bold"))
+			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
+			b.custom_minimum_size = Vector2(180, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
+	_baslik("Puan durumu · Sezon %d" % Lig.sezon())
+	var tv := _kart()
+	tv.add_theme_constant_override("separation", 2)
+	_tablo_satiri(tv, ["#", "Takım", "O", "AG", "Av", "P"], true)
 	for i in tablo.size():
 		var r: Array = tablo[i]
-		var renk := Tema.VURGU if r[0] == takim else Tema.YAZI
-		g.add_child(Tema.etiket(str(i + 1), 24, renk))
-		for x in r: g.add_child(Tema.etiket(str(x), 24, renk))
-	icerik.add_child(g)
-	if takim == "":
-		_not("Lig maçı oynamak için önce takımını seç.")
-		for t in tablo:
-			icerik.add_child(Tema.dugme(t[0], func(): Ayar.profil.takim = t[0]; Ayar.kaydet(); sec("lig")))
-		return
-	var m := Lig.siradaki(takim)
-	if m.is_empty():
-		_not("%s · Fikstürde oynanacak maçın kalmadı (yeni fikstürü yönetim yayınlar). Serbest lig maçı oynayabilirsin; sonuç tabloya işlenmez." % takim)
-		icerik.add_child(Tema.dugme("▶  Hazırlık maçı", func(): mac_baslat("serbest"), true))
-	else:
-		var rakip: String = m.dep if m.ev == takim else m.ev
-		_not("Sıradaki maç · %d. hafta · %s – %s (%s)" % [int(m.get("hafta", 1)), m.ev, m.dep, "iç saha" if m.ev == takim else "deplasman"])
-		icerik.add_child(Tema.dugme("▶  %s maçını oyna" % rakip, func():
-			mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true))
+		_tablo_satiri(tv, [i + 1, r[0], r[1], r[2], r[3], r[4]], false, r[0] == takim, Takimlar.bul(r[0]))
+	# fikstür: takımın sonraki maçları
+	if takim != "":
+		var sonuc := Lig.sonuclar(); var kalan := []
+		for f in Lig.fikstur():
+			if (f.ev == takim or f.dep == takim): kalan.append(f)
+		if not kalan.is_empty():
+			_baslik("Fikstür")
+			var fv := _kart(); fv.add_theme_constant_override("separation", 4)
+			for f in kalan:
+				var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); fv.add_child(h)
+				h.add_child(Tema.rozet("%d" % int(f.hafta), Tema.KUTU, 18, false))
+				var l := Tema.etiket("%s – %s" % [f.ev, f.dep], 22); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+				var sk = sonuc.get(f.id)
+				if sk is Dictionary and sk.get("skor") is Array and sk.skor.size() >= 2:
+					h.add_child(Tema.rozet("%d – %d" % [int(sk.skor[0]), int(sk.skor[1])], Tema.YAZI, 20))
+				else:
+					h.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
 
 # ───────── ARKADAŞ MAÇI ─────────
 # Çevrimiçi: davet gönderen ev sahibi olur (maçı onun telefonu çalıştırır), kabul eden misafirdir.
 var _davet_zaman := 0.0
 func _arkadas():
-	_baslik("Arkadaş maçı")
+	var kv := _kart()
 	if Ortak.oyuncu.get("misafir", true) or Sunucu.kimlik_belirteci == "":
-		_not("Çevrimiçi maç için hesabınla giriş yapmış olman gerekiyor (misafir ve çevrim dışı oynanamaz).")
+		kv.add_child(Tema.ust_yazi("Çevrimiçi maç", Tema.VURGU))
+		kv.add_child(Tema.etiket("Çevrimiçi maç için hesabınla giriş yapmış olman gerekiyor (misafir ve çevrim dışı oynanamaz).", 22, Tema.SOLUK, true))
 	else:
-		_not("Arkadaşının oyundaki adını yaz ve davet gönder. Kabul edince ikiniz aynı maçı oynarsınız; maçı senin telefonun yönetir.")
-		var ad := LineEdit.new(); ad.placeholder_text = "Arkadaşının adı"; ad.add_theme_font_size_override("font_size", 26)
-		ad.custom_minimum_size = Vector2(0, 56); icerik.add_child(ad)
-		icerik.add_child(Tema.dugme("Davet gönder", func(): _davet_gonder(ad.text.strip_edges()), true))
+		kv.add_child(Tema.ust_yazi("Arkadaşını davet et", Tema.VURGU))
+		kv.add_child(Tema.etiket("Arkadaşının oyundaki adını yaz. Kabul edince ikiniz aynı maçı oynarsınız; maçı senin telefonun yönetir.", 21, Tema.SOLUK, true))
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+		var ad := LineEdit.new(); ad.placeholder_text = "Arkadaşının adı"; ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ad.custom_minimum_size = Vector2(0, 60); h.add_child(ad)
+		var b := Tema.dugme("Davet gönder", func(): _davet_gonder(ad.text.strip_edges()), true); b.custom_minimum_size = Vector2(220, 60); h.add_child(b)
 		_baslik("Gelen davetler")
-		var liste := VBoxContainer.new(); liste.name = "Davetler"; icerik.add_child(liste)
+		var dk := _kart()
+		var liste := VBoxContainer.new(); liste.name = "Davetler"; dk.add_child(liste)
 		liste.add_child(Tema.etiket("Yükleniyor…", 22, Tema.SOLUK))
 		_davetleri_yukle(liste)
 	_baslik("Bu cihazda")
-	icerik.add_child(Tema.dugme("▶  Hızlı maç (yapay zekâya karşı)", func(): mac_baslat("serbest")))
+	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
+	_kutucuk(g, "top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim)}))
+	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "Tek başına çalış", func(): sec("antrenman"))
 
 # Menünün her yerinde gelen davet haberi (10 sn'de bir): kutu çıkar, "Tamam" Arkadaş sekmesini açar
 var _haber_verilen := {}
@@ -224,26 +412,43 @@ func _davet_kabul(gonderen: String, d: Dictionary) -> void:
 
 # ───────── TAKIM ─────────
 func _takim():
-	_baslik("Takım")
-	var kadro := Kadro.kullanici()
-	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 24)
-	for h in ["No", "Oyuncu", "Mevki", "Güç", "Hız", "Şut", "Pas"]: g.add_child(Tema.etiket(h, 20, Tema.SOLUK))
-	for i in kadro.size():
-		var o: Dictionary = kadro[i]
-		var renk := Tema.YAZI if i < 11 else Tema.SOLUK
-		g.add_child(Tema.etiket(str(o.no), 22, renk))
-		g.add_child(Tema.etiket("%s %s%s" % [o.ad, o.soyad, "  (K)" if o.get("kaptan", false) else ""], 22, renk))
-		g.add_child(Tema.etiket(o.mevki, 22, Tema.SOLUK))
-		g.add_child(Tema.etiket(str(o.guc), 22, Tema.VURGU))
-		for k in ["hiz", "sut", "pas"]: g.add_child(Tema.etiket(str(o[k]), 22, renk))
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
-	for d in [["Transfer piyasası", _transfer], ["Forma düzenle", _forma_duzenle], ["Duran top uzmanları", _uzmanlar], ["Sponsorlar", _sponsorlar]]:
-		var b := Tema.dugme(d[0], d[1], false, 22); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b)
-	icerik.add_child(h)
-	_not("Gri satırlar yedekler. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler.")
-	icerik.add_child(g)
+	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); icerik.add_child(g)
+	for d in [["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
+			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar]]:
+		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 128)
+	_baslik("Kadro")
+	_kadro_tablosu(Kadro.kullanici(), func(_o): pass, "")
+	_not("İlk 11 üstte; soluk satırlar yedek. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler.")
 
+# Kadro/piyasa tablosu: no · mevki rozeti · ad · güç rozeti · hız/şut/pas · (isteğe bağlı düğme)
+func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
+	var v := _kart(); v.add_theme_constant_override("separation", 2)
+	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 12); v.add_child(bh)
+	for x in [["No", 44], ["Mevki", 66], ["Oyuncu", 0], ["Güç", 60], ["Hız", 50], ["Şut", 50], ["Pas", 50]] + ([[dugme_yazi, 230]] if dugme_yazi != "" else []):
+		var l := Tema.etiket(x[0].to_upper(), 16, Tema.SOLUK, false, "Bold"); l.custom_minimum_size = Vector2(x[1], 0)
+		if x[1] == 0: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bh.add_child(l)
+	for i in liste.size():
+		var o: Dictionary = liste[i]
+		var sat := PanelContainer.new(); var st := Tema.kutu_stil(Color(1, 1, 1, 0.035) if i % 2 == 0 else Color(0, 0, 0, 0), 8)
+		st.content_margin_top = 5; st.content_margin_bottom = 5; sat.add_theme_stylebox_override("panel", st); v.add_child(sat)
+		if dugme_yazi == "" and i == 11: v.move_child(sat, v.get_child_count() - 1)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); sat.add_child(h)
+		var soluk: bool = dugme_yazi == "" and i >= 11
+		h.modulate = Color(1, 1, 1, 0.55) if soluk else Color.WHITE
+		var no := Tema.etiket(str(o.no) if int(o.no) > 0 else "–", 22, Tema.SOLUK, false, "Bold"); no.custom_minimum_size = Vector2(44, 0); no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(no)
+		var mv := Tema.rozet(o.mevki, Tema.mevki_rengi(o.mevki), 17); mv.custom_minimum_size = Vector2(66, 0); mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(mv)
+		var ad := Tema.etiket("%s %s%s" % [o.ad, o.soyad, "  (K)" if o.get("kaptan", false) else ""], 23, Tema.YAZI, false, "Bold" if o.get("ozel", false) else "")
+		ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ad.clip_text = true; h.add_child(ad)
+		var gr := Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 20); gr.custom_minimum_size = Vector2(60, 0); gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(gr)
+		for k in ["hiz", "sut", "pas"]:
+			var l := Tema.etiket(str(o[k]), 22, Tema.guc_rengi(int(o[k])).lerp(Tema.YAZI, 0.45)); l.custom_minimum_size = Vector2(50, 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(l)
+		if dugme_yazi != "": dugme.call(o, h)
+
+var _alt_sayfa := false
 func _temizle():
+	_alt_sayfa = true
 	_kaydirici.scroll_vertical = 0
 	_kaydirma_ayarla.call_deferred()
 	for c in icerik.get_children(): c.queue_free()
@@ -251,23 +456,22 @@ func _temizle():
 func _transfer():
 	_temizle()
 	_baslik("Transfer piyasası")
-	_not("Bakiyen: %d SL · Satın aldığın oyuncu, kadronda aynı mevkideki en zayıf oyuncunun yerine geçer; giden oyuncunun değerinin yarısı hesabına döner. Piyasa her gün yenilenir." % int(Ayar.profil.sl))
-	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 22)
-	for x in ["Oyuncu", "Mevki", "Güç", "Hız", "Şut", "Pas", ""]: g.add_child(Tema.etiket(x, 20, Tema.SOLUK))
+	var kv := _kart()
+	var h := HBoxContainer.new(); kv.add_child(h)
+	var l := Tema.etiket("Satın aldığın oyuncu, kadronda aynı mevkideki en zayıf oyuncunun yerine geçer; gidenin değerinin yarısı hesabına döner. Piyasa her gün yenilenir.", 20, Tema.SOLUK, true)
+	h.add_child(l)
+	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 6); h.add_child(bh)
+	bh.add_child(Simge.yeni("para", 28, Tema.VURGU)); bh.add_child(Tema.etiket(_sayi(int(Ayar.profil.sl)), 30, Tema.VURGU, false, "Bold"))
 	var alinan: Array = Ayar.profil.get("alinan", [])
-	for o in Kadro.piyasa():
+	_kadro_tablosu(Kadro.piyasa(), func(o: Dictionary, sat: HBoxContainer):
 		var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
-		g.add_child(Tema.etiket("%s %s" % [o.ad, o.soyad], 22))
-		g.add_child(Tema.etiket(o.mevki, 22, Tema.SOLUK))
-		g.add_child(Tema.etiket(str(o.guc), 22, Tema.VURGU))
-		for k in ["hiz", "sut", "pas"]: g.add_child(Tema.etiket(str(o[k]), 22))
 		var fiyat := Kadro.fiyat(o)
-		var b := Tema.dugme("Al · %d SL" % fiyat, func(): _satin_al(o, anahtar), false, 20)
-		b.custom_minimum_size = Vector2(220, 48)
+		var b := Tema.dugme("Al · %s SL" % _sayi(fiyat), func(): _satin_al(o, anahtar), true, 20)
+		b.custom_minimum_size = Vector2(230, 48)
 		b.disabled = alinan.has(anahtar) or int(Ayar.profil.sl) < fiyat
 		if alinan.has(anahtar): b.text = "Alındı"
-		g.add_child(b)
-	icerik.add_child(g)
+		if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
+		sat.add_child(b), "Satın al")
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
 func _satin_al(o: Dictionary, anahtar: String):
@@ -326,74 +530,112 @@ func _uzmanlar():
 			uz[tur[0]] = nolar[i]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
+# Sponsor teklifleri Admin Paneli → Sponsorlar listesinden gelir (herkese ya da adıyla bir oyuncuya). Kabul edilen
+# sponsor maç başına SL öder; maçlarda LED panolarda yazısı (kendi renginde) döner.
+static func sponsor_teklifleri() -> Array:
+	var ham = Ortak.ayar("sponsorlar", null)
+	if ham is Dictionary: ham = ham.values()
+	var l := []
+	if ham is Array:
+		var ben := str(Ayar.profil.get("ad", "")).strip_edges().to_lower()
+		for x in ham:
+			if not (x is Dictionary) or str(x.get("ad", "")) == "" or x.get("acik", true) == false: continue
+			var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
+			if hedef != "" and hedef != ben: continue
+			l.append({"ad": str(x.ad), "led": str(x.get("led", x.ad)).to_upper(), "ucret": int(x.get("ucret", 100)),
+				"sure": maxi(1, int(x.get("sure", 10))), "renk": str(x.get("renk", "#ffd21a")), "ozel": hedef != ""})
+	return l
+
 func _sponsorlar():
 	_temizle()
 	_baslik("Sponsorlar")
 	var aktif: Dictionary = Ayar.profil.get("sponsor", {})
 	if not aktif.is_empty():
-		_not("Şu anki sponsorun: %s · maç başına %d SL · kalan %d maç · LED: %s" % [aktif.ad, aktif.ucret, aktif.kalan, aktif.led])
-	var ad := str(Ortak.ayar("sponsor_ad", ""))
-	if Ortak.ayar("sponsor_acik", false) != true or ad == "":
-		_not("Şu an teklif yok. Teklifler Admin Paneli'nden gelir.")
-	elif aktif.get("ad", "") != ad:
-		var led := str(Ortak.ayar("sponsor_led", ad)).to_upper()
-		var ucret := int(Ortak.ayar("sponsor_ucret", 100)); var sure := int(Ortak.ayar("sponsor_sure", 10))
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12)
-		h.add_child(Tema.etiket("%s · %d SL/maç · %d maç\nLED: %s" % [ad, ucret, sure, led], 22, Tema.YAZI, true))
+		var k := Tema.kart(); icerik.add_child(k)
+		var v := VBoxContainer.new(); k.add_child(v)
+		v.add_child(Tema.etiket("ŞU ANKİ SPONSORUN", 18, Tema.SOLUK))
+		v.add_child(Tema.etiket(str(aktif.ad), 30, Color.html(str(aktif.get("renk", "#ffd21a")))))
+		v.add_child(Tema.etiket("Maç başına %d SL · kalan %d maç · LED: %s" % [aktif.ucret, aktif.kalan, aktif.led], 20, Tema.YAZI, true))
+	var teklifler := sponsor_teklifleri()
+	if teklifler.is_empty():
+		_not("Şu an teklif yok. Yeni teklifler geldiğinde zil simgesinde görünür.")
+	for t in teklifler:
+		if aktif.get("ad", "") == t.ad: continue
+		var k := Tema.kart(); icerik.add_child(k)
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); k.add_child(h)
+		var serit := ColorRect.new(); serit.color = Color.html(t.renk); serit.custom_minimum_size = Vector2(8, 0); h.add_child(serit)
+		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+		v.add_child(Tema.etiket(t.ad + ("  · sana özel" if t.ozel else ""), 26, Tema.YAZI))
+		v.add_child(Tema.etiket("%d SL/maç · %d maç · toplam %d SL" % [t.ucret, t.sure, t.ucret * t.sure], 20, Tema.VURGU))
+		v.add_child(Tema.etiket("LED: " + t.led, 18, Tema.SOLUK, true))
 		var b := Tema.dugme("Kabul et", func():
-			Ayar.profil["sponsor"] = {"ad": ad, "led": led, "ucret": ucret, "kalan": sure}
+			Ayar.profil["sponsor"] = {"ad": t.ad, "led": t.led, "ucret": t.ucret, "kalan": t.sure, "renk": t.renk}
 			Ayar.kaydet(); _sponsorlar(), true, 22)
-		b.custom_minimum_size = Vector2(200, 52); h.add_child(b)
-		icerik.add_child(h)
+		b.custom_minimum_size = Vector2(190, 56); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
 # ───────── ANTRENMAN ─────────
 func _antrenman():
-	_baslik("Antrenman")
 	_not("Boş stadyumda tek başına çalış. Her modda puan ve en iyi derece tutulur.")
-	for m in [["Serbest antrenman", "serbest_antrenman"], ["Şut çalışması", "sut"], ["Serbest vuruş", "serbest_vurus"],
-			["Penaltı", "penalti"], ["Pas çalışması", "pas"], ["Top sürme (koni)", "surme"]]:
-		icerik.add_child(Tema.dugme(m[0], func(): mac_baslat("antrenman", {"mod": m[1]})))
+	var modlar := [["Serbest antrenman", "serbest_antrenman", "top", Tema.YESIL, "Topla serbestçe çalış"], ["Şut çalışması", "sut", "top", Tema.KIRMIZI, "Hedeflere vur"],
+		["Serbest vuruş", "serbest_vurus", "kalkan", Tema.VURGU, "Barajı aş"], ["Penaltı", "penalti", "duduk", Tema.MAVI, "Kaleciyi geç"],
+		["Pas çalışması", "pas", "transfer", Tema.VURGU2, "İsabetli pas"], ["Top sürme", "surme", "koni", Color(1.0, 0.55, 0.2), "Koniler arasında"]]
+	var rekor: Dictionary = {}
+	if FileAccess.file_exists("user://antrenman.json"):
+		var j = JSON.parse_string(FileAccess.get_file_as_string("user://antrenman.json"))
+		if j is Dictionary: rekor = j
+	for satir in 2:
+		var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
+		for m in modlar.slice(satir * 3, satir * 3 + 3):
+			var en: String = ""
+			if rekor.has(m[1]): en = ("%.1f sn" % (float(rekor[m[1]]) / 10.0)) if m[1] == "surme" else str(int(rekor[m[1]]))
+			_kutucuk(g, m[2], m[3], m[0], ("En iyi: " + en) if en != "" else m[4], func(): mac_baslat("antrenman", {"mod": m[1]}))
 
 # ───────── AYARLAR ─────────
+var _ayar_kart: VBoxContainer
+func _bolum(ad: String):
+	_baslik(ad); _ayar_kart = _kart(); _ayar_kart.add_theme_constant_override("separation", 4)
+func _ek(c: Control): _ayar_kart.add_child(c)
+
 func _ayarlar():
-	_baslik("Görüntü")
+	_bolum("Görüntü")
 	var kal := ["otomatik", "dusuk", "orta", "yuksek"]
-	icerik.add_child(Tema.secenek("Grafik kalitesi", ["Otomatik", "Düşük performans", "Orta", "Yüksek"], kal.find(Ayar.kalite),
+	_ek(Tema.secenek("Grafik kalitesi", ["Otomatik", "Düşük performans", "Orta", "Yüksek"], kal.find(Ayar.kalite),
 		func(i): Ayar.kalite = kal[i]; Ayar.kaydet()))
-	icerik.add_child(Tema.kaydirici("Çözünürlük ölçeği", Ayar.cozunurluk, 0.6, 1.0, func(v): Ayar.cozunurluk = v; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Radar (mini saha)", Ayar.radar, func(v): Ayar.radar = v; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Gol tekrarları", Ayar.tekrarlar, func(v): Ayar.tekrarlar = v; Ayar.kaydet()))
-	_baslik("Oyun")
+	_ek(Tema.kaydirici("Çözünürlük ölçeği", Ayar.cozunurluk, 0.6, 1.0, func(v): Ayar.cozunurluk = v; Ayar.kaydet()))
+	_ek(Tema.anahtar("Radar (mini saha)", Ayar.radar, func(v): Ayar.radar = v; Ayar.kaydet()))
+	_ek(Tema.anahtar("Gol tekrarları", Ayar.tekrarlar, func(v): Ayar.tekrarlar = v; Ayar.kaydet()))
+	_bolum("Oyun")
 	var zr := ["kolay", "orta", "zor", "efsane"]
-	icerik.add_child(Tema.secenek("Zorluk", ["Kolay", "Orta", "Zor", "Efsane"], zr.find(Ayar.zorluk), func(i): Ayar.zorluk = zr[i]; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Dinamik zorluk", Ayar.dinamik_zorluk, func(v): Ayar.dinamik_zorluk = v; Ayar.kaydet()))
+	_ek(Tema.secenek("Zorluk", ["Kolay", "Orta", "Zor", "Efsane"], zr.find(Ayar.zorluk), func(i): Ayar.zorluk = zr[i]; Ayar.kaydet()))
+	_ek(Tema.anahtar("Dinamik zorluk", Ayar.dinamik_zorluk, func(v): Ayar.dinamik_zorluk = v; Ayar.kaydet()))
 	var ky := ["otomatik", "yari", "manuel"]
-	icerik.add_child(Tema.secenek("Kontrol yardımı", ["Otomatik", "Yarı otomatik", "Manuel"], ky.find(Ayar.kontrol_yardimi), func(i): Ayar.kontrol_yardimi = ky[i]; Ayar.kaydet()))
+	_ek(Tema.secenek("Kontrol yardımı", ["Otomatik", "Yarı otomatik", "Manuel"], ky.find(Ayar.kontrol_yardimi), func(i): Ayar.kontrol_yardimi = ky[i]; Ayar.kaydet()))
 	var km := ["yayin", "genis", "yakin", "dikey"]
-	icerik.add_child(Tema.secenek("Kamera", ["Yayın", "Geniş", "Yakın", "Dikey"], km.find(Ayar.kamera), func(i): Ayar.kamera = km[i]; Ayar.kaydet()))
-	icerik.add_child(Tema.kaydirici("Kamera yüksekliği", Ayar.kamera_yukseklik, -1.0, 1.0, func(v): Ayar.kamera_yukseklik = v; Ayar.kaydet()))
-	icerik.add_child(Tema.kaydirici("Kamera yakınlığı", Ayar.kamera_yakinlik, -1.0, 1.0, func(v): Ayar.kamera_yakinlik = v; Ayar.kaydet()))
+	_ek(Tema.secenek("Kamera", ["Yayın", "Geniş", "Yakın", "Dikey"], km.find(Ayar.kamera), func(i): Ayar.kamera = km[i]; Ayar.kaydet()))
+	_ek(Tema.kaydirici("Kamera yüksekliği", Ayar.kamera_yukseklik, -1.0, 1.0, func(v): Ayar.kamera_yukseklik = v; Ayar.kaydet()))
+	_ek(Tema.kaydirici("Kamera yakınlığı", Ayar.kamera_yakinlik, -1.0, 1.0, func(v): Ayar.kamera_yakinlik = v; Ayar.kaydet()))
 	var hv := ["rastgele", "gunesli", "bulutlu", "yagmur", "kar"]
-	icerik.add_child(Tema.secenek("Hava (hızlı maç)", ["Rastgele", "Güneşli", "Bulutlu", "Yağmur", "Kar"], hv.find(Ayar.hava), func(i): Ayar.hava = hv[i]; Ayar.kaydet()))
+	_ek(Tema.secenek("Hava (hızlı maç)", ["Rastgele", "Güneşli", "Bulutlu", "Yağmur", "Kar"], hv.find(Ayar.hava), func(i): Ayar.hava = hv[i]; Ayar.kaydet()))
 	var sa := ["gunduz", "aksam", "gece"]
-	icerik.add_child(Tema.secenek("Saat", ["Gündüz", "Akşam", "Gece"], sa.find(Ayar.saat), func(i): Ayar.saat = sa[i]; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Çubuğu sonuna itince koş", Ayar.kos_cubukla, func(v): Ayar.kos_cubukla = v; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Kupa maçında berabere biterse penaltı", Ayar.beraberlikte_penalti, func(v): Ayar.beraberlikte_penalti = v; Ayar.kaydet()))
-	_baslik("Ses")
+	_ek(Tema.secenek("Saat", ["Gündüz", "Akşam", "Gece"], sa.find(Ayar.saat), func(i): Ayar.saat = sa[i]; Ayar.kaydet()))
+	_ek(Tema.anahtar("Çubuğu sonuna itince koş", Ayar.kos_cubukla, func(v): Ayar.kos_cubukla = v; Ayar.kaydet()))
+	_ek(Tema.anahtar("Kupa maçında berabere biterse penaltı", Ayar.beraberlikte_penalti, func(v): Ayar.beraberlikte_penalti = v; Ayar.kaydet()))
+	_bolum("Ses")
 	for s in [["tum", "Bütün sesler"], ["efekt", "Efektler ve tribün"], ["spiker", "Spiker"], ["yorumcu", "Yorumcu"], ["tus", "Tuş sesi"], ["muzik", "Menü müziği"]]:
-		icerik.add_child(Tema.anahtar(s[1], Ayar.ses.get(s[0], true), func(v): Ayar.ses[s[0]] = v; Ayar.kaydet()))
-	icerik.add_child(Tema.kaydirici("Müzik düzeyi", Ayar.muzik_duzey, 0.0, 1.0, func(v): Ayar.muzik_duzey = v; Ayar.kaydet()))
-	icerik.add_child(Tema.kaydirici("Spiker konuşma sıklığı", Ayar.spiker_siklik, 0.0, 1.0, func(v): Ayar.spiker_siklik = v; Ayar.kaydet()))
-	_baslik("Bildirimler")
+		_ek(Tema.anahtar(s[1], Ayar.ses.get(s[0], true), func(v): Ayar.ses[s[0]] = v; Ayar.kaydet()))
+	_ek(Tema.kaydirici("Müzik düzeyi", Ayar.muzik_duzey, 0.0, 1.0, func(v): Ayar.muzik_duzey = v; Ayar.kaydet()))
+	_ek(Tema.kaydirici("Spiker konuşma sıklığı", Ayar.spiker_siklik, 0.0, 1.0, func(v): Ayar.spiker_siklik = v; Ayar.kaydet()))
+	_bolum("Bildirimler")
 	for s in [["lig", "Lig maçları"], ["transfer", "Transfer teklifleri"], ["arkadas", "Arkadaş davetleri"], ["sponsor", "Sponsorlar"], ["duyuru", "Duyurular"]]:
-		icerik.add_child(Tema.anahtar(s[1], Ayar.bildirim.get(s[0], true), func(v): Ayar.bildirim[s[0]] = v; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("Sessiz saatler (23:00–08:00)", Ayar.sessiz_saat, func(v): Ayar.sessiz_saat = v; Ayar.kaydet()))
-	_baslik("Topluluk")
-	icerik.add_child(Tema.dugme("Sıralama", _siralama))
-	icerik.add_child(Tema.dugme("Geri bildirim gönder", _geri_bildirim))
-	_baslik("Hakkında")
-	_not("Yüklü sürüm: %s%s · Cihaz: %s" % [Ayar.SURUM, " · TEST" if Ayar.TEST else "", OS.get_model_name()])
+		_ek(Tema.anahtar(s[1], Ayar.bildirim.get(s[0], true), func(v): Ayar.bildirim[s[0]] = v; Ayar.kaydet()))
+	_ek(Tema.anahtar("Sessiz saatler (23:00–08:00)", Ayar.sessiz_saat, func(v): Ayar.sessiz_saat = v; Ayar.kaydet()))
+	_bolum("Topluluk")
+	_ek(Tema.dugme("Sıralama", _siralama))
+	_ek(Tema.dugme("Geri bildirim gönder", _geri_bildirim))
+	_bolum("Hakkında")
+	_ek(Tema.etiket("Yüklü sürüm: %s%s · Cihaz: %s" % [Ayar.SURUM, " · TEST" if Ayar.TEST else "", OS.get_model_name()], 21, Tema.SOLUK, true))
+	_ek(Tema.etiket("Yazı tipi: Barlow Condensed (SIL Open Font License)", 17, Tema.SOLUK, true))
 
 func _siralama():
 	_temizle(); _baslik("Sıralama (lig puanı)")

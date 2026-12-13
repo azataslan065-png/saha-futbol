@@ -9,12 +9,7 @@ const VARSAYILAN := "Azatspor FK, Fehimspor FK, Mazlumspor FK, Naimspor FK"
 
 static func sezon() -> int: return maxi(1, int(Ortak.ayar("lig_sezon", 1)))
 
-static func takimlar() -> Array:
-	var l := []
-	for t in str(Ortak.ayar("lig_takimlar", VARSAYILAN)).split(","):
-		var a := t.strip_edges()
-		if a != "" and not l.has(a): l.append(a)
-	return l if l.size() >= 2 else Array(VARSAYILAN.split(", "))
+static func takimlar() -> Array: return Takimlar.lig_takimlari()      # Admin Paneli → Takımlar (ligde oynasın)
 
 static func _oku(ad: String, varsayilan: Variant) -> Variant:
 	var y := "user://lig_%s.json" % ad
