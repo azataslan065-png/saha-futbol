@@ -26,6 +26,10 @@ jobs:
           from google.auth.transport.requests import Request
           # telefondan kopyalanınca özel anahtardaki "\n"ler gerçek satır sonuna dönüşebiliyor: esnek oku
           bilgi = json.loads(open("/tmp/anahtar.json").read(), strict=False)
+          pk = bilgi.get("private_key", "")
+          print("proje:", bilgi.get("project_id"), "| hesap:", bilgi.get("client_email"), "| tür:", bilgi.get("type"),
+                "| anahtar satırı:", pk.count("\n"), "| başı doğru:", pk.startswith("-----BEGIN PRIVATE KEY-----"),
+                "| anahtar no uzunluğu:", len(bilgi.get("private_key_id", "")))
           k = service_account.Credentials.from_service_account_info(bilgi,
               scopes=["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
           k.refresh(Request())
