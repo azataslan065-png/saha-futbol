@@ -43,5 +43,10 @@ jobs:
           r = requests.put(os.environ["DB_URL"].rstrip("/") + "/.settings/rules.json",
               headers={"Authorization": "Bearer " + k.token}, data=open("firebase/database.rules.json", "rb").read())
           print(r.status_code, r.text[:300]); r.raise_for_status()
+          # uygulama ayarları yoksa başlangıç değerleri (bakım kapalı); sonra Yönetim Paneli'nden değişir
+          u = os.environ["DB_URL"].rstrip("/") + "/test/ayarlar/uygulama.json"
+          h = {"Authorization": "Bearer " + k.token}
+          if requests.get(u, headers=h).json() is None:
+              print("ayarlar:", requests.put(u, headers=h, json={"bakim": False, "bakim_izinli": [], "zorunlu_guncelleme": False, "surum": ""}).status_code)
           P
           rm -f /tmp/anahtar.json
