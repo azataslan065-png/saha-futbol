@@ -1,5 +1,5 @@
 # Firebase Realtime Database kurallarını yükler (firebase/database.rules.json değişince ya da elle).
-# Gerekenler (depo gizlileri): FIREBASE_HIZMET = hizmet hesabı JSON anahtarı, FIREBASE_DB_URL = veritabanı adresi.
+# Gereken tek depo gizlisi: FIREBASE_HIZMET = hizmet hesabı JSON anahtarı (veritabanı adresi oyun/varliklar/firebase.json'dan okunur).
 name: Firebase kuralları
 on:
   push:
@@ -16,7 +16,8 @@ jobs:
           HIZMET: ${{ secrets.FIREBASE_HIZMET }}
           DB_URL: ${{ secrets.FIREBASE_DB_URL }}
         run: |
-          if [ -z "$HIZMET" ] || [ -z "$DB_URL" ]; then echo "Gizliler henüz eklenmemiş, atlanıyor."; exit 0; fi
+          if [ -z "$DB_URL" ]; then DB_URL=$(python3 -c "import json;print(json.load(open('oyun/varliklar/firebase.json'))['databaseURL'])"); export DB_URL; fi
+          if [ -z "$HIZMET" ]; then echo "FIREBASE_HIZMET gizlisi henüz eklenmemiş, atlanıyor."; exit 0; fi
           echo "$HIZMET" > /tmp/anahtar.json
           pip install -q google-auth requests
           python3 - <<'P'
