@@ -11,6 +11,9 @@ var ana: Node3D
 var top: Top
 var takim := {1: [], -1: []}         # 1: ev, -1: deplasman
 var kontrol: Futbolcu
+# Çevrimiçi arkadaş maçı (ev sahibi cihaz): misafirin kontrol ettiği DEP oyuncusu ve uzaktan gelen tuşlar
+var kontrol_dep: Futbolcu = null
+var uzak_giris = null                 # AgGiris (yon, basili, bas, birak, cift)
 var surucu: Futbolcu = null
 var skor := {1: 0, -1: 0}
 var sure := 0.0                      # oyun süresi (sn), devre içinde
@@ -53,13 +56,14 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			o.adim_atti.connect(func(sol): _adim(o, sol))
 	kontrol = null if yapay_ev else ev[9]
 	for tt in [1, -1]:
-		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev else Kadro.olustur(7 if tt == 1 else 19)
+		var cevrimici_mac: bool = Ayar.mac.has("ag_rol")
+		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19)
 		_yedek[tt] = kadro.slice(11)
 		ist[tt]["kadro"] = kadro
 		for i in takim[tt].size():
 			var yr := Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1)
 			var pf = Ayar.profil.get("forma")
-			if tt == 1 and not yapay_ev and pf is Array and pf.size() >= 5: yr = Color(pf[4])
+			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
 			takim[tt][i].kimlik(kadro[i], yr)
 	baslama_vurusu(1)
 
@@ -94,6 +98,7 @@ func baslama_vurusu(t: int):
 	top.position = Vector3(0, Top.R, 0); top.vur(Vector3.ZERO)
 	surucu = null
 	if t == 1 and not yapay_ev: kontrol = b
+	elif t == -1 and uzak_giris: kontrol_dep = b
 	duran = {"tur": "baslama", "takim": t, "nokta": Vector3.ZERO, "vurucu": b, "sure": 0.0}
 	durum = "duran"; durum_sure = 0.0
 
@@ -132,6 +137,10 @@ func adim(dt: float, giris):
 	_bekleyen_vuruslar(dt)
 	if durum != "bitti":
 		if kontrol: _kullanici(dt, giris)
+		if uzak_giris and kontrol_dep:                     # misafir oyuncu (aynı kullanıcı mantığı, DEP takımı)
+			var k0 := kontrol; kontrol = kontrol_dep
+			_kullanici(dt, uzak_giris)
+			kontrol_dep = kontrol; kontrol = k0
 		_yapay_zeka(dt)
 		if durum == "oyun":
 			_sahiplik(dt)
@@ -145,6 +154,9 @@ func adim(dt: float, giris):
 		var sure_y := ("%d'" % mini(dk, limit)) + (" +%d" % uz if dk > limit and uz > 0 else "")
 		giris.skor_yazi = "%s  %d - %d  %s   %s" % [ana.kisa_ad(1), skor[1], skor[-1], ana.kisa_ad(-1), sure_y]
 		giris.kare_bitti()
+	if uzak_giris:
+		uzak_giris.toplu = surucu == kontrol_dep or (durum == "duran" and duran.get("vurucu") == kontrol_dep)
+		uzak_giris.kare_bitti()
 
 func _sure_kontrol():
 	var dk := dakika()
@@ -256,7 +268,7 @@ func _sakat_carpani(o: Futbolcu) -> float:
 
 func _oyuncu_degistir():
 	var en: Futbolcu = null; var em := 1e9
-	for o in _aktif(1):
+	for o in _aktif(_takim(kontrol) if kontrol else 1):
 		if o == kontrol or _kaleci(o): continue
 		var d: float = o.position.distance_to(top.position)
 		if d < em: em = d; en = o
@@ -317,6 +329,7 @@ func _al(o: Futbolcu):
 		if neden != "isabet" and _alici and o.position.distance_to(_alici.position) < 3.0: neden += "_alici_yaninda"
 		_pas_teshis[neden] = _pas_teshis.get(neden, 0) + 1
 	if _takim(o) == 1 and not _kaleci(o) and not yapay_ev: kontrol = o
+	elif _takim(o) == -1 and uzak_giris and not _kaleci(o): kontrol_dep = o
 	# ilk dokunuş (istem §7.3): gelen topun hızı ve yüksekliğine göre karşılama
 	var gelen := top.hiz.length(); var yuk := top.position.y
 	if _kaleci(o) and absf(top.position.x) > Ayar.SAHA_X - 16.5 and absf(top.position.z) < 20.16 and _kendi_yari(o):
@@ -575,6 +588,8 @@ func _oyundan_cik(o: Futbolcu):
 	o.set_meta("oyunda", false)
 	o.visible = false; o.position = Vector3(0, -50, 60)
 	if o == kontrol: _oyuncu_degistir()
+	if o == kontrol_dep:
+		var k0 := kontrol; kontrol = kontrol_dep; _oyuncu_degistir(); kontrol_dep = kontrol; kontrol = k0
 	if o == surucu: surucu = null
 
 # Yan hakem 40 cm'den dar ofsaytı yarı yarıya kaçırır; o atakta gol olursa VAR inceler ve iptal eder (istem §7.6).
@@ -663,6 +678,7 @@ func _duran_baslat(tur: String, t: int, nokta: Vector3):
 		vurucu = uzman if uzman and _oyunda(uzman) else _en_yakin(_aktif(t).filter(func(o): return not _kaleci(o)), nokta)
 	duran = {"tur": tur, "takim": t, "nokta": nokta, "vurucu": vurucu, "sure": 0.0}
 	if t == 1 and not yapay_ev: kontrol = vurucu
+	elif t == -1 and uzak_giris: kontrol_dep = vurucu
 	var hedef := _kale(t)
 	var geri := (nokta - hedef); geri.y = 0
 	if tur == "tac": geri = Vector3(0, 0, signf(nokta.z))
@@ -717,9 +733,11 @@ func _duran_top(dt: float, g):
 	duran.sure += dt
 	var v: Futbolcu = duran.vurucu
 	top.position = Vector3(duran.nokta.x, top.position.y, top.position.z) if duran.tur != "tac" else top.position
-	if duran.tur == "baslama" and duran.sure > 0.9 and (v != kontrol or yapay_ev):
+	var insan: bool = not yapay_ev and (v == kontrol or (v == kontrol_dep and uzak_giris != null))
+	if insan and duran.sure > 12.0: insan = false                # oyuncu duran topu kullanmazsa yapay zekâ kullanır
+	if duran.tur == "baslama" and duran.sure > 0.9 and not insan:
 		_duran_bitir(); _pas(v, Vector3(-hy(duran.takim), 0, randf_range(-0.6, 0.6)), "yer"); return
-	if v == kontrol and not yapay_ev: return              # kullanıcı tuşla vuracak (_duran_kullanici)
+	if insan: return                                       # kullanıcı tuşla vuracak (_duran_kullanici)
 	if duran.sure < 1.4: return
 	# yapay zekâ kararları
 	var t: int = duran.takim
@@ -779,7 +797,7 @@ func _yapay_zeka(dt: float):
 		var hucum: bool = (surucu != null and _takim(surucu) == t) or (surucu == null and _son_dokunan != null and _takim(_son_dokunan) == t)
 		var bas1: Futbolcu = null; var bas2: Futbolcu = null
 		if durum == "oyun" and not hucum:
-			var sirali: Array = aktif.filter(func(o): return not _kaleci(o) and o != kontrol)
+			var sirali: Array = aktif.filter(func(o): return not _kaleci(o) and o != kontrol and o != kontrol_dep)
 			sirali.sort_custom(func(a, b): return _varis(a) < _varis(b))
 			if sirali.size() > 0: bas1 = sirali[0]
 			if sirali.size() > 1 and surucu != null: bas2 = sirali[1]
@@ -787,7 +805,7 @@ func _yapay_zeka(dt: float):
 		for i in takim[t].size():
 			var o: Futbolcu = takim[t][i]
 			if not _kaleci(o): o.bakis = Vector3.ZERO
-			if not _oyunda(o) or o == kontrol: continue
+			if not _oyunda(o) or o == kontrol or (o == kontrol_dep and uzak_giris != null): continue
 			if durum == "duran" and (o == duran.vurucu or (o.has_meta("baraj") and o.get_meta("baraj"))):
 				o.sur(Vector3.ZERO, dt); continue
 			if o == surucu: _topla_ai(o, t, dt); continue

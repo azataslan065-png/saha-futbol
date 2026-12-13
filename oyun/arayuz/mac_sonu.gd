@@ -56,7 +56,7 @@ func goster(a: Node3D):
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
 	# düğmeler
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); v.add_child(d)
-	for b in [["Golleri izle", _golleri_izle, false], ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false],
+	for b in [["Golleri izle", _golleri_izle, false], ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false],
 			["Ana menü", func(): ana.ust_menu(), true]]:
 		var x := Tema.dugme(b[0], b[1], b[2]); x.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_child(x)
 	if ana.tekrar.klipler.is_empty(): d.get_child(0).disabled = true
@@ -92,10 +92,11 @@ func _macin_adami(m: Mac) -> String:
 	return en if en != "" else "—"
 
 func _odul(m: Mac) -> int:
+	var b: int = ana.biz()
 	var s := int(Ortak.ayar("beraberlik_sl", 150))
-	if m.skor[1] > m.skor[-1]: s = int(Ortak.ayar("galibiyet_sl", 300))
-	elif m.skor[1] < m.skor[-1]: s = int(Ortak.ayar("maglubiyet_sl", 50))
-	s += m.skor[1] * int(Ortak.ayar("gol_sl", 20))
+	if m.skor[b] > m.skor[-b]: s = int(Ortak.ayar("galibiyet_sl", 300))
+	elif m.skor[b] < m.skor[-b]: s = int(Ortak.ayar("maglubiyet_sl", 50))
+	s += m.skor[b] * int(Ortak.ayar("gol_sl", 20))
 	s = int(s * Ortak.carpan("sl") * Ortak.carpan("puan"))
 	var sp: Dictionary = Ayar.profil.get("sponsor", {})
 	if not sp.is_empty():

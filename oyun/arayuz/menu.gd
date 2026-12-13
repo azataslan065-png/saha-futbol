@@ -87,6 +87,7 @@ func _not(s: String): icerik.add_child(Tema.etiket(s, 22, Tema.SOLUK, true))
 func mac_baslat(tur: String, ek := {}):
 	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
+	if ek.has("ag_rol"): Ayar.mac.hava = "gunesli"; Ayar.mac.saat = "aksam"     # iki cihazda aynı sahne
 	Ses.muzik(false)
 	get_tree().change_scene_to_file("res://ana.tscn")
 
@@ -120,17 +121,74 @@ func _lig():
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
 
 # ───────── ARKADAŞ MAÇI ─────────
+# Çevrimiçi: davet gönderen ev sahibi olur (maçı onun telefonu çalıştırır), kabul eden misafirdir.
+var _davet_zaman := 0.0
 func _arkadas():
 	_baslik("Arkadaş maçı")
-	_not("Arkadaşına davet gönder; kabul edince iki cihaz aynı maçı oynar. Bekleme süresinde rakibin yapay zekâyla devam eder.")
-	var kod := LineEdit.new(); kod.placeholder_text = "Arkadaşının adı"; kod.add_theme_font_size_override("font_size", 26)
-	kod.custom_minimum_size = Vector2(0, 56); icerik.add_child(kod)
-	icerik.add_child(Tema.dugme("Davet gönder", func():
-		if kod.text.strip_edges() == "": return
-		var ok: bool = await Sunucu.yaz("davetler/%s/%s" % [kod.text.strip_edges(), Ayar.profil.ad], {"zaman": Time.get_unix_time_from_system()})
-		_mesaj("Davet", "Davet gönderildi." if ok else "Çevrimdışısın; davet bağlantı gelince gönderilebilir.")))
-	icerik.add_child(Tema.dugme("▶  Hızlı maç (yapay zekâya karşı)", func(): mac_baslat("serbest"), true))
-	icerik.add_child(Tema.dugme("▶  Aynı cihazda iki kişi (sıra ile)", func(): mac_baslat("serbest", {"iki_kisi": true})))
+	if Ortak.oyuncu.get("misafir", true) or Sunucu.kimlik_belirteci == "":
+		_not("Çevrimiçi maç için hesabınla giriş yapmış olman gerekiyor (misafir ve çevrim dışı oynanamaz).")
+	else:
+		_not("Arkadaşının oyundaki adını yaz ve davet gönder. Kabul edince ikiniz aynı maçı oynarsınız; maçı senin telefonun yönetir.")
+		var ad := LineEdit.new(); ad.placeholder_text = "Arkadaşının adı"; ad.add_theme_font_size_override("font_size", 26)
+		ad.custom_minimum_size = Vector2(0, 56); icerik.add_child(ad)
+		icerik.add_child(Tema.dugme("Davet gönder", func(): _davet_gonder(ad.text.strip_edges()), true))
+		_baslik("Gelen davetler")
+		var liste := VBoxContainer.new(); liste.name = "Davetler"; icerik.add_child(liste)
+		liste.add_child(Tema.etiket("Yükleniyor…", 22, Tema.SOLUK))
+		_davetleri_yukle(liste)
+	_baslik("Bu cihazda")
+	icerik.add_child(Tema.dugme("▶  Hızlı maç (yapay zekâya karşı)", func(): mac_baslat("serbest")))
+
+func _davetleri_yukle(liste: VBoxContainer) -> void:
+	var benim := Ortak.profil_of(Ayar.profil.ad)
+	var v = await Sunucu.oku("davetler/" + benim)
+	if not is_instance_valid(liste): return
+	for c in liste.get_children(): c.queue_free()
+	var var_mi := false
+	if v is Dictionary:
+		for gonderen in v:
+			var d: Dictionary = v[gonderen]
+			if Time.get_unix_time_from_system() - float(d.get("t", 0)) / 1000.0 > 600.0: continue      # 10 dk'dan eski davet
+			var_mi = true
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12)
+			h.add_child(Tema.etiket("%s seni maça davet ediyor" % d.get("ad", "?"), 24, Tema.YAZI, true))
+			var b := Tema.dugme("Kabul et", func(): _davet_kabul(gonderen, d), true, 22); b.custom_minimum_size = Vector2(200, 52); h.add_child(b)
+			liste.add_child(h)
+	if not var_mi: liste.add_child(Tema.etiket("Davet yok.", 22, Tema.SOLUK))
+	# sekme açık kaldıkça 4 sn'de bir yenile
+	await get_tree().create_timer(4.0).timeout
+	if is_instance_valid(liste) and secili == "arkadas": _davetleri_yukle(liste)
+
+func _davet_gonder(ad: String) -> void:
+	if ad.length() < 2: _mesaj("Davet", "Arkadaşının adını yaz."); return
+	var id := "%d%04d" % [Time.get_unix_time_from_system(), randi() % 10000]
+	var benim := Ortak.profil_of(Ayar.profil.ad)
+	var ok: bool = await Sunucu.yaz("maclar/" + id, {"ev": Sunucu.kullanici_id, "ev_ad": Ayar.profil.ad, "durum": "bekliyor", "t": {".sv": "timestamp"}})
+	ok = ok and await Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(ad), benim], {"ad": Ayar.profil.ad, "mac": id, "t": {".sv": "timestamp"}})
+	if not ok: _mesaj("Davet", "Davet gönderilemedi (internet bağlantısını kontrol et)."); return
+	# bekleme ekranı: kabul edilince maç başlar (en çok 2 dk)
+	_mesaj("Davet gönderildi", "%s bekleniyor… Kabul edince maç kendiliğinden başlar." % ad)
+	var iptal := [false]
+	(_katman.find_children("*", "Button", true, false)[0] as Button).text = "İptal"
+	(_katman.find_children("*", "Button", true, false)[0] as Button).pressed.connect(func(): iptal[0] = true)
+	for i in 60:
+		await get_tree().create_timer(2.0).timeout
+		if iptal[0]: break
+		var m = await Sunucu.oku("maclar/" + id)
+		if m is Dictionary and m.has("dep"):
+			mac_baslat("arkadas", {"ag_rol": "ev", "ag_mac": id, "ev_ad": Ayar.profil.ad, "dep_ad": str(m.get("dep_ad", ad))})
+			return
+	Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(ad), benim], null)
+	if not iptal[0] and is_instance_valid(_katman): _katman.queue_free(); _mesaj("Davet", "%s daveti kabul etmedi." % ad)
+
+func _davet_kabul(gonderen: String, d: Dictionary) -> void:
+	var id: String = str(d.get("mac", ""))
+	var m = await Sunucu.oku("maclar/" + id)
+	if not (m is Dictionary) or m.has("dep"): _mesaj("Davet", "Bu davet artık geçerli değil."); return
+	await Sunucu.yaz("maclar/%s/dep" % id, Sunucu.kullanici_id)
+	await Sunucu.yaz("maclar/%s/dep_ad" % id, Ayar.profil.ad)
+	Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(Ayar.profil.ad), gonderen], null)
+	mac_baslat("arkadas", {"ag_rol": "dep", "ag_mac": id, "ev_ad": str(m.get("ev_ad", "?")), "dep_ad": Ayar.profil.ad})
 
 # ───────── TAKIM ─────────
 func _takim():

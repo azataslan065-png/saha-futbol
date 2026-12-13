@@ -26,6 +26,11 @@ var kontrol: Futbolcu
 var dokunmatik
 var halka: MeshInstance3D
 var test_modu := false          # araclar/ betikleri sahneyi kendisi kurar
+var ag: AgMac = null            # çevrimiçi arkadaş maçı
+var ag_ayna := false            # misafir: kamera sahanın karşı tarafından
+func ag_rol() -> String: return str(Ayar.mac.get("ag_rol", ""))
+# kullanıcının takımı: tek cihazda ve ev sahibinde EV (1), çevrimiçi misafirde DEP (-1)
+func biz() -> int: return -1 if ag_rol() == "dep" else 1
 var stadyum
 var hava
 var saat := "gunduz"            # gunduz · aksam · gece
@@ -112,6 +117,7 @@ func kisa_ad(t: int) -> String:
 	return takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
 
 func takim_adi(t: int) -> String:
+	if ag_rol() != "": return str(Ayar.mac.get("ev_ad" if t == 1 else "dep_ad", "EV" if t == 1 else "DEP"))
 	if t == 1: return Ayar.profil.takim if Ayar.profil.get("takim", "") != "" else "EV"
 	return Ayar.mac.get("rakip_adi", "Fehimspor FK" if Ayar.profil.get("takim", "") != "Fehimspor FK" else "Naimspor FK")
 
@@ -120,10 +126,12 @@ func _gol_tekrari(veri: Dictionary):
 	var o = veri.get("oyuncu")
 	var yazi: String = (o.bilgi.get("soyad", "") if o else "") + (" (k.k.)" if veri.get("kendi_kalesine", false) else "")
 	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0))
-	if not Ayar.tekrarlar or mac.yapay_ev: return
+	if not Ayar.tekrarlar or mac.yapay_ev or ag: return       # çevrimiçi maçta oyun durmaz
 	mac.bekle = true
 	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  %d'  %s" % [veri.get("dakika", 0), yazi])
 	mac.bekle = false
+
+func ag_bitti(): _mac_bitti()
 
 func _mac_bitti():
 	await get_tree().create_timer(2.5).timeout
@@ -136,7 +144,7 @@ func _takimlar():
 		-1: [Color(0.1, 0.25, 0.8), Color(0.95, 0.85, 0.1), Color(0.1, 0.25, 0.8), Color(0.95, 0.95, 0.95)]}
 	var kaleci := {1: [Color(0.1, 0.75, 0.3), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.75, 0.3)],
 		-1: [Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1)]}
-	var pf = Ayar.profil.get("forma")
+	var pf = Ayar.profil.get("forma") if ag_rol() == "" else null
 	if pf is Array and pf.size() >= 4: renk[1] = [Color(pf[0]), Color(pf[1]), Color(pf[2]), Color(pf[3])]
 	var ev := []; var dep := []
 	for t in [1, -1]:
@@ -166,6 +174,9 @@ func _takimlar():
 	add_child(mac)
 	if not has_meta("yapay_ev"): mac.SURE_DAKIKA_SN = float(Ortak.ayar("mac_suresi", "6")) * 60.0 / 90.0   # Admin Paneli → Oyun ayarları
 	mac.kur(self, ev, dep, top)
+	if ag_rol() != "":
+		ag = AgMac.new(); ag.name = "AgMac"; add_child(ag)
+		ag.kur(self, ag_rol(), str(Ayar.mac.get("ag_mac", "")))
 	Ortak.ekran("maç" if Ayar.mac.get("tur", "") != "antrenman" else "antrenman")
 	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
@@ -174,7 +185,15 @@ func _takimlar():
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
 	if tekrar.oynuyor: return
+	if ag and ag.rol == "dep":
+		ag.misafir_adim(dt)
+		kontrol = mac.kontrol
+		halka.visible = kontrol != null
+		if kontrol: halka.position = Vector3(kontrol.position.x, 0.02, kontrol.position.z)
+		_kamera(dt)
+		return
 	mac.adim(dt, dokunmatik)
+	if ag: ag.ev_adim(dt)
 	if not mac.bekle: tekrar.kaydet()
 	if antrenman: antrenman.adim(dt)
 	for o in oyuncular:
@@ -195,9 +214,12 @@ func _physics_process(dt: float):
 # Duran toplarda (serbest vuruş, korner, penaltı) topun arkasından kaleye bakan ayrı açı. Sarsıntı yok.
 func _kamera(dt: float):
 	var b := top.position
+	var thx: float = top.hiz.x
+	if ag_ayna: b = Vector3(-b.x, b.y, -b.z); thx = -thx
 	var yer: Vector3; var bak: Vector3
 	var d: Dictionary = mac.duran if mac.durum == "duran" else {}
 	if d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
+		b = top.position
 		var kale: Vector3 = mac._kale(d.takim)
 		var yon := (kale - b); yon.y = 0; yon = yon.normalized()
 		yer = b - yon * (11.0 if d.tur != "korner" else 8.0) + Vector3(0, 4.5, 0) + yon.cross(Vector3.UP) * 2.0
@@ -211,12 +233,14 @@ func _kamera(dt: float):
 	else:
 		var yuk: float = {"yayin": 17.0, "genis": 24.0, "yakin": 11.5}.get(kamera_turu, 17.0) * (1.0 + 0.3 * Ayar.kamera_yukseklik) * (1.0 - 0.25 * Ayar.kamera_yakinlik)
 		var aci: float = {"yayin": 34.0, "genis": 42.0, "yakin": 30.0}.get(kamera_turu, 34.0)
-		var onden := clampf(top.hiz.x * 0.35, -6.0, 6.0)
+		var onden := clampf(thx * 0.35, -6.0, 6.0)
 		odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
 		var geri := clampf((b.z - 16.0) * 0.5, 0.0, 9.0)
 		yer = Vector3(odak.x * 0.95, yuk + geri * 0.6, minf(34.0 + odak.z * 0.25 + geri * 0.4 - (17.0 - yuk) * 0.4, 41.0))
 		bak = Vector3(odak.x, 0.0, lerpf(odak.z - 2.0, b.z - 4.0, geri / 9.0))
 		kamera.fov = lerpf(kamera.fov, aci + geri * 0.9, clampf(2.0 * dt, 0.0, 1.0))
+	if ag_ayna and not (d.has("tur") and d.tur in ["serbest", "korner", "penalti"]) and kamera_turu != "arka":
+		yer = Vector3(-yer.x, yer.y, -yer.z); bak = Vector3(-bak.x, bak.y, -bak.z)
 	kamera.position = kamera.position.lerp(yer, clampf(3.0 * dt, 0.0, 1.0))
 	var hedef_t := kamera.global_transform.looking_at(bak, Vector3.UP)
 	kamera.global_transform.basis = kamera.global_transform.basis.slerp(hedef_t.basis, clampf(4.0 * dt, 0.0, 1.0)).orthonormalized()

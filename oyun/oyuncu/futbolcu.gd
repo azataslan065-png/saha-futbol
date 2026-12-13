@@ -97,6 +97,7 @@ var son_eylem := []              # tekrar kaydı için: [ad, hız çarpanı] (ka
 func eylem(ad: String, hiz_carpani := 1.0):
 	if not _kutuphane.has_animation(ad): return
 	son_eylem = [ad, hiz_carpani]
+	set_meta("ag_eylem", [ad, hiz_carpani])         # çevrimiçi maç yayını için (tekrar kaydından bağımsız)
 	_eylem_anim.animation = ad
 	agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani

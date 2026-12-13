@@ -17,16 +17,26 @@
       "davetler": {
         "$alici": {
           ".read": "auth != null",
-          "$gonderen": { ".write": "auth != null" }
+          "$gonderen": {
+            ".write": "auth != null"
+          }
         }
       },
       "transferler": {
-        "$id": { ".write": "auth != null && !data.exists()" }
+        "$id": {
+          ".write": "auth != null && !data.exists()"
+        }
       },
       "oyuncular": {
         "$uid": {
           ".read": "auth != null && auth.uid == $uid",
           ".write": "auth != null && auth.uid == $uid"
+        }
+      },
+      "maclar": {
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth != null && (!data.exists() || data.child('ev').val() === auth.uid || data.child('dep').val() === auth.uid || !data.child('dep').exists())"
         }
       }
     }
