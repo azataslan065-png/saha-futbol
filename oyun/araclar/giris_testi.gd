@@ -28,10 +28,12 @@ func _initialize():
 	print("1) hazir=", g._hazir, " ipucu=", g._ipucu.text, " katman: ", is_instance_valid(g._katman))
 	if not is_instance_valid(g._katman): quit(1); return
 	var le: Array = g._katman.find_children("*", "LineEdit", true, false)
-	le[0].text = "AZAT"; le[1].text = "123456"
-	var dev: Button = null
-	for b in g._katman.find_children("*", "Button", true, false): if b.text == "Devam": dev = b
-	dev.pressed.emit()
+	le[0].text = "AZAT"
+	for b in g._katman.find_children("*", "Button", true, false): if b.text == "Devam": b.pressed.emit()
+	for i in 120:
+		await process_frame
+		var cd = g._katman.find_children("*", "Button", true, false).filter(func(x): return x.text == "Çevrim dışı devam et" and x.visible) if is_instance_valid(g._katman) else []
+		if cd.size() > 0: print("   çevrim dışı seçeneği çıktı"); cd[0].pressed.emit(); break
 	for i in 10: await process_frame
 	print("2) ad: ", ayar.profil.ad)
 	# tanıtım/takım/ödül katmanlarını ilk düğmeyle geç

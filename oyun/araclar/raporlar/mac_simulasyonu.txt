@@ -1,78 +1,29 @@
-Tam maç simülasyonu (1 oyun dakikası = 8.0 sn, 45893 kare)
-Skor: EV 3 - 1 DEP
-Pas teşhisi: { "_": 0, "alici_mevki_0": 7, "ofsayt_aday": 2, "isabet": 153, "ornek": 1298, "alici_mevki_2": 91, "kes_hiz10_mes4_sure1": 2, "alici_mevki_3": 79, "kes_hiz5_mes0_sure1": 1, "surme_kayip": 117, "alici_mevki_10": 6, "alici_mevki_7": 5, "alici_mevki_8": 8, "forvet_ofsaytta": 10, "kes_hiz0_mes16_sure0": 1, "alici_mevki_1": 9, "kes_hiz5_mes8_sure2": 1, "surme_kayip_alici_yaninda": 1, "kes_hiz10_mes0_sure0": 4, "surme_ayni": 4, "kes_hiz5_mes0_sure0": 8, "alici_mevki_6": 4, "kes_hiz5_mes0_sure1_alici_yaninda": 1, "kes_hiz0_mes4_sure2_alici_yaninda": 1, "kes_hiz5_mes12_sure2": 1, "kes_hiz0_mes4_sure0": 1, "alici_mevki_9": 1, "kes_hiz5_mes4_sure1": 1, "alici_mevki_5": 1, "kes_hiz5_mes12_sure2_alici_yaninda": 1 }
-pas         EV  85   DEP  94
-pas_isabet  EV  78   DEP  79
-sut         EV  20   DEP   7
-isabetli    EV  11   DEP   1
-kurtaris    EV   4   DEP  18
-gol         EV   3   DEP   1
-faul        EV   4   DEP   8
-sari        EV   1   DEP   0
+Tam maç simülasyonu (1 oyun dakikası = 2.0 sn, 11440 kare)
+Skor: EV 0 - 1 DEP
+Pas teşhisi: { "_": 0, "alici_mevki_2": 27, "ofsayt_aday": 0, "isabet": 37, "ornek": 320, "alici_mevki_3": 19, "surme_kayip": 30, "kes_hiz5_mes0_sure0": 2, "alici_mevki_1": 3, "kes_hiz10_mes0_sure0": 2, "alici_mevki_10": 1, "alici_mevki_9": 1, "alici_mevki_0": 1, "alici_mevki_7": 3, "kes_hiz0_mes4_sure2": 1 }
+pas         EV  23   DEP  20
+pas_isabet  EV  21   DEP  16
+sut         EV   3   DEP   2
+isabetli    EV   1   DEP   0
+kurtaris    EV   2   DEP   2
+gol         EV   0   DEP   1
+faul        EV   0   DEP   0
+sari        EV   0   DEP   0
 kirmizi     EV   0   DEP   0
 ofsayt      EV   0   DEP   0
-korner      EV   0   DEP   0
-hakimiyet   EV  53%  DEP  46%
-1. devre sahiplik EV/DEP kare: [4825, 4364] · 2. devre: [5535, 4676]
+korner      EV   1   DEP   0
+hakimiyet   EV  47%  DEP  52%
+1. devre sahiplik EV/DEP kare: [1261, 1149] · 2. devre: [1037, 1374]
 Olaylar:
-  3' calim EV Şahin
-  3' calim EV Şahin
-  3' calim EV Şahin
-  5' calim DEP Tekin
-  6' calim DEP Tekin
-  8' calim EV Özdemir
-  9' calim EV Arslan
-  10' faul EV Arslan
-  12' calim DEP Koç
-  15' calim DEP Kılıç
-  17' gol DEP Koç
-  19' faul DEP Koç
-  19' calim EV Özdemir
-  19' calim EV Özdemir
-  22' calim DEP Koç
-  24' calim EV Ateş
-  29' calim EV Özdemir
-  29' calim EV Özdemir
-  29' faul DEP Kurt
-  31' calim EV Özdemir
-  31' faul DEP Demir
-  32' faul DEP Demir
-  34' faul EV Ateş
-  34' sari EV Ateş
-  37' faul EV Ateş
-  39' faul DEP Koç
-  40' calim DEP Koç
-  40' calim DEP Koç
-  41' calim EV Şahin
+  4' calim EV Ateş
+  7' calim DEP Kılıç
+  12' calim EV Erdem
+  23' calim EV Özdemir
+  25' calim EV Ateş
+  33' calim DEP Koç
   46' devre_arasi  
-  46' calim EV Ateş
-  46' faul DEP Koç
-  47' calim DEP Koç
-  48' calim EV Özdemir
-  51' calim EV Özdemir
-  52' calim EV Özdemir
-  57' gol EV Ateş
-  60' calim DEP Koç
-  61' faul DEP Koç
-  61' calim EV Ateş
-  63' calim EV Öztürk
-  64' calim EV Özdemir
-  66' gol EV Özdemir
-  67' calim EV Arslan
-  70' calim DEP Koç
-  74' gol  
-  75' calim EV Ateş
-  75' calim EV Özdemir
-  75' calim EV Özdemir
-  76' calim EV Ateş
-  80' faul DEP Aydın
-  82' calim DEP Tekin
-  84' faul EV Şahin
-  84' sakatlik DEP Koç
-  86' calim EV Özdemir
-  86' calim EV Özdemir
-  87' calim EV Ateş
-  90' calim DEP Kılıç
-  90' calim DEP Kılıç
-  90' calim EV Ateş
+  47' calim EV Özdemir
+  56' calim EV Tekin
+  64' gol DEP Koç
+  85' calim DEP Tekin
   91' mac_sonu  

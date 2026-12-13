@@ -6,7 +6,7 @@ const SAHA_X := 52.5
 const SAHA_Z := 34.0
 const KALE_YARI := 3.66
 const KALE_YUK := 2.44
-const SURUM := "2026-12-13-D"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
+const SURUM := "2026-12-13-E"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
 const DOSYA := "user://ayarlar.cfg"
 
 # ── görüntü ──
@@ -38,7 +38,7 @@ var spiker_siklik := 0.7
 var bildirim := {"lig": true, "transfer": true, "arkadas": true, "sponsor": true, "duyuru": true}
 var sessiz_saat := true
 # ── profil (cihazda bir kez) ──
-var profil := {"ad": "", "kimlik": "", "google": false, "takim": "", "ilk_giris": true, "sl": 0, "son_odul": ""}
+var profil := {"ad": "", "kimlik": "", "google": false, "takim": "", "ilk_giris": true, "sl": -1, "son_odul": ""}   # sl -1: başlangıç parası henüz verilmedi
 
 func _ready():
 	yukle()

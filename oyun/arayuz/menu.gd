@@ -45,7 +45,7 @@ func _ui_kur():
 	var bas := Tema.etiket("SAHA FUTBOL", 34, Tema.VURGU); uh.add_child(bas)
 	var bos := Control.new(); bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; uh.add_child(bos)
 	uh.add_child(Tema.etiket(Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir", 26))
-	uh.add_child(Tema.etiket("%d SL" % int(Ayar.profil.sl), 26, Tema.VURGU))
+	uh.add_child(Tema.etiket("%d SL" % maxi(0, int(Ayar.profil.sl)), 26, Tema.VURGU))
 	var zil := Tema.dugme("🔔", _bildirimler); zil.custom_minimum_size = Vector2(64, 52); uh.add_child(zil)
 	# içerik (kaydırılabilir, yarı saydam panel; 3D stadyum arkada görünür)
 	var orta := MarginContainer.new(); orta.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -67,6 +67,7 @@ func _ui_kur():
 
 func sec(ad: String):
 	secili = ad
+	Ortak.ekran("menü: " + ad)
 	for k in sekme_dugmeleri:
 		var b: Button = sekme_dugmeleri[k]
 		var st := Tema.kutu_stil(Tema.VURGU if k == ad else Tema.KUTU, 12)
@@ -239,14 +240,16 @@ func _sponsorlar():
 	var aktif: Dictionary = Ayar.profil.get("sponsor", {})
 	if not aktif.is_empty():
 		_not("Şu anki sponsorun: %s · maç başına %d SL · kalan %d maç · LED: %s" % [aktif.ad, aktif.ucret, aktif.kalan, aktif.led])
-	if Sunucu.sponsorlar.is_empty(): _not("Şu an teklif yok. Teklifler Yönetim Paneli'nden gelir.")
-	for id in Sunucu.sponsorlar:
-		var sp: Dictionary = Sunucu.sponsorlar[id]
+	var ad := str(Ortak.ayar("sponsor_ad", ""))
+	if Ortak.ayar("sponsor_acik", false) != true or ad == "":
+		_not("Şu an teklif yok. Teklifler Admin Paneli'nden gelir.")
+	elif aktif.get("ad", "") != ad:
+		var led := str(Ortak.ayar("sponsor_led", ad)).to_upper()
+		var ucret := int(Ortak.ayar("sponsor_ucret", 100)); var sure := int(Ortak.ayar("sponsor_sure", 10))
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12)
-		var e := Tema.etiket("%s · %d SL/maç · %d maç\nLED: %s" % [sp.get("ad", ""), int(sp.get("ucret", 0)), int(sp.get("sure", 1)), sp.get("led", "")], 22, Tema.YAZI, true)
-		h.add_child(e)
+		h.add_child(Tema.etiket("%s · %d SL/maç · %d maç\nLED: %s" % [ad, ucret, sure, led], 22, Tema.YAZI, true))
 		var b := Tema.dugme("Kabul et", func():
-			Ayar.profil["sponsor"] = {"id": id, "ad": sp.get("ad", ""), "led": sp.get("led", ""), "ucret": int(sp.get("ucret", 0)), "kalan": int(sp.get("sure", 1))}
+			Ayar.profil["sponsor"] = {"ad": ad, "led": led, "ucret": ucret, "kalan": sure}
 			Ayar.kaydet(); _sponsorlar(), true, 22)
 		b.custom_minimum_size = Vector2(200, 52); h.add_child(b)
 		icerik.add_child(h)
@@ -295,15 +298,44 @@ func _ayarlar():
 	for s in [["lig", "Lig maçları"], ["transfer", "Transfer teklifleri"], ["arkadas", "Arkadaş davetleri"], ["sponsor", "Sponsorlar"], ["duyuru", "Duyurular"]]:
 		icerik.add_child(Tema.anahtar(s[1], Ayar.bildirim.get(s[0], true), func(v): Ayar.bildirim[s[0]] = v; Ayar.kaydet()))
 	icerik.add_child(Tema.anahtar("Sessiz saatler (23:00–08:00)", Ayar.sessiz_saat, func(v): Ayar.sessiz_saat = v; Ayar.kaydet()))
+	_baslik("Topluluk")
+	icerik.add_child(Tema.dugme("Sıralama", _siralama))
+	icerik.add_child(Tema.dugme("Geri bildirim gönder", _geri_bildirim))
 	_baslik("Hakkında")
 	_not("Yüklü sürüm: %s · TEST · Cihaz: %s" % [Ayar.SURUM, OS.get_model_name()])
 
+func _siralama():
+	_temizle(); _baslik("Sıralama (lig puanı)")
+	_not("Lig maçlarında galibiyet 3, beraberlik 1 puan. Yükleniyor…")
+	var l: Array = await Ortak.skor_tablosu("tum", int(Ortak.ayar("siralamaSayi", 50)))
+	icerik.get_child(icerik.get_child_count() - 1).queue_free()
+	if l.is_empty(): _not("Henüz kimse yok. İlk sen ol!")
+	for i in l.size():
+		var x: Dictionary = l[i]
+		icerik.add_child(Tema.etiket("%d.  %s%s  —  %d" % [i + 1, x.ad, " (sen)" if x.ben else "", x.puan], 24, Tema.VURGU if x.ben else Tema.YAZI))
+	icerik.add_child(Tema.dugme("← Ayarlar", func(): sec("ayarlar")))
+
+func _geri_bildirim():
+	_temizle(); _baslik("Geri bildirim")
+	var turler := ["oneri", "hata", "diger"]; var secili := [0]
+	icerik.add_child(Tema.secenek("Konu", ["Öneri", "Hata bildirimi", "Diğer"], 0, func(i): secili[0] = i))
+	var m := TextEdit.new(); m.custom_minimum_size = Vector2(0, 200); m.add_theme_font_size_override("font_size", 24)
+	m.placeholder_text = "Düşüncelerinizi yazın…"; icerik.add_child(m)
+	var not_ := Tema.etiket("", 22, Tema.SOLUK, true)
+	icerik.add_child(Tema.dugme("Gönder", func():
+		if m.text.strip_edges().length() < 3: not_.text = "Lütfen biraz daha ayrıntı yazın."; return
+		not_.text = "Gönderiliyor, lütfen bekleyin…"
+		var ok: bool = await Ortak.geri_bildirim(turler[secili[0]], m.text.strip_edges())
+		not_.text = "Teşekkürler, mesajınız iletildi." if ok else "Gönderilemedi (internet ya da giriş gerekli).", true))
+	icerik.add_child(not_)
+	icerik.add_child(Tema.dugme("← Ayarlar", func(): sec("ayarlar")))
+
 func _bildirimler():
-	if Sunucu.duyurular.is_empty(): _mesaj("Duyurular", "Yeni duyuru yok."); return
+	var l := Ortak.son_bildirimler()
+	if l.is_empty(): _mesaj("Bildirimler", "Yeni bildirim yok."); return
 	var metin := ""
-	for d in Sunucu.duyurular.slice(0, 5):
-		metin += "• %s\n%s\n\n" % [d.get("baslik", ""), d.get("metin", "")]
-	_mesaj("Duyurular", metin.strip_edges())
+	for d in l.slice(0, 5): metin += "• %s\n%s\n\n" % [d.get("baslik", ""), d.get("metin", "")]
+	_mesaj("Bildirimler", metin.strip_edges())
 
 func _mesaj(baslik: String, metin: String):
 	if is_instance_valid(_katman): _katman.queue_free()

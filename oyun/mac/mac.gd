@@ -526,7 +526,7 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 	ist[_takim(faulcu)]["faul"] += 1
 	magdur.eylem("faul_dus", 1.0)
 	_olay("faul", faulcu, {})
-	if randf() < (0.12 if arkadan else 0.04) and not magdur.has_meta("sakat") and not _kaleci(magdur): _sakatlik(magdur)
+	if Ortak.ayar("sakatlik_acik", true) != false and randf() < (0.12 if arkadan else 0.04) and not magdur.has_meta("sakat") and not _kaleci(magdur): _sakatlik(magdur)
 	# kart: arkadan sert müdahale sarı (bazen kırmızı); son adamken net pozisyonu engelleme kırmızı
 	var son_adam := _son_adam(faulcu)
 	if (arkadan and randf() < 0.3) or (son_adam and randf() < 0.45) or randf() < 0.1:
@@ -581,7 +581,7 @@ func _oyundan_cik(o: Futbolcu):
 var _kacan_ofsayt := {}               # {oyuncu, takim, zaman}
 func _ofsayt(o: Futbolcu):
 	var t := _takim(o)
-	if Ayar.var_acik and _ofsayt_farki(o) < 0.4 and randf() < 0.5:
+	if Ayar.var_acik and Ortak.ayar("var_acik", true) != false and _ofsayt_farki(o) < 0.4 and randf() < 0.5:
 		_kacan_ofsayt = {"oyuncu": o, "takim": t, "zaman": sure}
 		return
 	ist[t]["ofsayt"] += 1

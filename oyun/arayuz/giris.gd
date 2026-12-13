@@ -81,7 +81,7 @@ func _ui_kur():
 	av.add_child(bas_harf); bas_harf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	kul.add_child(av)
 	var ad_l := Tema.etiket(Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir", 28); kul.add_child(ad_l)
-	var sl := Tema.etiket("%d SL" % int(Ayar.profil.sl), 22, Tema.VURGU); kul.add_child(sl)
+	var sl := Tema.etiket("%d SL" % maxi(0, int(Ayar.profil.sl)), 22, Tema.VURGU); kul.add_child(sl)
 	# sürüm (sağ üst)
 	var surum := Tema.etiket("Sürüm %s · TEST" % Ayar.SURUM, 18, Tema.SOLUK)
 	ui.add_child(surum); surum.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); surum.position += Vector2(-280, 24)
@@ -116,33 +116,16 @@ func _bas_harf() -> String:
 	var a: String = Ayar.profil.ad
 	return a.substr(0, 1).to_upper() if a != "" else "?"
 
+# Açılış: ortak sistemden kayıtlı oturum (ekran göstermeden). Bakım/kapalı/engel/güncelleme perdesini Ortak kendisi gösterir.
+var _oturum := false
 func _baslat():
 	_ipucu.text = "Bağlanıyor…"
-	await Sunucu.oturum_yenile()
-	_durum = await Sunucu.acilis_durumu()
+	Ortak.ekran("açılış")
+	_oturum = await Ortak.oturum_ac()
 	Sunucu.icerik_yukle()
-	_giris_gorseli(str(Sunucu.uygulama.get("giris_gorseli", "")))
-	if not _durum.baglanti:
-		# sunucuya ulaşılamadı: oyun yine açılır (çevrimdışı), lig sonuçları bağlantı gelince gönderilir
-		_ipucu.text = "Çevrimdışı · Başlamak için dokun"; _hazir = true; return
-	if _durum.zorunlu_guncelleme:
-		_bilgi_katmani("Güncelleme gerekli", "Yeni sürüm (%s) yayımlandı. Devam etmek için uygulamayı Uygulama Merkezi'nden güncelle." % _durum.son_surum, [])
-		return
-	if _durum.bakim and not _durum.izinli:
-		_bakim(); return
-	_ipucu.text = "Başlamak için dokun"
+	_giris_gorseli(str(Ortak.ayar("giris_gorseli", "")))
+	_ipucu.text = ("Çevrimdışı · " if not Ortak.baglanti else "") + "Başlamak için dokun"
 	_hazir = true
-
-func _bakim():
-	_bilgi_katmani("Bakım Çalışması", "Oyunda bakım çalışması yapılıyor. Giriş yapılan ad: %s" % (Ayar.profil.ad if Ayar.profil.ad != "" else "—"),
-		[["Tekrar dene", func(): _katman.queue_free(); _baslat()], ["← Giriş ekranına dön", func(): _katman.queue_free(); _ipucu.text = "Bakım sürüyor"]])
-	# izin sonradan verilirse ekran kendiliğinden açılır
-	while is_instance_valid(_katman):
-		await get_tree().create_timer(15.0).timeout
-		var d: Dictionary = await Sunucu.acilis_durumu()
-		if d.izinli or not d.bakim:
-			if is_instance_valid(_katman): _katman.queue_free()
-			_ipucu.text = "Başlamak için dokun"; _hazir = true
 
 func _process(dt: float):
 	_t += dt
@@ -175,13 +158,18 @@ func _dokunus():
 
 func _dokunuldu():
 	Ses.tus()
-	if Ayar.profil.ad == "":
+	if Ortak.engelli(): _hazir = true; return
+	if not _oturum:
 		await _isim_sor()
+		_oturum = true
 	if Ayar.profil.ilk_giris:
 		await _tanitim()
 		await _takim_sec()
 		_bildirim_izni()
-		Ayar.profil.ilk_giris = false; Ayar.kaydet()
+		Ayar.profil.ilk_giris = false
+		if int(Ayar.profil.sl) < 0: Ayar.profil.sl = int(Ortak.ayar("baslangic_sl", 1000))
+		Ayar.zorluk = str(Ortak.ayar("varsayilan_zorluk", "orta"))
+		Ayar.kaydet()
 		if Ayar.zayif_cihaz() and Ayar.kalite != "dusuk": await _dusuk_mod_onerisi()
 	await _gunluk_odul()
 	get_tree().change_scene_to_file("res://menu.tscn")
@@ -200,22 +188,73 @@ func _bilgi_katmani(baslik: String, metin: String, dugmeler: Array) -> VBoxConta
 	for d in dugmeler: v.add_child(Tema.dugme(d[0], d[1], d == dugmeler[0]))
 	return v
 
+# ORTAK HESAP girişi (Puan Tablosu / SAHA / diğer oyunlarla aynı ad ve şifre): önce ad, sonra şifre ya da yeni hesap.
 func _isim_sor() -> void:
-	var v := _bilgi_katmani("Hoş geldin!", "Adını ve şifreni bir kez gir; bu cihazda bir daha sorulmaz.", [])
-	var ad := LineEdit.new(); ad.placeholder_text = "Adın"; ad.add_theme_font_size_override("font_size", 26); ad.custom_minimum_size = Vector2(0, 56)
-	var sf := LineEdit.new(); sf.placeholder_text = "Şifre"; sf.secret = true; sf.add_theme_font_size_override("font_size", 26); sf.custom_minimum_size = Vector2(0, 56)
-	v.add_child(ad); v.add_child(sf)
-	var hata := Tema.etiket("", 20, Tema.KIRMIZI); v.add_child(hata)
-	var bitti := [false]
-	v.add_child(Tema.dugme("Devam", func():
-		if ad.text.strip_edges().length() < 2: hata.text = "Ad en az 2 harf olmalı"; return
-		if sf.text.length() < 6: hata.text = "Şifre en az 6 karakter olmalı"; return
-		hata.add_theme_color_override("font_color", Tema.SOLUK); hata.text = "Giriş yapılıyor…"
-		var s: String = await Sunucu.giris(ad.text.strip_edges(), sf.text)
+	var sonuc := [""]
+	while sonuc[0] == "":
+		var v := _bilgi_katmani("Giriş", "Devam etmek için adını gir. Puan Tablosu ve SAHA hesabınla da girebilirsin.", [])
+		var ad := LineEdit.new(); ad.placeholder_text = "Adın"; ad.add_theme_font_size_override("font_size", 26); ad.custom_minimum_size = Vector2(0, 56)
+		ad.text = Ayar.profil.get("ortak", {}).get("ad", ""); v.add_child(ad)
+		var hata := Tema.etiket("", 20, Tema.KIRMIZI, true); v.add_child(hata)
+		var adim := [""]
+		v.add_child(Tema.dugme("Devam", func():
+			if ad.text.strip_edges().length() < 2: hata.text = "Adın en az 2 harf olmalı."; return
+			hata.add_theme_color_override("font_color", Tema.SOLUK); hata.text = "Lütfen bekleyin…"
+			var d: String = await Ortak.ad_kontrol(ad.text)
+			hata.add_theme_color_override("font_color", Tema.KIRMIZI)
+			if d == "cevrimdisi": hata.text = "İnternete bağlanılamadı. Çevrim dışı devam edebilirsin."; adim[0] = "cevrimdisi_sor"; return
+			if d == "hata": hata.text = "Bir sorun oldu, tekrar dene."; return
+			adim[0] = d, true))
+		if Ortak.ayar("misafirKapali", false) != true:
+			v.add_child(Tema.dugme("Misafir olarak devam et", func(): adim[0] = "misafir"))
+		var cd := Tema.dugme("Çevrim dışı devam et", func(): adim[0] = "cevrimdisi"); cd.visible = false; v.add_child(cd)
+		while adim[0] == "" or adim[0] == "cevrimdisi_sor":
+			if adim[0] == "cevrimdisi_sor": cd.visible = true; adim[0] = ""
+			await get_tree().process_frame
+		_katman.queue_free()
+		match adim[0]:
+			"misafir":
+				var m: String = await Ortak.misafir()
+				sonuc[0] = "tamam" if m == "tamam" else ""
+				if m != "tamam": await _uyari("Bağlanılamadı", "Misafir girişi için internet gerekiyor.")
+			"cevrimdisi":
+				Ayar.profil.ad = Ayar.profil.ad if Ayar.profil.ad != "" else "Oyuncu"; sonuc[0] = "tamam"
+			"tasinmamis":
+				await _uyari("Hesap taşınmamış", "%s hesabı henüz yeni giriş sistemine taşınmamış. Önce Puan Tablosu'na bu adla bir kez giriş yap, sonra burada da girebilirsin." % Ortak.bekleyen_ad())
+			"sifre", "yeni":
+				sonuc[0] = await _sifre_sor(adim[0] == "yeni")
+	Ayar.profil.kimlik = Sunucu.kullanici_id
+	Ayar.kaydet()
+
+func _sifre_sor(yeni: bool) -> String:
+	var v := _bilgi_katmani(("Yeni hesap: " if yeni else "Hoş geldin, ") + Ortak.bekleyen_ad(),
+		"Bu adla bir hesap yok. Bir şifre belirle; bu hesap diğer uygulamalarda da geçerli olur." if yeni else "", [])
+	var sf := LineEdit.new(); sf.placeholder_text = "Şifre belirle (en az 4 karakter)" if yeni else "Şifre"; sf.secret = true
+	sf.add_theme_font_size_override("font_size", 26); sf.custom_minimum_size = Vector2(0, 56); v.add_child(sf)
+	var sf2 := LineEdit.new(); sf2.placeholder_text = "Şifre (tekrar)"; sf2.secret = true; sf2.visible = yeni
+	sf2.add_theme_font_size_override("font_size", 26); sf2.custom_minimum_size = Vector2(0, 56); v.add_child(sf2)
+	var hata := Tema.etiket("", 20, Tema.KIRMIZI, true); v.add_child(hata)
+	var sonuc := [""]
+	v.add_child(Tema.dugme("Hesap oluştur" if yeni else "Giriş yap", func():
+		if sf.text.length() < 4: hata.text = "Şifre en az 4 karakter olmalı."; return
+		if yeni and sf2.text != sf.text: hata.text = "Şifreler aynı değil."; return
+		hata.add_theme_color_override("font_color", Tema.SOLUK); hata.text = "Lütfen bekleyin…"
+		var r: String = await Ortak.giris(sf.text, yeni)
 		hata.add_theme_color_override("font_color", Tema.KIRMIZI)
-		if s == "sifre": hata.text = "Bu ad başka bir şifreyle kayıtlı. Şifreyi kontrol et."; return
-		Ayar.profil.ad = ad.text.strip_edges(); Ayar.profil.kimlik = Sunucu.kullanici_id
-		Ayar.kaydet(); bitti[0] = true, true))
+		if r == "tamam": sonuc[0] = "tamam"
+		elif r == "sifre": hata.text = "Şifre yanlış."
+		elif r == "cevrimdisi": hata.text = "Bağlanılamadı, internetini kontrol et."
+		elif r == "cok": hata.text = "Çok fazla deneme yapıldı, biraz sonra tekrar dene."
+		else: hata.text = "Olmadı: " + r
+		, true))
+	v.add_child(Tema.dugme("← Başka bir ad", func(): sonuc[0] = "geri"))
+	while sonuc[0] == "": await get_tree().process_frame
+	_katman.queue_free()
+	return "tamam" if sonuc[0] == "tamam" else ""
+
+func _uyari(baslik: String, metin: String) -> void:
+	var bitti := [false]
+	_bilgi_katmani(baslik, metin, [["Tamam", func(): bitti[0] = true]])
 	while not bitti[0]: await get_tree().process_frame
 	_katman.queue_free()
 
@@ -273,7 +312,7 @@ func _dusuk_mod_onerisi() -> void:
 func _gunluk_odul() -> void:
 	var bugun := Time.get_date_string_from_system()
 	if Ayar.profil.son_odul == bugun: return
-	var miktar := int(Sunucu.uygulama.get("gunluk_odul", 500))   # Yönetim Paneli → Uygulama
+	var miktar := int(int(Ortak.ayar("gunluk_odul", 500)) * Ortak.carpan("sl"))   # Admin Paneli → SAHA FUTBOL → Oyun ayarları
 	Ayar.profil.sl = int(Ayar.profil.sl) + miktar; Ayar.profil.son_odul = bugun; Ayar.kaydet()
 	var bitti := [false]
 	_bilgi_katmani("Günlük giriş ödülü", "+%d SL hesabına eklendi." % miktar, [["Tamam", func(): bitti[0] = true]])
@@ -284,7 +323,6 @@ func _gunluk_odul() -> void:
 func _hesap_menusu():
 	if is_instance_valid(_katman): return
 	_bilgi_katmani("Hesap", "Giriş yapılan ad: %s" % (Ayar.profil.ad if Ayar.profil.ad != "" else "—"), [
-		["İsim / şifre", func(): _katman.queue_free(); await _isim_sor()],
-		["Google hesabını bağla", func(): _katman.queue_free(); _bilgi_katmani("Google", "Google bağlama, Firebase yapılandırması eklenince açılacak.", [["Tamam", func(): _katman.queue_free()]])],
-		["Çıkış", func(): Ayar.profil.ad = ""; Ayar.profil.kimlik = ""; Ayar.kaydet(); get_tree().reload_current_scene()],
+		["Başka hesapla gir", func(): _katman.queue_free(); Ortak.cikis(); get_tree().reload_current_scene()],
+		["Çıkış", func(): Ortak.cikis(); get_tree().reload_current_scene()],
 		["Kapat", func(): _katman.queue_free()]])

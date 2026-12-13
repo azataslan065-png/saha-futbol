@@ -1,0 +1,276 @@
+{
+ "surum": 1,
+ "bolumler": [
+  {
+   "baslik": "Lig",
+   "alanlar": [
+    {
+     "anahtar": "lig_takimlar",
+     "ad": "Ligdeki takımlar",
+     "tur": "uzunMetin",
+     "varsayilan": "Azatspor FK, Fehimspor FK, Mazlumspor FK, Naimspor FK",
+     "aciklama": "Virgülle ayır. Oyun bu takımlarla çift devreli fikstürü kendisi kurar (her takım herkesle iç sahada ve deplasmanda birer kez)."
+    },
+    {
+     "anahtar": "lig_sezon",
+     "ad": "Sezon numarası",
+     "tur": "sayi",
+     "min": 1,
+     "max": 999,
+     "varsayilan": 1,
+     "aciklama": "Artırınca yeni sezon başlar: fikstür yeniden kurulur, tablo sıfırdan hesaplanır (eski sezonun sonuçları silinmez)."
+    }
+   ]
+  },
+  {
+   "baslik": "Maç",
+   "alanlar": [
+    {
+     "anahtar": "mac_suresi",
+     "ad": "Maç süresi (gerçek dakika)",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "4",
+       "4 dk"
+      ],
+      [
+       "6",
+       "6 dk"
+      ],
+      [
+       "8",
+       "8 dk"
+      ],
+      [
+       "10",
+       "10 dk"
+      ],
+      [
+       "12",
+       "12 dk"
+      ]
+     ],
+     "varsayilan": "6"
+    },
+    {
+     "anahtar": "var_acik",
+     "ad": "VAR",
+     "tur": "anahtar",
+     "varsayilan": true,
+     "aciklama": "Kapalıysa kaçan dar ofsaytlar düzeltilmez."
+    },
+    {
+     "anahtar": "sakatlik_acik",
+     "ad": "Sakatlıklar",
+     "tur": "anahtar",
+     "varsayilan": true
+    },
+    {
+     "anahtar": "varsayilan_zorluk",
+     "ad": "Yeni oyuncunun zorluk seviyesi",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "kolay",
+       "Kolay"
+      ],
+      [
+       "orta",
+       "Orta"
+      ],
+      [
+       "zor",
+       "Zor"
+      ],
+      [
+       "efsane",
+       "Efsane"
+      ]
+     ],
+     "varsayilan": "orta"
+    }
+   ]
+  },
+  {
+   "baslik": "Ekonomi (SL)",
+   "alanlar": [
+    {
+     "anahtar": "baslangic_sl",
+     "ad": "Yeni oyuncunun başlangıç parası",
+     "tur": "sayi",
+     "min": 0,
+     "max": 1000000,
+     "varsayilan": 1000
+    },
+    {
+     "anahtar": "gunluk_odul",
+     "ad": "Günlük giriş ödülü",
+     "tur": "sayi",
+     "min": 0,
+     "max": 100000,
+     "varsayilan": 500
+    },
+    {
+     "anahtar": "galibiyet_sl",
+     "ad": "Galibiyet ödülü",
+     "tur": "sayi",
+     "min": 0,
+     "max": 100000,
+     "varsayilan": 300
+    },
+    {
+     "anahtar": "beraberlik_sl",
+     "ad": "Beraberlik ödülü",
+     "tur": "sayi",
+     "min": 0,
+     "max": 100000,
+     "varsayilan": 150
+    },
+    {
+     "anahtar": "maglubiyet_sl",
+     "ad": "Mağlubiyet ödülü",
+     "tur": "sayi",
+     "min": 0,
+     "max": 100000,
+     "varsayilan": 50
+    },
+    {
+     "anahtar": "gol_sl",
+     "ad": "Atılan gol başına",
+     "tur": "sayi",
+     "min": 0,
+     "max": 10000,
+     "varsayilan": 20
+    }
+   ]
+  },
+  {
+   "baslik": "Sponsor teklifi",
+   "alanlar": [
+    {
+     "anahtar": "sponsor_acik",
+     "ad": "Teklif yayında",
+     "tur": "anahtar",
+     "varsayilan": false,
+     "aciklama": "Oyuncular Takım → Sponsorlar'dan kabul eder; LED panolarda yazı döner, her maçta ödeme alır."
+    },
+    {
+     "anahtar": "sponsor_ad",
+     "ad": "Sponsor adı",
+     "tur": "metin"
+    },
+    {
+     "anahtar": "sponsor_led",
+     "ad": "LED pano yazısı",
+     "tur": "metin",
+     "aciklama": "Büyük harfle yazılır."
+    },
+    {
+     "anahtar": "sponsor_ucret",
+     "ad": "Maç başına ödeme (SL)",
+     "tur": "sayi",
+     "min": 0,
+     "max": 100000,
+     "varsayilan": 100
+    },
+    {
+     "anahtar": "sponsor_sure",
+     "ad": "Süre (maç)",
+     "tur": "sayi",
+     "min": 1,
+     "max": 1000,
+     "varsayilan": 10
+    }
+   ]
+  },
+  {
+   "baslik": "Giriş ekranı",
+   "alanlar": [
+    {
+     "anahtar": "giris_gorseli",
+     "ad": "Giriş görseli adresi",
+     "tur": "metin",
+     "aciklama": "Boşsa canlı 3D sahne gösterilir. JPG/PNG/WEBP."
+    }
+   ]
+  },
+  {
+   "baslik": "Ses kayıtları",
+   "alanlar": [
+    {
+     "anahtar": "ses_duduk",
+     "ad": "Hakem düdüğü",
+     "tur": "metin",
+     "aciklama": "Gerçek ses kaydının adresi (.ogg). Boşsa yapay geçici ses ya da sessiz (spiker)."
+    },
+    {
+     "anahtar": "ses_vurus",
+     "ad": "Topa vuruş",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_direk",
+     "ad": "Direk",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_ag",
+     "ad": "Top ağlarda",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_tribun",
+     "ad": "Tribün uğultusu (döngü)",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_gol_tezahurat",
+     "ad": "Gol tezahüratı",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_menu_muzigi",
+     "ad": "Menü müziği",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_spiker_gol",
+     "ad": "Spiker: gol",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_spiker_faul",
+     "ad": "Spiker: faul",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_spiker_kart",
+     "ad": "Spiker: kart",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_spiker_bitti",
+     "ad": "Spiker: maç bitti",
+     "tur": "metin",
+     "aciklama": ""
+    },
+    {
+     "anahtar": "ses_yorumcu_genel",
+     "ad": "Yorumcu: genel yorum",
+     "tur": "metin",
+     "aciklama": ""
+    }
+   ]
+  }
+ ]
+}

@@ -164,7 +164,9 @@ func _takimlar():
 	mac = Mac.new(); mac.name = "Mac"
 	mac.yapay_ev = has_meta("yapay_ev")
 	add_child(mac)
+	if not has_meta("yapay_ev"): mac.SURE_DAKIKA_SN = float(Ortak.ayar("mac_suresi", "6")) * 60.0 / 90.0   # Admin Paneli → Oyun ayarları
 	mac.kur(self, ev, dep, top)
+	Ortak.ekran("maç" if Ayar.mac.get("tur", "") != "antrenman" else "antrenman")
 	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
 	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)

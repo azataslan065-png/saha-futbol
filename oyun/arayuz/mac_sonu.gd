@@ -92,10 +92,11 @@ func _macin_adami(m: Mac) -> String:
 	return en if en != "" else "—"
 
 func _odul(m: Mac) -> int:
-	var s := 150
-	if m.skor[1] > m.skor[-1]: s = 300
-	elif m.skor[1] < m.skor[-1]: s = 50
-	s += m.skor[1] * 20
+	var s := int(Ortak.ayar("beraberlik_sl", 150))
+	if m.skor[1] > m.skor[-1]: s = int(Ortak.ayar("galibiyet_sl", 300))
+	elif m.skor[1] < m.skor[-1]: s = int(Ortak.ayar("maglubiyet_sl", 50))
+	s += m.skor[1] * int(Ortak.ayar("gol_sl", 20))
+	s = int(s * Ortak.carpan("sl") * Ortak.carpan("puan"))
 	var sp: Dictionary = Ayar.profil.get("sponsor", {})
 	if not sp.is_empty():
 		s += int(sp.ucret); sp.kalan = int(sp.kalan) - 1
@@ -114,8 +115,9 @@ func _lig_isle(m: Mac):
 		"olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"]).map(func(o): return [o[0], o[1], biz if o[2] == 1 else rakip, o[3]])}
 	var b = Lig._oku("bekleyen", {})
 	if not (b is Dictionary): b = {}
-	b[id] = kayit
+	b["s%d/%s" % [Lig.sezon(), id]] = kayit
 	Lig.yaz("bekleyen", b)
+	Ortak.skor_ekle(int((3 if kayit.skor[0 if ev_biz else 1] > kayit.skor[1 if ev_biz else 0] else (1 if kayit.skor[0] == kayit.skor[1] else 0)) * Ortak.carpan()))
 	Sunucu.lig_bekleyenleri_gonder()
 
 func _golleri_izle():
