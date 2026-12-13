@@ -98,6 +98,7 @@ func _baslat():
 	_ipucu.text = "Bağlanıyor…"
 	await Sunucu.oturum_yenile()
 	_durum = await Sunucu.acilis_durumu()
+	Sunucu.icerik_yukle()
 	if not _durum.baglanti:
 		# sunucuya ulaşılamadı: oyun yine açılır (çevrimdışı), lig sonuçları bağlantı gelince gönderilir
 		_ipucu.text = "Çevrimdışı · Başlamak için dokun"; _hazir = true; return
@@ -249,7 +250,7 @@ func _dusuk_mod_onerisi() -> void:
 func _gunluk_odul() -> void:
 	var bugun := Time.get_date_string_from_system()
 	if Ayar.profil.son_odul == bugun: return
-	var miktar := 500   # ileride admin belirler
+	var miktar := int(Sunucu.uygulama.get("gunluk_odul", 500))   # Yönetim Paneli → Uygulama
 	Ayar.profil.sl = int(Ayar.profil.sl) + miktar; Ayar.profil.son_odul = bugun; Ayar.kaydet()
 	var bitti := [false]
 	_bilgi_katmani("Günlük giriş ödülü", "+%d SL hesabına eklendi." % miktar, [["Tamam", func(): bitti[0] = true]])

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SAHA FUTBOL · Yönetim Paneli (TEST)</title>
+<style>
+  :root { --zemin:#0d1420; --panel:#141d2b; --kutu:#1d2838; --vurgu:#f5ba1f; --yazi:#eef1f5; --soluk:#9aa6b6; --yesil:#33bf66; --kirmizi:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--zemin); color:var(--yazi); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:#0a1019; border-bottom:2px solid var(--vurgu); padding:12px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; color:var(--vurgu); letter-spacing:.5px; }
+  header .etiket { background:var(--kirmizi); color:#fff; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; }
+  header .kim { margin-left:auto; color:var(--soluk); font-size:14px; }
+  nav { display:flex; gap:6px; overflow-x:auto; padding:10px 16px; background:#0f1724; }
+  nav button { flex:0 0 auto; }
+  main { max-width:900px; margin:0 auto; padding:16px; }
+  section { display:none; }
+  section.acik { display:block; }
+  .kart { background:var(--panel); border:1px solid #243246; border-radius:14px; padding:16px; margin-bottom:14px; }
+  .kart h2 { margin:0 0 10px; font-size:18px; }
+  .kart p.not { color:var(--soluk); font-size:14px; margin:4px 0 10px; }
+  label { display:block; margin:10px 0 4px; color:var(--soluk); font-size:14px; }
+  input, textarea, select { width:100%; background:var(--kutu); color:var(--yazi); border:1px solid #2c3b52; border-radius:10px; padding:11px 12px; font-size:16px; }
+  textarea { min-height:90px; resize:vertical; }
+  button { background:var(--kutu); color:var(--yazi); border:1px solid #2c3b52; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; }
+  button.ana { background:var(--vurgu); color:#111; border-color:var(--vurgu); font-weight:700; }
+  button.tehlike { background:var(--kirmizi); border-color:var(--kirmizi); color:#fff; }
+  button.secili { outline:2px solid var(--vurgu); }
+  .satir { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .satir > * { flex:1 1 180px; }
+  .anahtar { display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--kutu); border-radius:10px; padding:12px; margin-top:8px; }
+  .anahtar input { width:auto; transform:scale(1.5); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #243246; vertical-align:top; }
+  th { color:var(--soluk); font-weight:600; }
+  .liste-oge { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; background:var(--kutu); border-radius:10px; padding:10px 12px; margin-top:8px; }
+  .liste-oge small { color:var(--soluk); }
+  #bildirim { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--yesil); color:#06210f; font-weight:700; padding:10px 18px; border-radius:30px; display:none; z-index:20; }
+  #bildirim.hata { background:var(--kirmizi); color:#fff; }
+  #giris { max-width:420px; margin:60px auto; }
+  .gizli { display:none !important; }
+  code { background:#0a1019; padding:1px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SAHA FUTBOL · Yönetim</h1><span class="etiket">TEST</span>
+  <span class="kim" id="kim"></span>
+</header>
+
+<div id="giris" class="kart">
+  <h2>Giriş</h2>
+  <p class="not">Oyundaki adın ve şifrenle gir. Yalnız yönetici hesapları değişiklik yapabilir.</p>
+  <label>Ad</label><input id="g_ad" autocomplete="username">
+  <label>Şifre</label><input id="g_sifre" type="password" autocomplete="current-password">
+  <div style="margin-top:14px" class="satir"><button class="ana" id="g_btn">Giriş yap</button></div>
+  <p class="not" id="g_hata" style="color:var(--kirmizi)"></p>
+</div>
+
+<div id="uygulama" class="gizli">
+<nav id="sekmeler"></nav>
+<main>
+
+<section id="s_uygulama">
+  <div class="kart">
+    <h2>Bakım modu</h2>
+    <p class="not">Açıkken oyuna yalnız izinli kullanıcılar girer; diğerleri "Bakım Çalışması" ekranını görür. İzin verilen kullanıcının ekranı kendiliğinden açılır.</p>
+    <div class="anahtar"><span>Bakım modu</span><input type="checkbox" id="u_bakim"></div>
+    <label>İzinli kullanıcılar (oyundaki adlar, virgülle)</label>
+    <input id="u_izinli" placeholder="ör. Azat Aslan, Fehim">
+  </div>
+  <div class="kart">
+    <h2>Sürüm ve güncelleme</h2>
+    <p class="not">Yeni sürümü buraya yazıp "zorunlu" açarsan eski sürümdekiler güncellemeden oyuna giremez.</p>
+    <label>Son sürüm damgası</label><input id="u_surum" placeholder="2026-12-13-C">
+    <div class="anahtar"><span>Zorunlu güncelleme</span><input type="checkbox" id="u_zorunlu"></div>
+  </div>
+  <div class="kart">
+    <h2>Ödül ve giriş ekranı</h2>
+    <label>Günlük giriş ödülü (SL)</label><input id="u_odul" type="number" min="0" step="50" value="500">
+    <label>Giriş ekranı görseli (adres, boşsa canlı 3D sahne)</label><input id="u_gorsel" placeholder="https://…">
+  </div>
+  <button class="ana" id="u_kaydet">Kaydet</button>
+</section>
+
+<section id="s_duyuru">
+  <div class="kart">
+    <h2>Yeni duyuru</h2>
+    <p class="not">Oyunda üst çubuktaki zilde görünür.</p>
+    <label>Başlık</label><input id="d_baslik">
+    <label>Metin</label><textarea id="d_metin"></textarea>
+    <div style="margin-top:12px"><button class="ana" id="d_ekle">Yayınla</button></div>
+  </div>
+  <div class="kart"><h2>Yayındaki duyurular</h2><div id="d_liste"></div></div>
+</section>
+
+<section id="s_sponsor">
+  <div class="kart">
+    <h2>Yeni sponsor teklifi</h2>
+    <p class="not">Oyuncular Takım → Sponsorlar'dan kabul eder; kabul edenin LED panolarında yazı döner, maç başına SL kazanır.</p>
+    <div class="satir">
+      <div><label>Sponsor adı</label><input id="sp_ad"></div>
+      <div><label>Maç başına ödeme (SL)</label><input id="sp_ucret" type="number" min="0" step="10" value="100"></div>
+    </div>
+    <label>LED pano yazısı (büyük harf)</label><input id="sp_led" placeholder="ör. AZAT YAPI · GÜVENLE İNŞA">
+    <label>Süre (maç sayısı)</label><input id="sp_sure" type="number" min="1" value="10">
+    <div style="margin-top:12px"><button class="ana" id="sp_ekle">Teklifi yayınla</button></div>
+  </div>
+  <div class="kart"><h2>Teklifler</h2><div id="sp_liste"></div></div>
+</section>
+
+<section id="s_ses">
+  <div class="kart">
+    <h2>Ses kayıtları</h2>
+    <p class="not">Gerçek insan sesi kayıtlarının adresleri (.ogg önerilir). Oyun ilk açılışta indirip cihazda saklar. Boş bırakılan olay yapay geçici sesle çalar ya da sessiz geçer (spiker/yorumcu).</p>
+    <div id="ses_alanlar"></div>
+    <div style="margin-top:12px"><button class="ana" id="ses_kaydet">Kaydet</button></div>
+  </div>
+</section>
+
+<section id="s_lig">
+  <div class="kart">
+    <h2>Lig tablosu</h2>
+    <p class="not">Oyunun Lig sekmesinde görünür. Maç sonuçları gelince tabloyu "Sonuçlardan hesapla" ile güncelleyebilirsin.</p>
+    <table><thead><tr><th>Takım</th><th>O</th><th>Av</th><th>P</th><th></th></tr></thead><tbody id="l_tablo"></tbody></table>
+    <div class="satir" style="margin-top:10px">
+      <input id="l_yeni" placeholder="Takım adı"><button id="l_ekle">Takım ekle</button>
+    </div>
+    <div class="satir" style="margin-top:10px">
+      <button id="l_hesapla">Sonuçlardan hesapla</button><button class="ana" id="l_kaydet">Tabloyu kaydet</button>
+    </div>
+  </div>
+  <div class="kart">
+    <h2>Fikstür</h2>
+    <p class="not">Tablodaki takımlarla çift devreli fikstür oluşturur (her takım herkesle iç sahada ve deplasmanda bir kez). Oyuncular kendi takımlarının sıradaki maçını oynar; her maçın sonucu yalnız bir kez kaydedilir. Yeni fikstür eski sonuçları silmez; temiz sezon için "Sonuçları sıfırla".</p>
+    <div class="satir"><button class="ana" id="f_olustur">Fikstür oluştur ve yayınla</button><button class="tehlike" id="f_sifirla">Sonuçları sıfırla</button></div>
+    <div id="f_liste" style="margin-top:10px"></div>
+  </div>
+  <div class="kart"><h2>Son maç sonuçları</h2><div id="l_sonuclar"></div></div>
+</section>
+
+<section id="s_teshis">
+  <div class="kart">
+    <h2>Teşhis kayıtları</h2>
+    <p class="not">Oyunun gönderdiği hata, FPS düşüşü ve cihaz bilgileri (kullanıcı adı yazılmaz).</p>
+    <div class="satir"><select id="t_tur"><option value="hata">Hatalar</option><option value="performans">Performans</option><option value="oturum">Oturumlar</option></select><button id="t_yukle">Yükle</button></div>
+    <div id="t_liste" style="margin-top:10px"></div>
+  </div>
+</section>
+
+</main>
+</div>
+<div id="bildirim"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, push, remove, update, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// TEST projesi (saha-futbol-test). Kök sürüm ayrı projeye bağlanacak, onay olmadan değil.
+const app = initializeApp({
+  apiKey: "AIzaSyBozZhi-OxXxUwQ9P1nMgAIxnFE1Qtxbu0",
+  authDomain: "saha-futbol-test.firebaseapp.com",
+  databaseURL: "https://saha-futbol-test-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "saha-futbol-test",
+});
+const auth = getAuth(app), db = getDatabase(app);
+const K = (yol) => ref(db, "test/" + yol);
+const $ = (id) => document.getElementById(id);
+
+// Oyundaki ad → e-posta (oyunla aynı kural: Türkçe harfler sadeleşir, boşluk nokta olur)
+function eposta(ad) {
+  let t = ad.trim().toLowerCase();
+  for (const [a, b] of [["ç","c"],["ğ","g"],["ı","i"],["ö","o"],["ş","s"],["ü","u"],["i̇","i"],[" ","."]]) t = t.split(a).join(b);
+  t = [...t].filter(c => /[a-z0-9._-]/.test(c)).join("");
+  return (t || "oyuncu") + "@sahafutbol.oyun";
+}
+function bildir(m, hata = false) {
+  const b = $("bildirim"); b.textContent = m; b.className = hata ? "hata" : ""; b.style.display = "block";
+  clearTimeout(bildir.z); bildir.z = setTimeout(() => b.style.display = "none", 2600);
+}
+const kacis = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function kaydet(fn, mesaj = "Kaydedildi") {
+  try { await fn(); bildir(mesaj); } catch (e) { bildir(e.code === "PERMISSION_DENIED" ? "Yetki yok: bu hesap yönetici değil" : "Hata: " + e.message, true); }
+}
+
+// ── giriş ──
+$("g_btn").onclick = async () => {
+  $("g_hata").textContent = "";
+  try { await signInWithEmailAndPassword(auth, eposta($("g_ad").value), $("g_sifre").value); }
+  catch (e) { $("g_hata").textContent = "Giriş yapılamadı: ad ya da şifre yanlış."; }
+};
+onAuthStateChanged(auth, async (k) => {
+  if (!k) { $("giris").classList.remove("gizli"); $("uygulama").classList.add("gizli"); $("kim").textContent = ""; return; }
+  let yonetici = false;
+  try { yonetici = (await get(K("yoneticiler/" + k.uid))).exists(); } catch (e) {}
+  $("kim").innerHTML = kacis(k.email.split("@")[0]) + (yonetici ? " · yönetici" : " · <b style='color:var(--kirmizi)'>yönetici değil</b>") +
+    " · <a href='#' id='cikis' style='color:var(--vurgu)'>çıkış</a>";
+  $("cikis").onclick = (e) => { e.preventDefault(); signOut(auth); };
+  if (!yonetici) {
+    $("g_hata").innerHTML = "Bu hesap yönetici değil. Hesap kimliği: <code>" + k.uid + "</code>";
+    $("giris").classList.remove("gizli"); $("uygulama").classList.add("gizli"); return;
+  }
+  $("giris").classList.add("gizli"); $("uygulama").classList.remove("gizli");
+  sekmeKur(); uygulamaYukle(); duyuruYukle(); sponsorYukle(); sesYukle(); ligYukle().then(fiksturCiz);
+});
+
+// ── sekmeler ──
+const SEKMELER = [["uygulama", "Uygulama"], ["duyuru", "Duyurular"], ["sponsor", "Sponsorlar"], ["ses", "Sesler"], ["lig", "Lig"], ["teshis", "Teşhis"]];
+function sekmeKur() {
+  const n = $("sekmeler"); n.innerHTML = "";
+  for (const [id, ad] of SEKMELER) {
+    const b = document.createElement("button"); b.textContent = ad;
+    b.onclick = () => { document.querySelectorAll("section").forEach(s => s.classList.remove("acik")); $("s_" + id).classList.add("acik");
+      n.querySelectorAll("button").forEach(x => x.classList.remove("secili")); b.classList.add("secili"); };
+    n.appendChild(b);
+  }
+  n.firstChild.click();
+}
+
+// ── uygulama ayarları ──
+async function uygulamaYukle() {
+  const u = (await get(K("ayarlar/uygulama"))).val() || {};
+  $("u_bakim").checked = !!u.bakim; $("u_izinli").value = (u.bakim_izinli || []).join(", ");
+  $("u_surum").value = u.surum || ""; $("u_zorunlu").checked = !!u.zorunlu_guncelleme;
+  $("u_odul").value = u.gunluk_odul ?? 500; $("u_gorsel").value = u.giris_gorseli || "";
+}
+$("u_kaydet").onclick = () => kaydet(() => update(K("ayarlar/uygulama"), {
+  bakim: $("u_bakim").checked,
+  bakim_izinli: $("u_izinli").value.split(",").map(s => s.trim()).filter(Boolean),
+  surum: $("u_surum").value.trim(), zorunlu_guncelleme: $("u_zorunlu").checked,
+  gunluk_odul: Math.max(0, parseInt($("u_odul").value || "0", 10)), giris_gorseli: $("u_gorsel").value.trim(),
+}));
+
+// ── duyurular ──
+async function duyuruYukle() {
+  const v = (await get(K("duyurular"))).val() || {};
+  const l = $("d_liste"); l.innerHTML = "";
+  Object.entries(v).sort((a, b) => b[1].zaman - a[1].zaman).forEach(([id, d]) => {
+    const e = document.createElement("div"); e.className = "liste-oge";
+    e.innerHTML = `<div><b>${kacis(d.baslik)}</b><br>${kacis(d.metin)}<br><small>${new Date(d.zaman).toLocaleString("tr-TR")}</small></div>`;
+    const s = document.createElement("button"); s.className = "tehlike"; s.textContent = "Sil";
+    s.onclick = () => kaydet(async () => { await remove(K("duyurular/" + id)); duyuruYukle(); }, "Silindi");
+    e.appendChild(s); l.appendChild(e);
+  });
+  if (!l.children.length) l.innerHTML = "<p class='not'>Duyuru yok.</p>";
+}
+$("d_ekle").onclick = () => {
+  if (!$("d_baslik").value.trim()) return bildir("Başlık boş", true);
+  kaydet(async () => { await push(K("duyurular"), { baslik: $("d_baslik").value.trim(), metin: $("d_metin").value.trim(), zaman: Date.now() });
+    $("d_baslik").value = ""; $("d_metin").value = ""; duyuruYukle(); }, "Yayınlandı");
+};
+
+// ── sponsorlar ──
+async function sponsorYukle() {
+  const v = (await get(K("sponsorlar"))).val() || {};
+  const l = $("sp_liste"); l.innerHTML = "";
+  Object.entries(v).forEach(([id, s]) => {
+    const e = document.createElement("div"); e.className = "liste-oge";
+    e.innerHTML = `<div><b>${kacis(s.ad)}</b> · ${s.ucret} SL/maç · ${s.sure} maç<br><small>LED: ${kacis(s.led)}</small></div>`;
+    const b = document.createElement("button"); b.className = "tehlike"; b.textContent = "Kaldır";
+    b.onclick = () => kaydet(async () => { await remove(K("sponsorlar/" + id)); sponsorYukle(); }, "Kaldırıldı");
+    e.appendChild(b); l.appendChild(e);
+  });
+  if (!l.children.length) l.innerHTML = "<p class='not'>Teklif yok.</p>";
+}
+$("sp_ekle").onclick = () => {
+  if (!$("sp_ad").value.trim()) return bildir("Sponsor adı boş", true);
+  kaydet(async () => { await push(K("sponsorlar"), { ad: $("sp_ad").value.trim(), led: ($("sp_led").value.trim() || $("sp_ad").value.trim()).toLocaleUpperCase("tr-TR"),
+    ucret: parseInt($("sp_ucret").value || "0", 10), sure: parseInt($("sp_sure").value || "1", 10), zaman: Date.now() });
+    $("sp_ad").value = ""; $("sp_led").value = ""; sponsorYukle(); }, "Teklif yayınlandı");
+};
+
+// ── sesler ──
+const SES_OLAYLARI = [["duduk", "Hakem düdüğü"], ["vurus", "Topa vuruş"], ["direk", "Direk"], ["ag", "Top ağlarda"], ["tribun", "Tribün uğultusu"],
+  ["gol_tezahurat", "Gol tezahüratı"], ["menu_muzigi", "Menü müziği"], ["spiker_gol", "Spiker: gol"], ["spiker_kurtaris", "Spiker: kurtarış"],
+  ["spiker_direk", "Spiker: direk"], ["spiker_faul", "Spiker: faul"], ["spiker_kart", "Spiker: kart"], ["spiker_basla", "Spiker: maç başlıyor"],
+  ["spiker_bitti", "Spiker: maç bitti"], ["yorumcu_genel", "Yorumcu: genel yorum"]];
+async function sesYukle() {
+  const v = (await get(K("sesler"))).val() || {};
+  const a = $("ses_alanlar"); a.innerHTML = "";
+  for (const [id, ad] of SES_OLAYLARI) a.insertAdjacentHTML("beforeend", `<label>${ad}</label><input data-ses="${id}" value="${kacis(v[id] || "")}" placeholder="https://… .ogg">`);
+}
+$("ses_kaydet").onclick = () => {
+  const veri = {}; document.querySelectorAll("[data-ses]").forEach(i => { if (i.value.trim()) veri[i.dataset.ses] = i.value.trim(); });
+  kaydet(() => set(K("sesler"), veri));
+};
+
+// ── lig ──
+let tablo = [];
+function tabloCiz() {
+  $("l_tablo").innerHTML = "";
+  tablo.sort((a, b) => b[4] - a[4] || b[3] - a[3]);
+  tablo.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${kacis(r[0])}</td><td>${r[1]}</td><td>${r[3]}</td><td><b>${r[4]}</b></td>`;
+    const td = document.createElement("td"); const s = document.createElement("button"); s.textContent = "✕";
+    s.onclick = () => { tablo.splice(i, 1); tabloCiz(); }; td.appendChild(s); tr.appendChild(td);
+    $("l_tablo").appendChild(tr);
+  });
+}
+async function ligYukle() {
+  tablo = (await get(K("lig/tablo"))).val() || [["Azatspor FK",0,0,0,0],["Fehimspor FK",0,0,0,0],["Mazlumspor FK",0,0,0,0],["Naimspor FK",0,0,0,0]];
+  tabloCiz();
+  const s = (await get(query(K("lig/sonuclar"), limitToLast(20)))).val() || {};
+  $("l_sonuclar").innerHTML = Object.values(s).reverse().map(m => `<div class="liste-oge"><div>${kacis(m.ev)} <b>${m.skor[0]} – ${m.skor[1]}</b> ${kacis(m.dep)}</div></div>`).join("") || "<p class='not'>Henüz sonuç yok.</p>";
+  ligYukle.sonuclar = s;
+}
+$("l_ekle").onclick = () => { const a = $("l_yeni").value.trim(); if (a) { tablo.push([a, 0, 0, 0, 0]); $("l_yeni").value = ""; tabloCiz(); } };
+$("l_hesapla").onclick = async () => {
+  const s = (await get(K("lig/sonuclar"))).val() || {};
+  const t = {}; tablo.forEach(r => t[r[0]] = [r[0], 0, 0, 0, 0]);
+  for (const m of Object.values(s)) for (const [ad, a, y] of [[m.ev, m.skor[0], m.skor[1]], [m.dep, m.skor[1], m.skor[0]]]) {
+    const r = t[ad] || (t[ad] = [ad, 0, 0, 0, 0]); r[1]++; r[2] += a; r[3] += a - y; r[4] += a > y ? 3 : a === y ? 1 : 0;
+  }
+  tablo = Object.values(t); tabloCiz(); bildir("Hesaplandı (kaydetmeyi unutma)");
+};
+$("l_kaydet").onclick = () => kaydet(() => set(K("lig/tablo"), tablo));
+
+// ── fikstür ──
+async function fiksturCiz() {
+  const f = (await get(K("lig/fikstur"))).val() || [];
+  const sn = (await get(K("lig/sonuclar"))).val() || {};
+  $("f_liste").innerHTML = f.length ? "<table><thead><tr><th>Hafta</th><th>Maç</th><th>Sonuç</th></tr></thead><tbody>" +
+    f.map(m => `<tr><td>${m.hafta}</td><td>${kacis(m.ev)} – ${kacis(m.dep)}</td><td>${sn[m.id] ? sn[m.id].skor.join(" – ") : "—"}</td></tr>`).join("") + "</tbody></table>"
+    : "<p class='not'>Fikstür yok.</p>";
+}
+$("f_olustur").onclick = () => {
+  const takimlar = tablo.map(r => r[0]);
+  if (takimlar.length < 2) return bildir("En az 2 takım gerekli", true);
+  const t = [...takimlar]; if (t.length % 2) t.push(null);          // tek sayıda takımda her hafta biri dinlenir
+  const n = t.length, maclar = [];
+  for (let devre = 0; devre < 2; devre++) for (let h = 0; h < n - 1; h++) {
+    for (let i = 0; i < n / 2; i++) {
+      let a = t[i], b = t[n - 1 - i];
+      if (a && b) { if ((h + i + devre) % 2) [a, b] = [b, a]; maclar.push({ hafta: devre * (n - 1) + h + 1, ev: a, dep: b, id: `h${devre * (n - 1) + h + 1}_${i}` }); }
+    }
+    t.splice(1, 0, t.pop());                                           // döndürme (ilk takım sabit)
+  }
+  kaydet(async () => { await set(K("lig/fikstur"), maclar); await set(K("lig/tablo"), tablo); fiksturCiz(); }, `Fikstür yayınlandı (${maclar.length} maç)`);
+};
+$("f_sifirla").onclick = () => { if (confirm("Bütün lig sonuçları silinsin mi?")) kaydet(async () => { await remove(K("lig/sonuclar")); ligYukle(); fiksturCiz(); }, "Sonuçlar silindi"); };
+
+// ── teşhis ──
+$("t_yukle").onclick = async () => {
+  try {
+    const v = (await get(query(K("teshis/" + $("t_tur").value), limitToLast(50)))).val() || {};
+    $("t_liste").innerHTML = Object.values(v).reverse().map(x => `<div class="liste-oge"><div><b>${kacis(x.cihaz)}</b> · ${kacis(x.surum)} · ${x.fps ?? "?"} FPS<br><small>${new Date((x.zaman || 0) * 1000).toLocaleString("tr-TR")}</small><br>${kacis(x.mesaj || x.ozet || "")}</div></div>`).join("") || "<p class='not'>Kayıt yok.</p>";
+  } catch (e) { bildir("Okunamadı: " + e.message, true); }
+};
+</script>
+</body>
+</html>

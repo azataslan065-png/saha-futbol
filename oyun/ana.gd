@@ -72,6 +72,11 @@ func _ready():
 	# sesler (§7.7): düdük, direk, ağ, tribün tepkisi
 	mac.olay.connect(func(tur, _v):
 		if tur in ["faul", "ofsayt", "devre_arasi", "mac_sonu", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
+		# spiker (yalnız kayıtlı gerçek ses varsa konuşur; sıklık Ayarlar'dan)
+		var sp: String = {"gol": "spiker_gol", "faul": "spiker_faul", "sari": "spiker_kart", "kirmizi": "spiker_kart",
+			"ikinci_sari": "spiker_kart", "mac_sonu": "spiker_bitti"}.get(tur, "")
+		if sp != "" and not mac.yapay_ev and (tur in ["gol", "mac_sonu"] or randf() < Ayar.spiker_siklik): Ses.cal(sp, 1.0, "spiker")
+		if tur == "gol" and not mac.yapay_ev: Ses.cal("gol_tezahurat", 0.9)
 		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_tekrari(_v)
 		if tur == "mac_sonu" and not mac.yapay_ev: _mac_bitti())
 	top.direge_carpti.connect(func(g): Ses.cal("direk", clampf(g / 15.0, 0.2, 1.0)); _tribun_patlama = maxf(_tribun_patlama, 0.6))

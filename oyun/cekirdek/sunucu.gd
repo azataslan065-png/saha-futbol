@@ -9,6 +9,9 @@ var yapilandirma := {}
 var cevrimici := false
 var kimlik_belirteci := ""              # Firebase Auth idToken
 var kullanici_id := ""
+var uygulama := {}                     # test/ayarlar/uygulama (Yönetim Paneli)
+var duyurular := []                     # [{baslik, metin, zaman}]
+var sponsorlar := {}                    # id → {ad, led, ucret, sure}
 var son_hata := 0                       # 0 tamam · -1 ağa ulaşılamadı · >0 HTTP kodu
 
 signal hazir(durum: Dictionary)
@@ -30,6 +33,7 @@ func acilis_durumu() -> Dictionary:
 	if son_hata == -1: d.baglanti = false; return d
 	if not (r0 is Dictionary): return d
 	var r: Dictionary = r0
+	uygulama = r
 	d.bakim = r.get("bakim", false)
 	var izinli: Array = r.get("bakim_izinli", [])
 	d.izinli = izinli.has(Ayar.profil.get("ad", "")) or izinli.has(kullanici_id)
@@ -113,6 +117,50 @@ func oturum_yenile() -> void:
 	if j is Dictionary:
 		kimlik_belirteci = j.get("id_token", ""); kullanici_id = j.get("user_id", "")
 		Ayar.profil["yenileme"] = j.get("refresh_token", y); Ayar.kaydet()
+
+# Yönetim Paneli içeriği: duyurular, sponsor teklifleri, lig tablosu, ses kayıtları (indirip cihazda saklar)
+func icerik_yukle() -> void:
+	if not cevrimici or kimlik_belirteci == "": return
+	var d = await oku("duyurular")
+	if d is Dictionary:
+		duyurular = d.values(); duyurular.sort_custom(func(a, b): return a.get("zaman", 0) > b.get("zaman", 0))
+	var sp = await oku("sponsorlar")
+	if sp is Dictionary: sponsorlar = sp
+	var t = await oku("lig/tablo")
+	if t is Array and t.size() > 0: Lig.yaz("tablo", t)
+	var fk = await oku("lig/fikstur")
+	if fk is Array: Lig.yaz("fikstur", fk)
+	var sn = await oku("lig/sonuclar")
+	if sn is Dictionary: Lig.yaz("sonuclar", sn)
+	await lig_bekleyenleri_gonder()
+	var ses = await oku("sesler")
+	if ses is Dictionary: _sesleri_indir(ses)
+
+func _sesleri_indir(ses: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute("user://ses")
+	var kayitli := {}
+	if FileAccess.file_exists("user://ses/liste.json"): kayitli = JSON.parse_string(FileAccess.get_file_as_string("user://ses/liste.json"))
+	for ad in ses:
+		var url: String = ses[ad]
+		if kayitli.get(ad, "") == url and FileAccess.file_exists("user://ses/%s.ogg" % ad): continue
+		var h := HTTPRequest.new(); add_child(h); h.timeout = 30.0
+		h.download_file = "user://ses/%s.ogg" % ad
+		if h.request(url) == OK:
+			var r: Array = await h.request_completed
+			if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] < 400: kayitli[ad] = url
+		h.queue_free()
+	var f := FileAccess.open("user://ses/liste.json", FileAccess.WRITE); f.store_string(JSON.stringify(kayitli))
+
+# Çevrimdışı oynanmış lig maçlarını gönderir
+func lig_bekleyenleri_gonder() -> void:
+	var b = Lig._oku("bekleyen", {})
+	if not (b is Dictionary) or b.is_empty() or not cevrimici or kimlik_belirteci == "": return
+	var kalan := {}
+	var sn: Dictionary = Lig._oku("sonuclar", {})
+	for id in b:
+		if await yaz("lig/sonuclar/%s" % id, b[id]): sn[id] = b[id]
+		elif son_hata == -1: kalan[id] = b[id]          # ağ yok: sonra yine dene (başkası kaydettiyse bırak)
+	Lig.yaz("bekleyen", kalan); Lig.yaz("sonuclar", sn)
 
 # Teşhis kaydı (istem §9): kullanıcı adı yazılmaz
 func teshis(tur: String, veri: Dictionary):

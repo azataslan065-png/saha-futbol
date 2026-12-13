@@ -19,7 +19,8 @@ func _ready():
 	_sentez["direk"] = _ton([[1250.0, 0.35]], 0.4, false, 7.0)
 	_sentez["ag"] = _gurultu(0.25, 0.35, 1800.0)
 	_sentez["tus"] = _ton([[1500.0, 0.03]], 0.2, false, 30.0)
-	_ugultu.stream = _ugultu_uret()
+	var kt := _kayit("tribun")
+	_ugultu.stream = kt if kt else _ugultu_uret()
 	_ugultu.volume_db = -60.0
 
 func _acik(tur: String) -> bool: return Ayar.ses.get("tum", true) and Ayar.ses.get(tur, true)

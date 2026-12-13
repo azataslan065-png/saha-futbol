@@ -96,29 +96,27 @@ func _odul(m: Mac) -> int:
 	if m.skor[1] > m.skor[-1]: s = 300
 	elif m.skor[1] < m.skor[-1]: s = 50
 	s += m.skor[1] * 20
+	var sp: Dictionary = Ayar.profil.get("sponsor", {})
+	if not sp.is_empty():
+		s += int(sp.ucret); sp.kalan = int(sp.kalan) - 1
+		if sp.kalan <= 0: Ayar.profil.erase("sponsor")
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
 	return s
 
 func _lig_isle(m: Mac):
-	var yol := "user://lig_tablo.json"
-	var tablo: Array = []
-	if FileAccess.file_exists(yol):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(yol))
-		if j is Array: tablo = j
-	if tablo.is_empty():
-		tablo = [["Azatspor FK", 0, 0, 0, 0], ["Fehimspor FK", 0, 0, 0, 0], ["Mazlumspor FK", 0, 0, 0, 0], ["Naimspor FK", 0, 0, 0, 0]]
-	for t in [1, -1]:
-		var ad: String = ana.takim_adi(t)
-		var r: Array = []
-		for x in tablo: if x[0] == ad: r = x
-		if r.is_empty(): r = [ad, 0, 0, 0, 0]; tablo.append(r)
-		var a: int = m.skor[t]; var y: int = m.skor[-t]
-		r[1] = int(r[1]) + 1; r[2] = int(r[2]) + a; r[3] = int(r[3]) + a - y
-		r[4] = int(r[4]) + (3 if a > y else (1 if a == y else 0))
-	tablo.sort_custom(func(x, z): return x[4] > z[4] or (x[4] == z[4] and x[3] > z[3]))
-	var f := FileAccess.open(yol, FileAccess.WRITE); f.store_string(JSON.stringify(tablo))
-	Sunucu.yaz("lig/sonuclar/%d" % Time.get_unix_time_from_system(), {"ev": ana.takim_adi(1), "dep": ana.takim_adi(-1),
-		"skor": [m.skor[1], m.skor[-1]], "olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"])})
+	var id: String = Ayar.mac.get("fikstur_id", "")
+	if id == "": return
+	var biz: String = ana.takim_adi(1); var rakip: String = ana.takim_adi(-1)
+	var ev_biz: bool = Ayar.mac.get("ev_sahibi", true)
+	var kayit := {"ev": biz if ev_biz else rakip, "dep": rakip if ev_biz else biz,
+		"skor": [m.skor[1], m.skor[-1]] if ev_biz else [m.skor[-1], m.skor[1]],
+		"oyuncu": Ayar.profil.kimlik, "zaman": Time.get_unix_time_from_system(),
+		"olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"]).map(func(o): return [o[0], o[1], biz if o[2] == 1 else rakip, o[3]])}
+	var b = Lig._oku("bekleyen", {})
+	if not (b is Dictionary): b = {}
+	b[id] = kayit
+	Lig.yaz("bekleyen", b)
+	Sunucu.lig_bekleyenleri_gonder()
 
 func _golleri_izle():
 	visible = false

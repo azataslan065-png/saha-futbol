@@ -92,27 +92,31 @@ func mac_baslat(tur: String, ek := {}):
 # ───────── LİG ─────────
 func _lig():
 	_baslik("Lig")
-	var takim: String = Ayar.profil.takim if Ayar.profil.takim != "" else "Takımın"
-	_not("%s · Lig maçları Puan Tablosu ile ortak fikstürden gelir. Kendi maçını kendin oynarsın; maç sonunda skor, golcüler ve kartlar tabloya işlenir." % takim)
-	var tablo := GridContainer.new(); tablo.columns = 6; tablo.add_theme_constant_override("h_separation", 26)
-	for h in ["#", "Takım", "O", "A", "Av", "P"]: tablo.add_child(Tema.etiket(h, 22, Tema.SOLUK))
-	var satirlar := _lig_tablosu()
-	for i in satirlar.size():
-		var r: Array = satirlar[i]
-		var renk := Tema.VURGU if r[0] == Ayar.profil.takim else Tema.YAZI
-		tablo.add_child(Tema.etiket(str(i + 1), 24, renk))
-		for x in r: tablo.add_child(Tema.etiket(str(x), 24, renk))
-	icerik.add_child(tablo)
-	icerik.add_child(Tema.dugme("▶  Sıradaki lig maçını oyna", func(): mac_baslat("lig"), true))
+	var takim: String = Ayar.profil.takim
+	var tablo := Lig.tablo()
+	var g := GridContainer.new(); g.columns = 6; g.add_theme_constant_override("h_separation", 26)
+	for h in ["#", "Takım", "O", "AG", "Av", "P"]: g.add_child(Tema.etiket(h, 22, Tema.SOLUK))
+	for i in tablo.size():
+		var r: Array = tablo[i]
+		var renk := Tema.VURGU if r[0] == takim else Tema.YAZI
+		g.add_child(Tema.etiket(str(i + 1), 24, renk))
+		for x in r: g.add_child(Tema.etiket(str(x), 24, renk))
+	icerik.add_child(g)
+	if takim == "":
+		_not("Lig maçı oynamak için önce takımını seç.")
+		for t in tablo:
+			icerik.add_child(Tema.dugme(t[0], func(): Ayar.profil.takim = t[0]; Ayar.kaydet(); sec("lig")))
+		return
+	var m := Lig.siradaki(takim)
+	if m.is_empty():
+		_not("%s · Fikstürde oynanacak maçın kalmadı (yeni fikstürü yönetim yayınlar). Serbest lig maçı oynayabilirsin; sonuç tabloya işlenmez." % takim)
+		icerik.add_child(Tema.dugme("▶  Hazırlık maçı", func(): mac_baslat("serbest"), true))
+	else:
+		var rakip: String = m.dep if m.ev == takim else m.ev
+		_not("Sıradaki maç · %d. hafta · %s – %s (%s)" % [int(m.get("hafta", 1)), m.ev, m.dep, "iç saha" if m.ev == takim else "deplasman"])
+		icerik.add_child(Tema.dugme("▶  %s maçını oyna" % rakip, func():
+			mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true))
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
-
-func _lig_tablosu() -> Array:
-	# Çevrimiçiyken test/lig/tablo'dan okunur; burada cihazdaki son kopya
-	var dosya := "user://lig_tablo.json"
-	if FileAccess.file_exists(dosya):
-		var j = JSON.parse_string(FileAccess.get_file_as_string(dosya))
-		if j is Array: return j
-	return [["Azatspor FK", 0, 0, 0, 0], ["Fehimspor FK", 0, 0, 0, 0], ["Mazlumspor FK", 0, 0, 0, 0], ["Naimspor FK", 0, 0, 0, 0]]
 
 # ───────── ARKADAŞ MAÇI ─────────
 func _arkadas():
@@ -230,7 +234,23 @@ func _uzmanlar():
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
 func _sponsorlar():
-	_mesaj("Sponsorlar", "Sponsor teklifleri Yönetim Paneli'nden gelir; kabul edersen forma ve LED panolarda görünür, maç başına SL öder. Şu an teklif yok.")
+	_temizle()
+	_baslik("Sponsorlar")
+	var aktif: Dictionary = Ayar.profil.get("sponsor", {})
+	if not aktif.is_empty():
+		_not("Şu anki sponsorun: %s · maç başına %d SL · kalan %d maç · LED: %s" % [aktif.ad, aktif.ucret, aktif.kalan, aktif.led])
+	if Sunucu.sponsorlar.is_empty(): _not("Şu an teklif yok. Teklifler Yönetim Paneli'nden gelir.")
+	for id in Sunucu.sponsorlar:
+		var sp: Dictionary = Sunucu.sponsorlar[id]
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12)
+		var e := Tema.etiket("%s · %d SL/maç · %d maç\nLED: %s" % [sp.get("ad", ""), int(sp.get("ucret", 0)), int(sp.get("sure", 1)), sp.get("led", "")], 22, Tema.YAZI, true)
+		h.add_child(e)
+		var b := Tema.dugme("Kabul et", func():
+			Ayar.profil["sponsor"] = {"id": id, "ad": sp.get("ad", ""), "led": sp.get("led", ""), "ucret": int(sp.get("ucret", 0)), "kalan": int(sp.get("sure", 1))}
+			Ayar.kaydet(); _sponsorlar(), true, 22)
+		b.custom_minimum_size = Vector2(200, 52); h.add_child(b)
+		icerik.add_child(h)
+	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
 # ───────── ANTRENMAN ─────────
 func _antrenman():
@@ -279,7 +299,11 @@ func _ayarlar():
 	_not("Yüklü sürüm: %s · TEST · Cihaz: %s" % [Ayar.SURUM, OS.get_model_name()])
 
 func _bildirimler():
-	_mesaj("Bildirimler", "Yeni bildirim yok.")
+	if Sunucu.duyurular.is_empty(): _mesaj("Duyurular", "Yeni duyuru yok."); return
+	var metin := ""
+	for d in Sunucu.duyurular.slice(0, 5):
+		metin += "• %s\n%s\n\n" % [d.get("baslik", ""), d.get("metin", "")]
+	_mesaj("Duyurular", metin.strip_edges())
 
 func _mesaj(baslik: String, metin: String):
 	if is_instance_valid(_katman): _katman.queue_free()

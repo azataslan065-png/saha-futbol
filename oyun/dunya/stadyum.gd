@@ -175,7 +175,10 @@ func _kutu_st(st: SurfaceTool, c: Vector3, s: Vector3, renk: Color):
 func _led(t: Transform3D, L: float):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
-		led_mat.set_shader_parameter("yazi", _yazi_dokusu(["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]))
+		var sp: Dictionary = Ayar.profil.get("sponsor", {})
+		var yazilar := ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
+		if not sp.is_empty(): yazilar = ["SAHA FUTBOL", String(sp.led), String(sp.ad).to_upper(), String(sp.led)]
+		led_mat.set_shader_parameter("yazi", _yazi_dokusu(yazilar))
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(L, 0.9, 0.2); m.mesh = b
 	m.transform = t; m.material_override = led_mat
 	m.set_instance_shader_parameter("uzunluk", L)

@@ -13,7 +13,8 @@
           "$id": {
             ".write": "auth != null && !data.exists()",
             ".validate": "newData.hasChildren(['ev', 'dep', 'skor'])"
-          }
+          },
+          ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
         },
         "tablo": {
           ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
