@@ -112,4 +112,5 @@ func _olc():
 				var f: String = iz["faz"]
 				if not sonuc.has(f): sonuc[f] = []
 				sonuc[f].append(iz["azami"])
+				if OS.get_cmdline_user_args().has("--dok") and f.begins_with("capraz"): print("adim ", yan, " %.1f cm" % (iz["azami"] * 100.0), " hiz %.2f" % oyuncu.hiz.length())
 		izler[yan] = iz

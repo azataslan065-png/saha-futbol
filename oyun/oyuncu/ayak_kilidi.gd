@@ -9,6 +9,9 @@ extends SkeletonModifier3D
 const TOPUK_ESIK := 0.015
 const PARMAK_ESIK := 0.015
 const BIRAK_MESAFE := 0.35
+# Yönlü (geri/yan/çapraz) karışımda bir ayak bir klipte yerde, öbüründe havadayken yerde sürüklenir; kilit onu 35 cm'e
+# kadar tutup bırakınca ayak sıçrıyordu. Yönlü harekette erken bırakılır, salınım kaldırması ayağı yerden ayırır.
+var birak_mesafe := BIRAK_MESAFE
 const GIRIS := 0.0001     # kilit noktası temas anındaki konum olduğundan karışım gerekmez
 const CIKIS := 0.09
 const ACIKLIK := 0.025       # salınan ayağın parmak ucu en az bu kadar yerden yüksek
@@ -97,7 +100,7 @@ func _process_modification_with_delta(dt: float):
 		elif b.evre == 2:
 			var fark := A - U                          # parmak ucu çevresinde dönüş
 			hedef = Vector3(b.kilit.x + fark.x, A.y, b.kilit.z + fark.z)
-		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > BIRAK_MESAFE:
+		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > birak_mesafe:
 			b.evre = 0; hedef = A
 		# Serbest (salınan) ayak zemine sürtünmesin: parmak ucu temas bandının hemen üstünde ilerliyorsa ayak
 		# AÇIKLIK kadar kaldırılır. (Mixamo yürümesinde salınımın başında parmak ucu 1 cm yükseklikte sürükleniyordu.)

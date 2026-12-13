@@ -88,6 +88,9 @@ func _istek(yontem: int, yol: String, veri: Variant = null, sorgu := "", kok := 
 	var j = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8()) if (r[3] as PackedByteArray).size() > 0 else null
 	return {"ok": r[1] < 400, "kod": r[1], "veri": j}
 
+# Ortamdan bağımsız (önekli yol elle verilir) okuma: Anlatım kayıtları hem test/ hem kök altında aranır
+func istek_kok(yol: String) -> Dictionary: return await _istek(HTTPClient.METHOD_GET, yol, null, "", true)
+
 func oku(yol: String, sorgu := "") -> Variant:
 	var r := await _istek(HTTPClient.METHOD_GET, yol, null, sorgu)
 	return r.get("veri") if r.ok else null

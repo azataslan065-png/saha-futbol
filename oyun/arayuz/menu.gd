@@ -33,6 +33,7 @@ func _ready():
 	sec(Ayar.mac.get("donus_sekmesi", "ana"))
 	_davet_bekci()
 	Ses.muzik(true)
+	Anlatim.dizin_yukle_gerekirse()      # Ses Kaydı kayıtlarının listesi (arka planda)
 
 func _process(dt: float):
 	_t += dt
@@ -622,8 +623,17 @@ func _ayarlar():
 	_ek(Tema.anahtar("Çubuğu sonuna itince koş", Ayar.kos_cubukla, func(v): Ayar.kos_cubukla = v; Ayar.kaydet()))
 	_ek(Tema.anahtar("Kupa maçında berabere biterse penaltı", Ayar.beraberlikte_penalti, func(v): Ayar.beraberlikte_penalti = v; Ayar.kaydet()))
 	_bolum("Ses")
-	for s in [["tum", "Bütün sesler"], ["efekt", "Efektler ve tribün"], ["spiker", "Spiker"], ["yorumcu", "Yorumcu"], ["tus", "Tuş sesi"], ["muzik", "Menü müziği"]]:
+	for s in [["tum", "Bütün sesler"], ["efekt", "Efektler ve taraftar"], ["spiker", "Spiker"], ["yorumcu", "Yorumcu"], ["anons", "Stat anonsu"], ["tus", "Tuş sesi"], ["muzik", "Menü müziği"]]:
 		_ek(Tema.anahtar(s[1], Ayar.ses.get(s[0], true), func(v): Ayar.ses[s[0]] = v; Ayar.kaydet()))
+	# Ses Kaydı sayfasından gelen kayıtların durumu
+	var ks := Anlatim.kayit_sayisi()
+	var bilgi := Tema.etiket("Kayıtlı sesler: spiker %d · yorumcu %d · stat anonsu %d · taraftar %d" % [ks.spiker, ks.yorumcu, ks.anons, ks.taraftar], 20, Tema.SOLUK, true)
+	_ek(bilgi)
+	_ek(Tema.dugme("Sesleri güncelle", func():
+		bilgi.text = "Güncelleniyor…"
+		await Anlatim.dizin_yukle()
+		var k2 := Anlatim.kayit_sayisi()
+		bilgi.text = "Kayıtlı sesler: spiker %d · yorumcu %d · stat anonsu %d · taraftar %d" % [k2.spiker, k2.yorumcu, k2.anons, k2.taraftar], false, 22))
 	_ek(Tema.kaydirici("Müzik düzeyi", Ayar.muzik_duzey, 0.0, 1.0, func(v): Ayar.muzik_duzey = v; Ayar.kaydet()))
 	_ek(Tema.kaydirici("Spiker konuşma sıklığı", Ayar.spiker_siklik, 0.0, 1.0, func(v): Ayar.spiker_siklik = v; Ayar.kaydet()))
 	_bolum("Bildirimler")

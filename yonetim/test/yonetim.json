@@ -1,5 +1,5 @@
 {
- "surum": 2,
+ "surum": 3,
  "bolumler": [
   {
    "baslik": "Lig",
@@ -458,13 +458,13 @@
    ]
   },
   {
-   "baslik": "Ses kayıtları",
+   "baslik": "Ses efektleri",
    "alanlar": [
     {
      "anahtar": "ses_duduk",
      "ad": "Hakem düdüğü",
      "tur": "metin",
-     "aciklama": "Gerçek ses kaydının adresi (.ogg). Boşsa yapay geçici ses ya da sessiz (spiker)."
+     "aciklama": "Ses dosyasının adresi (WAV, MP3 ya da OGG). Boşsa oyunun kendi geçici sesi çalar.\n\nSpiker, yorumcu, stat anonsu ve taraftar sesleri buradan değil, Ses Kaydı sayfasından gelir (futbol-ligi/ses-kayit.html): spiker ve yorumcu cümleleri kayıt bağlantısıyla, taraftar (takım adına göre: marş, tezahürat, gol sevinci, gol müziği), stat anonsu ve isimler Stadyum sekmesinden. Oyun kayıtları maç olaylarına göre kendisi seçip çalar."
     },
     {
      "anahtar": "ses_vurus",
@@ -488,49 +488,13 @@
      "anahtar": "ses_tribun",
      "ad": "Tribün uğultusu (döngü)",
      "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_gol_tezahurat",
-     "ad": "Gol tezahüratı",
-     "tur": "metin",
-     "aciklama": ""
+     "aciklama": "Maç boyunca alttan gelen genel stat uğultusu (döngü). Takıma özel tezahüratlar Ses Kaydı → Stadyum → Taraftar'dan gelir."
     },
     {
      "anahtar": "ses_menu_muzigi",
      "ad": "Menü müziği",
      "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_spiker_gol",
-     "ad": "Spiker: gol",
-     "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_spiker_faul",
-     "ad": "Spiker: faul",
-     "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_spiker_kart",
-     "ad": "Spiker: kart",
-     "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_spiker_bitti",
-     "ad": "Spiker: maç bitti",
-     "tur": "metin",
-     "aciklama": ""
-    },
-    {
-     "anahtar": "ses_yorumcu_genel",
-     "ad": "Yorumcu: genel yorum",
-     "tur": "metin",
-     "aciklama": ""
+     "aciklama": "Menüde çalan müzik (MP3 önerilir)."
     }
    ]
   }

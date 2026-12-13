@@ -1,7 +1,7 @@
-koşu (yarım) dokunuş  2 (1.50 sn'de bir)  uzaklık en az 0.51 ort 0.85 en çok 1.11 m  serbest yuvarlanma %77  yapışık kare 0  oyuncu hızı 3.9 m/s
-depar düz   dokunuş  3 (1.33 sn'de bir)  uzaklık en az 0.57 ort 1.25 en çok 1.88 m  serbest yuvarlanma %95  yapışık kare 0  oyuncu hızı 7.9 m/s
-90° dönüş   dokunuş  1 (2.00 sn'de bir)  uzaklık en az 0.74 ort 1.47 en çok 1.88 m  serbest yuvarlanma %97  yapışık kare 0  oyuncu hızı 7.4 m/s
-depar (yeni yön) dokunuş  2 (1.25 sn'de bir)  uzaklık en az 0.61 ort 1.11 en çok 1.59 m  serbest yuvarlanma %94  yapışık kare 0  oyuncu hızı 7.9 m/s
-bırak/dur   dokunuş  5 (0.40 sn'de bir)  uzaklık en az 0.01 ort 0.92 en çok 1.80 m  serbest yuvarlanma %90  yapışık kare 0  oyuncu hızı 0.0 m/s
-yürüme geri dokunuş  3 (1.00 sn'de bir)  uzaklık en az 0.25 ort 0.65 en çok 0.86 m  serbest yuvarlanma %78  yapışık kare 0  oyuncu hızı 1.9 m/s
+koşu (yarım) dokunuş 10 (0.30 sn'de bir)  uzaklık en az 0.11 ort 0.48 en çok 0.92 m  serbest yuvarlanma %92  yapışık kare 0  oyuncu hızı 6.5 m/s
+depar düz   dokunuş  3 (1.33 sn'de bir)  uzaklık en az 0.08 ort 1.17 en çok 1.75 m  serbest yuvarlanma %99  yapışık kare 0  oyuncu hızı 7.9 m/s
+90° dönüş   dokunuş  2 (1.00 sn'de bir)  uzaklık en az 0.55 ort 1.45 en çok 2.05 m  serbest yuvarlanma %100  yapışık kare 0  oyuncu hızı 7.2 m/s
+depar (yeni yön) dokunuş  1 (2.50 sn'de bir)  uzaklık en az 0.80 ort 1.29 en çok 1.85 m  serbest yuvarlanma %100  yapışık kare 0  oyuncu hızı 7.9 m/s
+bırak/dur   dokunuş  7 (0.29 sn'de bir)  uzaklık en az 0.14 ort 0.71 en çok 1.85 m  serbest yuvarlanma %86  yapışık kare 0  oyuncu hızı 0.0 m/s
+yürüme geri dokunuş  2 (1.50 sn'de bir)  uzaklık en az 0.36 ort 0.69 en çok 0.92 m  serbest yuvarlanma %82  yapışık kare 0  oyuncu hızı 1.9 m/s
 sahipliğin kaybolduğu kare: 0

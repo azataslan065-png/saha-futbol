@@ -107,7 +107,8 @@ func _sesleri_indir() -> void:
 			var r: Array = await h.request_completed
 			if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] < 400: kayitli[ad] = url
 		h.queue_free()
-	var f := FileAccess.open("user://ses/liste.json", FileAccess.WRITE); f.store_string(JSON.stringify(kayitli))
+	var f := FileAccess.open("user://ses/liste.json", FileAccess.WRITE); f.store_string(JSON.stringify(kayitli)); f.close()
+	Ses.yenile()
 
 # Çevrimdışı oynanmış lig maçlarını gönderir (her maç yalnız bir kez kaydedilir)
 func lig_bekleyenleri_gonder() -> void:

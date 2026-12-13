@@ -174,6 +174,7 @@ func _agac_kur():
 	var tempo := AnimationNodeTimeScale.new()
 	var karis := AnimationNodeBlend2.new()
 	var bs2 := AnimationNodeBlendSpace2D.new()
+	_bs2 = bs2
 	bs2.sync = true
 	bs2.min_space = Vector2(-3, -3); bs2.max_space = Vector2(3, 3)
 	for ad in YONLU:
@@ -269,6 +270,11 @@ func sur(hedef: Vector3, dt: float):
 		rotation.y = lerp_angle(rotation.y, aci, donus)
 	_yonlu_agirlik = move_toward(_yonlu_agirlik, 1.0 if yonlu_ister else 0.0, dt * 4.0)
 	agac.set("parameters/yonlu/blend_amount", _yonlu_agirlik)
+	if kilit:
+		# erken bırakma yalnız yana/çapraz harekette (düz geri yürümede ayak yeterince kalkmadığı için 35 cm kalır)
+		var yl := global_transform.basis.inverse() * hiz
+		var yanlik := absf(yl.x) / maxf(Vector2(yl.x, yl.z).length(), 0.01)
+		kilit.birak_mesafe = lerpf(AyakKilidi.BIRAK_MESAFE, 0.12, _yonlu_agirlik * smoothstep(0.25, 0.6, yanlik))
 	if _yonlu_agirlik > 0.0:
 		var yerel := global_transform.basis.inverse() * hiz
 		var lv := Vector2(yerel.x, yerel.z)
@@ -288,21 +294,44 @@ func sur(hedef: Vector3, dt: float):
 
 var _onceki_hiz := Vector3.ZERO
 
-# Yönlü hareketin adım boyu: yerel hız yönüne en yakın iki klibin adım boyları, hıza göre yürüme/koşu arası
+# Yönlü hareketin adım boyu (1x oynatmada ayağın yerdeki ilerleme hızı, m/s). Her klip saniyede bir döngüye esnetildiği
+# için klibin yer hızı adim_boyu × yönüdür; senkron karışımda ayak bu vektörlerin AĞIRLIKLI VEKTÖR TOPLAMIYLA ilerler.
+# Ağırlıklar BlendSpace2D'nin kendi üçgenlerinden (içerdeyse ağırlık merkezi koordinatları, dışarıdaysa en yakın kenar)
+# hesaplanır. Önceden büyüklüklerin benzerlik ağırlıklı ortalaması alınıyordu: çapraz/yan karışımda ilerleme olduğundan
+# ~%30 büyük sanılıyor, animasyon yavaş oynuyor, ayak her basışta 20–55 cm kayıp kilit kopuyordu (ayak testi, 13 Ara).
+var _bs2: AnimationNodeBlendSpace2D
 func _yonlu_adim(lv: Vector2) -> float:
-	if lv.length() < 0.05: return 1.0
-	var en := []
-	for p in _yonlu_noktalar:
-		var benzer := lv.normalized().dot((p[0] as Vector2).normalized())
-		if benzer > 0.3: en.append([benzer, p])
-	if en.is_empty(): return 1.2
-	var top := 0.0; var ag := 0.0
-	for e in en:
-		var p: Array = e[1]
-		var hiz_benzer := 1.0 / (0.3 + absf(lv.length() - (p[0] as Vector2).length()))
-		var w: float = e[0] * e[0] * hiz_benzer
-		top += w * float(p[1]); ag += w
-	return maxf(top / ag, 0.3)
+	if lv.length() < 0.05 or _bs2 == null: return 1.0
+	var w := _bs2_agirlik(lv)
+	var V := Vector2.ZERO
+	for i in w.size():
+		V += (_yonlu_noktalar[i][0] as Vector2).normalized() * float(_yonlu_noktalar[i][1]) * w[i]
+	return maxf(V.dot(lv.normalized()), 0.3)
+
+func _bs2_agirlik(p: Vector2) -> PackedFloat32Array:
+	var n := _yonlu_noktalar.size()
+	var w := PackedFloat32Array(); w.resize(n)
+	var nokta := func(i: int) -> Vector2: return _yonlu_noktalar[i][0]
+	var en_d := INF; var en_kenar := Vector3i(-1, -1, 0); var en_t := 0.0
+	for t in _bs2.get_triangle_count():
+		var i0 := _bs2.get_triangle_point(t, 0); var i1 := _bs2.get_triangle_point(t, 1); var i2 := _bs2.get_triangle_point(t, 2)
+		var a: Vector2 = nokta.call(i0); var b: Vector2 = nokta.call(i1); var c: Vector2 = nokta.call(i2)
+		var den := (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+		if absf(den) < 1e-9: continue
+		var l0 := ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / den
+		var l1 := ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / den
+		var l2 := 1.0 - l0 - l1
+		if l0 >= -1e-5 and l1 >= -1e-5 and l2 >= -1e-5:
+			w[i0] = l0; w[i1] = l1; w[i2] = l2
+			return w
+		for k in [[i0, i1], [i1, i2], [i2, i0]]:
+			var A: Vector2 = nokta.call(k[0]); var B: Vector2 = nokta.call(k[1])
+			var tt := clampf((p - A).dot(B - A) / maxf((B - A).length_squared(), 1e-9), 0.0, 1.0)
+			var d := p.distance_to(A.lerp(B, tt))
+			if d < en_d: en_d = d; en_kenar = Vector3i(k[0], k[1], 0); en_t = tt
+	if en_kenar.x >= 0:
+		w[en_kenar.x] = 1.0 - en_t; w[en_kenar.y] = en_t
+	return w
 
 # Tekrar oynatımı: konum/yön/hız kayıttan gelir, animasyon aynı hız eşlemesiyle sürer.
 func tekrar_kare(p: Vector3, ry: float, h: Vector3):

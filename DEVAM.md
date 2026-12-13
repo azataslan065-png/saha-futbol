@@ -82,3 +82,20 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Panel: merkez.js "liste" alan türü (futbol-ligi 6d707de, test 2026-12-13-C). SAHA FUTBOL yonetim.json: takimlar,
       hakem, varsayilan_hava/saat, sponsorlar (oyuncuya özel), led_yazilari, piyasa_oyunculari. Oyun: cekirdek/takimlar.gd.
 - Kök: hâlâ AZAT'tan firebase_kok.json bilgisi + FIREBASE_KOK_HIZMET + IMZA_PAROLASI bekleniyor.
+
+## 2026-12-14 — kullanıcı: "sesleri ses-kayit.html'den kayıt alıp oyuna ekliyoruz; sistemi buna göre uyarla, kalanları bitir"
+- [x] Anlatım: cekirdek/anlatim.gd (autoload Anlatim) + mac/anlatici.gd. Kayıtlar [test/]sahaGorunum/ses/uzak/{spiker,yorumcu},
+      anonsSes, taraftarSes (testte kök+test birleşik, kökte yalnız kök). Cümle→olay haritası varliklar/ses/cumleler.json
+      (araclar/cumle_haritasi.py, ses-kayit.html CUMLELER'den). Biçim baytlardan (SesCozucu): WAV/MP3/OGG; webm/m4a atlanır.
+      Efekt kanalları: Anlatim, Anons (hoparlör), Taraftar (kalabalık), StatMuzik. Önbellek user://anlatim (80 MB).
+      Maç motoru yeni "anlatim" sinyali: basla, ikinci, uzatma, sut, kafa, kurtaris, kacti, korner(+Once), serbest(+Once),
+      penalti(+Once), tac, kale, kapma, kayma, avantaj. Test: araclar/anlatim_testi.gd (sahte dizin, gerçek maç).
+      Hata bulundu/düzeltildi: kesilen konuşma "finished" vermiyor → kuyruk kilitleniyordu (artık kare kare izleniyor).
+- [x] ses-kayit.html (kök+test): yüklemeden önce webm/m4a/ogg → WAV 22.050 Hz (oyunUyumlu); yönetici "Oyun uyumluluğu"
+      kartı eski kayıtları dönüştürür; taraftar takım listesinde SAHA FUTBOL takımları; spiker kaydına tur alanı.
+- [x] Panel "Ses kayıtları" → "Ses efektleri" (spiker/yorumcu/tezahürat adresleri kaldırıldı). Ses._kayit: biçim baytlardan
+      (önceden panel adresleri hep OGG sanılıyordu, MP3/WAV çalmıyordu).
+- [x] Yönlü ayak kayması: _yonlu_adim BlendSpace2D üçgen ağırlıklarıyla vektörel adım (yan 23→2 cm, çapraz 57→3 cm);
+      yana/çapraz harekette kilit 12 cm'de bırakılır (dokumanlar/ayak_kaymasi_yonlu.csv).
+- [x] Sürme: çubuk bırakınca durdurma 1,2 m; açılan topa yavaş çubukta da yetişme.
+- Açık: push bildirim aktarıcısı (uygulama-merkezi) — kullanıcı kararı bekliyor.

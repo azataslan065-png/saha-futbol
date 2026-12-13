@@ -7,6 +7,8 @@ var _oynaticilar: Array[AudioStreamPlayer] = []
 var _ugultu: AudioStreamPlayer
 var _muzik: AudioStreamPlayer
 var _sentez := {}
+var _yuklu := {}
+func yenile(): _yuklu.clear()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -53,9 +55,9 @@ func _kayit(ad: String) -> AudioStream:
 	for uz in ["ogg", "mp3", "wav"]:
 		var y := "res://varliklar/ses/%s.%s" % [ad, uz]
 		if ResourceLoader.exists(y): return load(y)
-	var u := "user://ses/%s.ogg" % ad              # Yönetim Paneli'nden indirilen kayıtlar
-	if FileAccess.file_exists(u): return AudioStreamOggVorbis.load_from_file(u)
-	return null
+	# Yönetim Paneli'nden indirilen kayıtlar: biçim baytlardan tanınır (önceden hep OGG sanılıyordu; MP3/WAV adresi çalmıyordu)
+	if not _yuklu.has(ad): _yuklu[ad] = SesCozucu.dosyadan("user://ses/%s.ogg" % ad)
+	return _yuklu[ad]
 
 # ── basit sentez (kayıt yokken) ──
 func _ton(parcalar: Array, duzey: float, titresim := false, sonum := 4.0) -> AudioStreamWAV:

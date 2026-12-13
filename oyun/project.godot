@@ -14,6 +14,7 @@ Ayar="*res://cekirdek/ayar.gd"
 Ses="*res://cekirdek/ses.gd"
 Sunucu="*res://cekirdek/sunucu.gd"
 Ortak="*res://cekirdek/ortak.gd"
+Anlatim="*res://cekirdek/anlatim.gd"
 
 [display]
 window/size/viewport_width=1280
