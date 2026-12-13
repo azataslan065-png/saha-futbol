@@ -19,6 +19,7 @@ func kur(t: String, zemin_mat: ShaderMaterial, isik, top: Top, kam: Camera3D):
 	zemin_mat.set_shader_parameter("islak", 0.85 if tur == "yagmur" else 0.0)
 	zemin_mat.set_shader_parameter("kar", 0.9 if tur == "kar" else 0.0)
 	if top: top.zemin = {"yagmur": "islak", "kar": "kar"}.get(tur, "kuru")
+	Futbolcu.zemin = {"yagmur": "islak", "kar": "kar"}.get(tur, "kuru")
 	if tur == "bulutlu" or tur == "yagmur" or tur == "kar":
 		isik.bulut(0.55 if tur == "bulutlu" else 0.35)
 	var adet := 0

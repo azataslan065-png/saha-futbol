@@ -25,6 +25,9 @@ const FREN := 12.0
 # Bekleme ↔ yürüme karışımı yalnız bu hızın altında: daha geniş karışımda bekleme pozundaki sabit ayaklar
 # gövdeyle birlikte kayıyordu (yürümeye başlarken 17–28 cm kayma). Üstünde tam yürüme, adım temposu hıza göre.
 const KALKIS_HIZ := 0.3
+# Zemin (istem §7.6 hava etkisi): [azami hız, ivme, fren] çarpanları. Islakta fren mesafesi uzar, karda hepsi düşer.
+const ZEMIN := {"kuru": [1.0, 1.0, 1.0], "islak": [0.97, 0.92, 0.72], "kar": [0.88, 0.75, 0.6]}
+static var zemin := "kuru"
 const KALKIS_FAZ := 0.25         # yürüme döngüsünde ayakların yan yana olduğu an (1 = bir döngü)
 
 static var _olcum := {}
@@ -234,13 +237,13 @@ func _hiz_esle(v: float) -> Vector2:
 func sur(hedef: Vector3, dt: float):
 	eylem_suresi = maxf(eylem_suresi - dt, 0.0)
 	hedef.y = 0.0
-	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0))
+	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0) * ZEMIN[zemin][0])
 	var hizlaniyor := hedef.length() > hiz.length()
 	var onceki_v := hiz.length()
 	# Kalkış: yürüme döngüsü ayakların yan yana olduğu fazdan başlar (bekleme duruşuna en yakın an)
 	if onceki_v < 0.05 and hedef.length() >= 0.05:
 		agac.set("parameters/ara/seek_request", KALKIS_FAZ)
-	hiz = hiz.move_toward(hedef, (IVME if hizlaniyor else FREN) * dt)
+	hiz = hiz.move_toward(hedef, (IVME * ZEMIN[zemin][1] if hizlaniyor else FREN * ZEMIN[zemin][2]) * dt)
 	position += hiz * dt
 	var v := hiz.length()
 	var yonlu_ister := bakis.length_squared() > 0.01 and v < YONLU_AZAMI and eylem_suresi <= 0.0
