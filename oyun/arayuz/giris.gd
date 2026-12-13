@@ -90,6 +90,28 @@ func _ui_kur():
 	men.add_theme_font_size_override("font_size", 40)
 	ui.add_child(men); men.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); men.position += Vector2(-100, -100)
 
+# Yönetim Paneli'nden giriş görseli verildiyse canlı sahnenin önüne tam ekran konur (cihazda saklanır)
+func _giris_gorseli(url: String) -> void:
+	if url == "": return
+	var yol := "user://giris_gorseli.img"
+	var kayitli := ""
+	if FileAccess.file_exists(yol + ".url"): kayitli = FileAccess.get_file_as_string(yol + ".url")
+	if kayitli != url or not FileAccess.file_exists(yol):
+		var h := HTTPRequest.new(); add_child(h); h.timeout = 20.0; h.download_file = yol
+		if h.request(url) != OK: h.queue_free(); return
+		var r: Array = await h.request_completed
+		h.queue_free()
+		if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] >= 400: return
+		var f := FileAccess.open(yol + ".url", FileAccess.WRITE); f.store_string(url)
+	var img := Image.new()
+	var veri := FileAccess.get_file_as_bytes(yol)
+	if img.load_jpg_from_buffer(veri) != OK and img.load_png_from_buffer(veri) != OK and img.load_webp_from_buffer(veri) != OK: return
+	var tr := TextureRect.new(); tr.texture = ImageTexture.create_from_image(img)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(tr); ui.move_child(tr, 1); tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_baslik.visible = false
+
 func _bas_harf() -> String:
 	var a: String = Ayar.profil.ad
 	return a.substr(0, 1).to_upper() if a != "" else "?"
@@ -99,6 +121,7 @@ func _baslat():
 	await Sunucu.oturum_yenile()
 	_durum = await Sunucu.acilis_durumu()
 	Sunucu.icerik_yukle()
+	_giris_gorseli(str(Sunucu.uygulama.get("giris_gorseli", "")))
 	if not _durum.baglanti:
 		# sunucuya ulaşılamadı: oyun yine açılır (çevrimdışı), lig sonuçları bağlantı gelince gönderilir
 		_ipucu.text = "Çevrimdışı · Başlamak için dokun"; _hazir = true; return
