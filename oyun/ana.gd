@@ -266,14 +266,17 @@ func _kamera(dt: float):
 		if fark.length() > 1.5: ham = _odak_f + fark.normalized() * (fark.length() - 1.5)
 		else: ham = _odak_f
 		var r := _yay(_odak_f, ham, _odak_h, 0.55, dt); _odak_f = r[0]; _odak_h = r[1]
-		var ox := clampf(_odak_f.x * ay, -42.0, 42.0)
-		var oz := clampf(_odak_f.z * ay, -30.0, 30.0)
+		var ox := clampf(_odak_f.x * ay, -50.0, 50.0)
+		var oz := clampf(_odak_f.z * ay, -32.0, 32.0)
 		var yuk: float = k[0] * (1.0 + 0.3 * Ayar.kamera_yukseklik) * (1.0 - 0.25 * Ayar.kamera_yakinlik)
 		var uz: float = k[1] * (1.0 - 0.25 * Ayar.kamera_yakinlik)
-		yer = Vector3(ox * 0.92, yuk, uz + maxf(oz, 0.0) * 0.12)      # ray: saha kenarına paralel
-		bak = Vector3(ox, 0.0, oz * 0.82 - 2.0)
+		# ray: saha kenarına paralel (köşelerde ±44 m'de durur); top yakın kenara gelince kamera biraz geri çekilir,
+		# bakış noktası topun derinliğini izler → top kadrajın alt kenarına (düğmelerin altına) düşmez
+		yer = Vector3(clampf(ox * 0.9, -44.0, 44.0), yuk, uz + maxf(oz, 0.0) * 0.3)
+		bak = Vector3(ox, 0.0, oz * 0.94 - 1.0)
 		fov = k[2]
 		if ag_ayna: yer = Vector3(-yer.x, yer.y, -yer.z); bak = Vector3(-bak.x, bak.y, -bak.z)
+	if stadyum: yer = stadyum.kamera_sinir(yer)
 	if _k_ilk:
 		_k_poz = yer; _k_bak = bak; _odak_f = top_p; _k_ilk = false
 	var r1 := _yay(_k_poz, yer, _k_poz_h, yumusak, dt); _k_poz = r1[0]; _k_poz_h = r1[1]
@@ -286,6 +289,7 @@ func _kamera(dt: float):
 func _process(_dt: float):
 	if mac and not test_modu and not (tekrar and tekrar.oynuyor): _kamera(_dt)
 	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z); _k_ilk = true
+	if stadyum: stadyum.kamera_ayarla(kamera.global_position)
 	isik.odakla(kamera, golge_odak if mac else odak)
 	if mac and not test_modu:
 		_tribun_patlama = maxf(0.0, _tribun_patlama - _dt * 0.25)

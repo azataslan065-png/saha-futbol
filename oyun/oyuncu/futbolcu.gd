@@ -235,6 +235,19 @@ func _hiz_esle(v: float) -> Vector2:
 	return Vector2(konum, v / adim)        # tempo: döngü/sn
 
 # hedef: istenen yatay hız vektörü (m/s). Kod konumu sürer, animasyon hıza uyar.
+# sur() dinamiğinin ileri simülasyonu: hedef hızla t sn sonra [konum, hız] (top sürme dokunuşunu oyuncunun gerçekte
+# varacağı yere göndermek için; dönüşte oyuncu momentumla kavis çizer)
+func tahmin(hedef: Vector3, t: float) -> Array:
+	hedef.y = 0.0
+	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0) * ZEMIN[zemin][0])
+	var p := position; var v := Vector3(hiz.x, 0, hiz.z)
+	var adim := 1.0 / 30.0; var n := int(ceil(t / adim))
+	for i in n:
+		var h := minf(adim, t - i * adim)
+		v = v.move_toward(hedef, (IVME * ZEMIN[zemin][1] if hedef.length() > v.length() else FREN * ZEMIN[zemin][2]) * h)
+		p += v * h
+	return [p, v]
+
 func sur(hedef: Vector3, dt: float):
 	eylem_suresi = maxf(eylem_suresi - dt, 0.0)
 	hedef.y = 0.0

@@ -16,6 +16,26 @@ var led_mat: ShaderMaterial
 var isik_kafalari: Array[MeshInstance3D] = []
 var kule_yerleri: Array[Vector3] = []
 
+# Kamera ile tribünler (istem: yayın kamerası tribün içinden çeker). Kamera ana tribünün çatı hizasında olduğundan çatı,
+# arka duvar ve direkler görüntüyü kesiyordu. Yayın oyunlarındaki gibi: kameranın ARKASINDA kalan tribünün üst yapısı
+# gizlenir (kamera o tribünün ön çizgisinin gerisindeyse) ve kamera hiçbir açıda tribün basamaklarının içine giremez.
+var _ust := []          # [grup, ön merkez, sahaya bakış (birim), uzunluk]
+
+func kamera_ayarla(kp: Vector3):
+	for u in _ust:
+		var dd: float = (kp - u[1]).dot(u[2])
+		u[0].visible = dd > 3.5
+
+func kamera_sinir(kp: Vector3) -> Vector3:
+	for u in _ust:
+		var ileri: Vector3 = u[2]
+		var dd: float = (kp - u[1]).dot(ileri)
+		var yan: float = absf((kp - u[1]).dot(ileri.cross(Vector3.UP)))
+		if dd < 2.5 and yan < u[3] * 0.5 + 2.0:
+			var derin := 2.5 - dd
+			kp.y = maxf(kp.y, derin / BASAMAK_D * BASAMAK_H + 2.0)
+	return kp
+
 func kur(ev_renk: Color, dep_renk: Color):
 	var beton := _mat(Color(0.42, 0.43, 0.46), 0.92)
 	var koyu := _mat(Color(0.16, 0.17, 0.19), 0.85)
@@ -35,12 +55,15 @@ func kur(ev_renk: Color, dep_renk: Color):
 		# arka duvar ve çatı (çatı, sahaya gölge verir)
 		var arka_z := -(SIRA * BASAMAK_D + 1.5)
 		var ust := SIRA * BASAMAK_H + 1.5
-		_kutu(t * Transform3D(Basis(), Vector3(0, ust * 0.5 + 1.0, arka_z)), Vector3(L + 4.0, ust + 2.0, 1.0), koyu)
+		var grup := Node3D.new(); grup.name = "Ust"; add_child(grup)
+		_ust.append([grup, t.origin, t.basis * Vector3.BACK, L])
+		_kutu(t * Transform3D(Basis(), Vector3(0, ust * 0.5 + 1.0, arka_z)), Vector3(L + 4.0, ust + 2.0, 1.0), koyu).reparent(grup)
 		var cati := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-7)), Vector3(0, ust + 4.2, arka_z * 0.55)), Vector3(L + 4.0, 0.5, -arka_z * 1.15), _mat(Color(0.32, 0.34, 0.38), 0.75))
 		# çatı gölgesi gerçek zamanlı hesaplanmaz (istem: önceden pişirilir) → çim gölgelendiricisinde güneş açısından
 		cati.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cati.reparent(grup)
 		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 18):   # çatı direkleri (arka sırada, görüşü kapatmaz)
-			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu)
+			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu).reparent(grup)
 		# LED pano: saha kenarında, sahaya dönük
 		_led(t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0)
 		# koltuk ve taraftar yerleri

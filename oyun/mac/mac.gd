@@ -222,6 +222,11 @@ func _kullanici(dt: float, g):
 	if not toplu and g.basili["pas"]:     # BASKI: topa doğru otomatik yaklaşma
 		var d := top.position + top.hiz * 0.3 - kontrol.position; d.y = 0
 		hedef = d.normalized() * maks
+	if toplu:
+		surme_istek[kontrol] = hedef
+		# topla koşarken oyuncu topu kendi fiziğine bırakır; top gidiş yönünde değilse (geride/yanda kaldıysa)
+		# oyuncu topa doğru kıvrılır → kontrol oyuncuda kalır
+		hedef = _topa_yonel(kontrol, hedef)
 	kontrol.sur(hedef * _sakat_carpani(kontrol), dt)
 	_calim_bekleme -= dt
 	if toplu:
@@ -306,7 +311,13 @@ func _sahiplik(dt: float):
 		if _sersem[r] <= 0.0: _sersem.erase(r)
 	if surucu != null:
 		var d := Vector2(top.position.x - surucu.position.x, top.position.z - surucu.position.z).length()
-		if surucu != kaleci_elde and (d > 3.2 or top.position.y > 1.0): surucu = null
+		if surucu != kaleci_elde and (d > 4.5 or top.position.y > 1.0): surucu = null
+		elif surucu != kaleci_elde and d > 1.3:
+			# top sürücüden açıldıysa ve bir rakip topa daha yakınsa (1 m içinde) top onundur
+			for r in _aktif(-_takim(surucu)):
+				if _sersem.get(r, 0.0) > 0.0 or r.eylem_suresi > 0.15: continue
+				var dr := Vector2(top.position.x - r.position.x, top.position.z - r.position.z).length()
+				if dr < 1.0 and dr < d: _al(r); return
 	# vuruş hazırlığı (pas/şut animasyonunun topa değme anı ~0,2 sn) sürerken top vuranındır; önceden rakip
 	# bu arada topu ayaktan alıyordu (kesilen pasların %80'i vuruştan önce, pasçının dibinde oluyordu)
 	if surucu == null and _son_dokunan != null and _bekleyen_vurus.has(_son_dokunan): return
@@ -364,44 +375,106 @@ func _al(o: Futbolcu):
 	if yuk > 1.3: o.eylem("kafa", 1.3); top.vur(o.global_transform.basis.z * 4.0 + Vector3(0, 1.5, 0)); return
 	if yuk > 0.7: o.eylem("durdur_2", 1.5)                    # göğüs / uyluk
 	var kacir: bool = gelen > 15.0 and randf() < 0.25 * (1.3 - o.bilgi.get("pas", 60) / 99.0)
-	top.vur(o.hiz * 0.9 + (o.global_transform.basis.z.rotated(Vector3.UP, randf_range(-0.8, 0.8)) * 2.5 if kacir else Vector3.ZERO))
+	# Karşılama: top oyuncunun hızına eşitlenmez (önceden "yapışıyordu"); gelen hızın bir kısmı kalır (beceriye göre
+	# 0,08–0,22), top oyuncunun önüne, gidiş yönüne ~0,6–1,2 m düşecek şekilde yumuşatılır. Sonrası _surme dokunuşları.
+	var vv := Vector3(o.hiz.x, 0, o.hiz.z)
+	var gelen_v := Vector3(top.hiz.x, 0, top.hiz.z)
+	var yon0: Vector3 = surme_istek.get(o, vv)
+	yon0.y = 0
+	var ileri0: Vector3 = yon0.normalized() if yon0.length() > 0.3 else (vv.normalized() if vv.length() > 0.4 else o.global_transform.basis.z)
+	var yastik: float = lerpf(0.22, 0.08, clampf(float(o.bilgi.get("pas", 60)) / 99.0, 0.0, 1.0))
+	var ilk := vv + ileri0 * lerpf(0.9, 1.8, smoothstep(1.0, 7.0, vv.length())) + gelen_v * yastik
+	if kacir: ilk += o.global_transform.basis.z.rotated(Vector3.UP, randf_range(-0.8, 0.8)) * 2.5
+	top.hiz = Vector3(ilk.x, minf(top.hiz.y, 0.0) * 0.2, ilk.z); top.donus = Vector3.ZERO
+	_dokunus_t = 0.0; _surme_yon = ileri0
 
 func _kendi_yari(o) -> bool: return signf(o.position.x) == -hy(_takim(o))
 
-# Top sürme (yeniden): önceki düzende top yalnız ayak yere bastığında itiliyordu; yön değişince top eski yönde gidip
-# 3,2 m'yi geçince sahiplik kopuyor, kontrol "kaçıyor" hissi veriyordu. Şimdi her fizik karesinde top, oyuncunun
-# önündeki hedef noktaya yumuşak bir yayla çekilir (hızı = oyuncu hızı + konum hatası düzeltmesi). Uzaklık hıza göre:
-# yürürken ayağa yapışık (0,55 m), koşarken 1 m, deparda 1,6 m. Ayak dokunuşları (_adim) yalnız görüntü/ses içindir.
-func _surme(dt: float):
-	if surucu == null or surucu == kaleci_elde or durum != "oyun" or top.position.y > 0.45: return
-	if _son_dokunus < 0.18 or _bekleyen_vurus.has(surucu) or surucu.eylem_suresi > 0.2: return
-	var o := surucu
-	var v := o.hiz.length()
-	var ileri := o.hiz.normalized() if v > 0.4 else o.global_transform.basis.z
-	var mesafe := lerpf(0.55, 1.6, smoothstep(1.5, 8.0, v))
-	var hedef := o.position + ileri * mesafe
-	var hata := hedef - top.position; hata.y = 0
-	if hata.length() > 2.6: return                  # çok uzaklaşmış: sahiplik kurallarına bırak
-	var k: float = 7.0 + 0.6 * float(o.bilgi.get("hiz", 60)) / 10.0        # top sürme becerisi
-	var yeni: Vector3 = Vector3(o.hiz.x, 0, o.hiz.z) + hata * k
-	top.hiz = Vector3(yeni.x, top.hiz.y, yeni.z)
+# Top sürme (dokunuş modeli, 3. sürüm). Önceki sürümde top her karede oyuncunun önündeki noktaya yayla çekiliyordu:
+# top fiziği fiilen kapalıydı, top oyuncuya "yapışık" ve ayak değmeden sabit mesafede gidiyordu. Şimdi top hep kendi
+# fiziğiyle (yuvarlanma sürtünmesi, sekme) serbest yuvarlanır; oyuncu yalnız DOKUNUŞ anında topa hız verir:
+#  · dokunuş, salınan ayağın ucu topa değdiğinde olur (AyakKilidi'nin parmak konumu); ayak yetişmezse oyuncu topun
+#    üstüne basmak üzereyken (gövdenin 0,45 m önü) yedek dokunuş yapılır
+#  · dokunuş hızı, topun bir sonraki dokunuşa kadar oyuncunun L m önünde olacağı şekilde hesaplanır:
+#    u = v + (L − önde)/T + ½·a·T  (a: zeminin yuvarlanma yavaşlaması). Yürürken L≈0,7 m, deparda ≈2 m (uzun itiş)
+#  · yön: oyuncunun istenen yönü; yandaki kaçıklık bir sonraki dokunuşa kadar kapanır; beceriye ve hıza bağlı küçük hata
+#  · çubuk 35°+ dönünce top 1,1 m içindeyse hemen yön dokunuşu, çubuk bırakılınca taban ile durdurma
+# Sahiplik (kontrol) oyuncuda kalır: top 3,2 m'yi geçmedikçe ve rakip almadıkça sürücü odur.
+var _dokunus_t := 0.0
+var _surme_yon := Vector3.ZERO
+var surme_istek := {}            # oyuncu → istenen hareket (kullanıcı çubuğu / YZ hedefi)
+var dokunus_say := 0             # test/teşhis
 
-func _adim(o: Futbolcu, _sol: bool):
-	if o != surucu or durum != "oyun": return
-	if true:                                          # sürme _surme'de; ayak teması yalnız ses
-		if top.position.distance_to(o.position) < 1.8 and o.hiz.length() > 1.0: Ses.cal("vurus", 0.12)
-		return
-	var v := o.hiz.length()
-	var aralik := 1.0 if v < 2.5 else (0.5 if v < 6.5 else 0.7)
-	if _son_dokunus < aralik * 0.85: return
-	var ileri := o.hiz.normalized() if v > 0.3 else o.global_transform.basis.z
-	var onunde := (top.position - o.position).dot(ileri)
-	if onunde > 1.6: return
-	var mesafe := 0.6 if v < 2.5 else (1.3 if v < 6.5 else 2.6)
-	var gerek := v + (mesafe - onunde) / maxf(aralik, 0.3) + 1.2 * aralik
-	top.position = Vector3(top.position.x, Top.R, top.position.z)
-	top.vur(ileri * gerek)
-	_son_dokunus = 0.0
+func _surme(dt: float):
+	_dokunus_t += dt
+	if surucu == null or surucu == kaleci_elde or durum != "oyun" or top.position.y > 0.4: return
+	if _bekleyen_vurus.has(surucu) or surucu.eylem_suresi > 0.2: return
+	var o := surucu
+	var vv := Vector3(o.hiz.x, 0, o.hiz.z); var v := vv.length()
+	var ist: Vector3 = surme_istek.get(o, vv)
+	ist.y = 0
+	var duruyor := ist.length() < 0.3 and v < 1.2
+	var ileri := ist.normalized() if ist.length() > 0.3 else (vv.normalized() if v > 0.4 else o.global_transform.basis.z)
+	var rel := top.position - o.position; rel.y = 0
+	var on := rel.dot(ileri)
+	var yan := rel.dot(ileri.cross(Vector3.UP))
+	var th := Vector3(top.hiz.x, 0, top.hiz.z)
+	if rel.length() > 1.25 or _dokunus_t < 0.2: return          # ayak yetişmez / az önce dokundu
+	# ayak ucu topa değiyor mu (yalnız salınan ayak: evre 0)
+	var ayak := false
+	if o.kilit and o.kilit.acik:
+		for bc in o.kilit.bacaklar:
+			if bc.evre != 0: continue
+			var dp := Vector2(bc.son_parmak.x - top.position.x, bc.son_parmak.z - top.position.z)
+			if dp.length() < Top.R + 0.14: ayak = true
+	var gececek := on < 0.45 and absf(yan) < 0.75                 # oyuncu topa basmak üzere
+	var don := _surme_yon != Vector3.ZERO and ileri.angle_to(_surme_yon) > deg_to_rad(35) and rel.length() < 1.1
+	var durdur := ist.length() < 0.3 and th.length() > 1.0 and rel.length() < 1.0
+	var uzak := th.dot(ileri) - v > 0.8 and on > 0.4            # top zaten önden kaçıyor: dokunma
+	if not (ayak or gececek or don or durdur) or (uzak and not don and not durdur): return
+	var yeni: Vector3
+	if durdur:
+		yeni = vv * 0.2                                          # taban ile durdurma (oyuncu da frenliyor)
+	else:
+		# Dokunuş hedefi: oyuncunun T sn sonraki (dinamiğiyle simüle edilen) konumunun L m önü. Düz koşuda
+		# T = √(2(L−on)/a) seçilince top o anda oyuncuyla aynı hızdadır (tepe noktası) ve sonra oyuncu ona yetişir.
+		var s := smoothstep(1.5, 8.0, v)
+		var L := lerpf(0.8, 1.6, s)
+		var istek_v: Vector3 = ist if ist.length() > 0.3 else vv
+		var a: float = Top.ZEMIN[top.zemin][1] + 0.015 * v * v
+		var T := clampf(sqrt(2.0 * maxf(L - on, 0.15) / a), 0.35, 1.1)
+		var tah: Array = o.tahmin(istek_v, T)
+		var gelecek_yon: Vector3 = tah[1].normalized() if tah[1].length() > 0.5 else ileri
+		var Q: Vector3 = tah[0] + gelecek_yon * L
+		var D := Q - top.position; D.y = 0
+		var u := maxf(D.length() / T + 0.5 * a * T, 0.6)
+		var beceri: float = clampf(float(o.bilgi.get("hiz", 60)) / 99.0, 0.3, 1.0)
+		var sapma := randfn(0.0, (0.03 + 0.07 * s) * (1.25 - beceri))
+		yeni = (D.normalized() * u).rotated(Vector3.UP, sapma) * randf_range(0.96, 1.04)
+	top.hiz = Vector3(yeni.x, 0.0, yeni.z)
+	if top.position.y < Top.R + 0.01: top.hiz.y = 0.0
+	_dokunus_t = 0.0; _surme_yon = ileri; _son_dokunus = 0.0; dokunus_say += 1
+	if o == kontrol or v > 3.0: Ses.cal("vurus", clampf(0.06 + yeni.length() * 0.012, 0.06, 0.16))
+
+# Top ayağa yakın değilse ve istenen yön topa doğru değilse oyuncu önce topa (topun 0,25 sn sonraki yerine) gider:
+# PES'teki gibi top uzaktayken yön değiştirilemez, oyuncu topa ulaşıp sonra döner. Böylece kontrol oyuncuda kalır.
+func _topa_yonel(o: Futbolcu, hedef: Vector3) -> Vector3:
+	if hedef.length() < 0.3:
+		# çubuk bırakıldı: top hâlâ yuvarlanıyorsa oyuncu ona yetişecek hızla gidip tabanla durdurur
+		var r0 := top.position + Vector3(top.hiz.x, 0, top.hiz.z) * 0.2 - o.position; r0.y = 0
+		var th0 := Vector2(top.hiz.x, top.hiz.z).length()
+		if r0.length() < 0.6: return hedef
+		return r0.normalized() * minf(maxf(th0 + 1.0, r0.length() * 2.0), 8.0)
+	var r := top.position + Vector3(top.hiz.x, 0, top.hiz.z) * 0.25 - o.position; r.y = 0
+	if r.length() < 0.9: return hedef
+	var aci := r.angle_to(hedef)
+	if aci < deg_to_rad(20): return hedef
+	var w := clampf((r.length() - 0.9) / 0.7, 0.0, 1.0) * clampf((aci - deg_to_rad(20)) / deg_to_rad(40), 0.0, 1.0)
+	var yon := (hedef.normalized() * (1.0 - w) + r.normalized() * w).normalized()
+	return yon * hedef.length()
+
+func _adim(_o: Futbolcu, _sol: bool):
+	pass                                              # dokunuşlar _surme'de (ayak ucu temasına bağlı)
 
 # ═════════════ pas, orta, şut, kayma ═════════════
 # tur: "yer" yerden · "ara" ara pas (koşu yoluna) · "hava" orta / uzun pas
@@ -988,7 +1061,9 @@ func _topla_ai(o: Futbolcu, t: int, dt: float):
 		if rd.length() < 4.0: yon += rd.normalized() * (4.0 - rd.length()) * 0.25
 	var depar: float = o.get_meta("depar", 0.0)
 	if depar > 0.0: o.set_meta("depar", depar - dt)
-	o.sur(yon.normalized() * (7.6 if depar > 0.0 else 5.4) * _sakat_carpani(o), dt)
+	var hv := yon.normalized() * (7.6 if depar > 0.0 else 5.4) * _sakat_carpani(o)
+	surme_istek[o] = hv
+	o.sur(_topa_yonel(o, hv), dt)
 
 func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 	var kale := _kendi_kale(t)
