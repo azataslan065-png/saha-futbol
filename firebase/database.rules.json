@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "test": {
+      "ayarlar": {
+        ".read": true,
+        ".write": false
+      },
+      "lig": {
+        ".read": "auth != null",
+        "sonuclar": {
+          "$id": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['ev', 'dep', 'skor'])"
+          }
+        },
+        "tablo": { ".write": false }
+      },
+      "davetler": {
+        "$alici": {
+          ".read": "auth != null",
+          "$gonderen": { ".write": "auth != null" }
+        }
+      },
+      "transferler": {
+        "$id": { ".write": "auth != null && !data.exists()" }
+      },
+      "teshis": {
+        "$tur": {
+          "$id": { ".write": "auth != null && !data.exists()" }
+        }
+      },
+      "oyuncular": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid"
+        }
+      }
+    }
+  }
+}

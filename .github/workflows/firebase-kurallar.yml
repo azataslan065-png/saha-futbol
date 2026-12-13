@@ -1,0 +1,33 @@
+# Firebase Realtime Database kurallarını yükler (firebase/database.rules.json değişince ya da elle).
+# Gerekenler (depo gizlileri): FIREBASE_HIZMET = hizmet hesabı JSON anahtarı, FIREBASE_DB_URL = veritabanı adresi.
+name: Firebase kuralları
+on:
+  push:
+    branches: [main]
+    paths: [firebase/database.rules.json]
+  workflow_dispatch:
+jobs:
+  yukle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kuralları yükle
+        env:
+          HIZMET: ${{ secrets.FIREBASE_HIZMET }}
+          DB_URL: ${{ secrets.FIREBASE_DB_URL }}
+        run: |
+          if [ -z "$HIZMET" ] || [ -z "$DB_URL" ]; then echo "Gizliler henüz eklenmemiş, atlanıyor."; exit 0; fi
+          echo "$HIZMET" > /tmp/anahtar.json
+          pip install -q google-auth requests
+          python3 - <<'P'
+          import os, json, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          k = service_account.Credentials.from_service_account_file("/tmp/anahtar.json",
+              scopes=["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
+          k.refresh(Request())
+          r = requests.put(os.environ["DB_URL"].rstrip("/") + "/.settings/rules.json",
+              headers={"Authorization": "Bearer " + k.token}, data=open("firebase/database.rules.json", "rb").read())
+          print(r.status_code, r.text[:300]); r.raise_for_status()
+          P
+          rm -f /tmp/anahtar.json

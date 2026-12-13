@@ -18,6 +18,15 @@ jobs:
       GODOT_SABLON: 4.6.1.stable
     steps:
       - uses: actions/checkout@v4
+      - name: Firebase yapılandırması (gizlilerden; yoksa oyun çevrimdışı çalışır)
+        env:
+          API: ${{ secrets.FIREBASE_API_KEY }}
+          DB: ${{ secrets.FIREBASE_DB_URL }}
+        run: |
+          if [ -n "$API" ] && [ -n "$DB" ]; then
+            printf '{"apiKey":"%s","databaseURL":"%s"}' "$API" "${DB%/}" > oyun/varliklar/firebase.json
+            echo "firebase.json yazıldı"
+          else echo "Firebase gizlileri yok"; fi
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: Godot ve şablonlar
