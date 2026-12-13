@@ -101,7 +101,7 @@ func ev_adim(dt: float):
 		if f.has_meta("ag_eylem"): ey.append([i, f.get_meta("ag_eylem")[0], f.get_meta("ag_eylem")[1]]); f.remove_meta("ag_eylem")
 	var d = ana.dokunmatik
 	var anlik := {"k": _kare, "o": Array(o), "g": gor, "b": [snappedf(ana.top.position.x, 0.01), snappedf(ana.top.position.y, 0.01), snappedf(ana.top.position.z, 0.01)],
-		"s": [m.skor[1], m.skor[-1]], "sy": d.skor_yazi, "d": m.durum, "ey": ey,
+		"s": [m.skor[1], m.skor[-1]], "sy": d.skor_yazi, "d": m.durum, "ey": ey, "sb": _sb_yaz(d.skorbord),
 		"yz": d.bilgi_yazi if d.bilgi_sure > 0.3 else "", "tp": m.uzak_giris != null and m.uzak_giris.toplu,
 		"kd": ana.oyuncular.find(m.kontrol_dep) if m.kontrol_dep else -1, "ol": m.olaylar.size()}
 	if m.durum == "bitti" and not bitti:
@@ -154,6 +154,10 @@ func _oynat(dt: float):
 	for e in _simdiki.get("ey", []): ana.oyuncular[int(e[0])].eylem(str(e[1]), float(e[2]))
 	var d = ana.dokunmatik
 	d.skor_yazi = str(_simdiki.get("sy", ""))
+	var sb = _simdiki.get("sb")
+	if sb is Dictionary:
+		sb.ev_renk = Color(str(sb.get("ev_renk", "ff0000"))); sb.dep_renk = Color(str(sb.get("dep_renk", "0000ff")))
+		d.skorbord = sb
 	d.toplu = bool(_simdiki.get("tp", false))
 	var kd := int(_simdiki.get("kd", -1))
 	ana.mac.kontrol = ana.oyuncular[kd] if kd >= 0 else null
@@ -173,6 +177,12 @@ func _oynat(dt: float):
 		ana.mac.olaylar = son.get("olaylar", [])
 		ana.mac.durum = "bitti"
 		ana.ag_bitti()
+
+func _sb_yaz(sb: Dictionary) -> Dictionary:
+	var x := sb.duplicate()
+	if x.has("ev_renk"): x.ev_renk = (x.ev_renk as Color).to_html(false)
+	if x.has("dep_renk"): x.dep_renk = (x.dep_renk as Color).to_html(false)
+	return x
 
 func _exit_tree():
 	if akis: akis.durdur()

@@ -144,6 +144,7 @@ func adim(dt: float, giris):
 		_yapay_zeka(dt)
 		if durum == "oyun":
 			_sahiplik(dt)
+			_surme(dt)
 			if not antrenman: _faul_kontrol()
 			_kurallar()
 	if giris:
@@ -153,10 +154,27 @@ func adim(dt: float, giris):
 		var uz: int = uzatma[devre]
 		var sure_y := ("%d'" % mini(dk, limit)) + (" +%d" % uz if dk > limit and uz > 0 else "")
 		giris.skor_yazi = "%s  %d - %d  %s   %s" % [ana.kisa_ad(1), skor[1], skor[-1], ana.kisa_ad(-1), sure_y]
+		var dakf: float = sure / SURE_DAKIKA_SN
+		var dk_t: int = int(dakf) + (0 if devre == 1 else 45)
+		var top_h: float = maxf(1.0, ist[1].get("hakimiyet", 0) + ist[-1].get("hakimiyet", 0))
+		var son := ""
+		for i in range(olaylar.size() - 1, maxi(-1, olaylar.size() - 8), -1):
+			var ol: Array = olaylar[i]
+			var simge: String = {"gol": "⚽", "sari": "🟨", "kirmizi": "🟥", "ikinci_sari": "🟥", "gol_iptal": "VAR ✗"}.get(ol[1], "")
+			if simge != "": son = "%s %d'  %s  (%s)" % [simge, ol[0], ol[3], ana.kisa_ad(ol[2])]; break
+		giris.skorbord = {"ev": ana.kisa_ad(1), "dep": ana.kisa_ad(-1), "ev_renk": ana.takim_rengi(1), "dep_renk": ana.takim_rengi(-1),
+			"skor": [skor[1], skor[-1]], "dk": mini(dk_t, limit + uz), "sn": int(fmod(dakf, 1.0) * 60.0),
+			"devre_yazi": "1. YARI" if devre == 1 else "2. YARI", "uzatma": uz if dk > limit else 0,
+			"kirmizi": [_kirmizi_say(1), _kirmizi_say(-1)], "son_olay": son, "hakimiyet": ist[1].get("hakimiyet", 0) / top_h}
 		giris.kare_bitti()
 	if uzak_giris:
 		uzak_giris.toplu = surucu == kontrol_dep or (durum == "duran" and duran.get("vurucu") == kontrol_dep)
 		uzak_giris.kare_bitti()
+
+func _kirmizi_say(t: int) -> int:
+	var n := 0
+	for ol in olaylar: if ol[2] == t and ol[1] in ["kirmizi", "ikinci_sari"]: n += 1
+	return n
 
 func _sure_kontrol():
 	var dk := dakika()
@@ -183,7 +201,12 @@ func _olay(tur: String, o, veri: Dictionary):
 func _kullanici(dt: float, g):
 	if not _oyunda(kontrol): _oyuncu_degistir(); return
 	var y: Vector2 = g.yon
-	var istek := Vector3(y.x, 0, y.y)
+	var ham := Vector3(y.x, 0, y.y)
+	# çubuk süzgeci: parmağın titremesi oyuncuyu sallamasın (ölü bölge + kısa yumuşatma, ~60 ms)
+	var tk: int = _takim(kontrol)
+	var fz: Vector3 = _cubuk_f.get(tk, Vector3.ZERO)
+	fz = fz.lerp(ham, 1.0 - exp(-dt * 16.0)); _cubuk_f[tk] = fz
+	var istek := fz if fz.length() > 0.1 else Vector3.ZERO
 	var maks := 7.9 if g.basili["kos"] else 5.6
 	if durum == "duran":
 		if duran.vurucu == kontrol:
@@ -226,6 +249,7 @@ func _kullanici(dt: float, g):
 	_onceki_cubuk = istek
 
 var _onceki_cubuk := Vector3.ZERO
+var _cubuk_f := {}
 var _calim_bekleme := 0.0
 var _sersem := {}
 var _yedek := {}                      # takım → kalan yedek kayıtları                     # çalım yiyen oyuncu → kalan süre (müdahale edemez, yavaşlar)
@@ -344,8 +368,29 @@ func _al(o: Futbolcu):
 
 func _kendi_yari(o) -> bool: return signf(o.position.x) == -hy(_takim(o))
 
+# Top sürme (yeniden): önceki düzende top yalnız ayak yere bastığında itiliyordu; yön değişince top eski yönde gidip
+# 3,2 m'yi geçince sahiplik kopuyor, kontrol "kaçıyor" hissi veriyordu. Şimdi her fizik karesinde top, oyuncunun
+# önündeki hedef noktaya yumuşak bir yayla çekilir (hızı = oyuncu hızı + konum hatası düzeltmesi). Uzaklık hıza göre:
+# yürürken ayağa yapışık (0,55 m), koşarken 1 m, deparda 1,6 m. Ayak dokunuşları (_adim) yalnız görüntü/ses içindir.
+func _surme(dt: float):
+	if surucu == null or surucu == kaleci_elde or durum != "oyun" or top.position.y > 0.45: return
+	if _son_dokunus < 0.18 or _bekleyen_vurus.has(surucu) or surucu.eylem_suresi > 0.2: return
+	var o := surucu
+	var v := o.hiz.length()
+	var ileri := o.hiz.normalized() if v > 0.4 else o.global_transform.basis.z
+	var mesafe := lerpf(0.55, 1.6, smoothstep(1.5, 8.0, v))
+	var hedef := o.position + ileri * mesafe
+	var hata := hedef - top.position; hata.y = 0
+	if hata.length() > 2.6: return                  # çok uzaklaşmış: sahiplik kurallarına bırak
+	var k: float = 7.0 + 0.6 * float(o.bilgi.get("hiz", 60)) / 10.0        # top sürme becerisi
+	var yeni: Vector3 = Vector3(o.hiz.x, 0, o.hiz.z) + hata * k
+	top.hiz = Vector3(yeni.x, top.hiz.y, yeni.z)
+
 func _adim(o: Futbolcu, _sol: bool):
 	if o != surucu or durum != "oyun": return
+	if true:                                          # sürme _surme'de; ayak teması yalnız ses
+		if top.position.distance_to(o.position) < 1.8 and o.hiz.length() > 1.0: Ses.cal("vurus", 0.12)
+		return
 	var v := o.hiz.length()
 	var aralik := 1.0 if v < 2.5 else (0.5 if v < 6.5 else 0.7)
 	if _son_dokunus < aralik * 0.85: return
@@ -908,6 +953,15 @@ func _topla_ai(o: Futbolcu, t: int, dt: float):
 		sut_puan -= _yol_kapali(o.position, kale, t) * 0.25           # önü kapalıysa şut yerine pas aranır
 		if d.length() < 26.0 and randf() < sut_puan:
 			_sut(o, randf_range(0.5, 0.95), Vector3(0, 0, randf_range(-1, 1)), "plase" if d.length() < 13.0 and randf() < 0.4 else "normal"); return
+		# kendi ceza sahasında baskı altındaki savunmacı topu uzaklaştırır (bir kısmı taca/kornere gider)
+		var kendi_kale := _kendi_kale(t)
+		if baski < 2.2 and o.position.distance_to(kendi_kale) < 22.0 and randf() < 0.5:
+			var yan_z: float = signf(o.position.z if o.position.z != 0.0 else 1.0)
+			var uzak := Vector3(-signf(kendi_kale.x) * randf_range(0.2, 1.0), 0, yan_z * randf_range(0.6, 1.4))
+			if randf() < 0.3: uzak = Vector3(signf(kendi_kale.x) * 0.25, 0, yan_z)         # çizgiye doğru → korner/taç
+			o.eylem("sut", 1.3)
+			_bekleyen_vurus[o] = [0.25, uzak.normalized() * randf_range(16.0, 22.0) + Vector3(0, 7.0, 0), Vector3.ZERO, "uzaklastir"]
+			return
 		# Pas seçimi: her arkadaş için boşta olma, pas yolu, ilerleme ve mesafe puanlanır; sürmenin değeriyle
 		# (öndeki boşluk) karşılaştırılır. Baskı arttıkça pasın eşiği düşer. (Önceden rastgele yöne verilen pas
 		# yüzünden isabet %40'ta kalıyordu.)
@@ -964,7 +1018,7 @@ func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 					ist[t]["kurtaris"] += 1
 					var celme := top.hiz.length() > 20.0
 					var cel_v := Vector3(-signf(kale.x) * 4.0, 1.5, signf(yan) * 3.0)
-					if randf() < 0.45: cel_v = Vector3(signf(kale.x) * 3.0, 2.5, signf(yan + 0.01) * 7.0)   # kornere çeler
+					if randf() < 0.6: cel_v = Vector3(signf(kale.x) * 3.0, 2.5, signf(yan + 0.01) * 7.0)   # kornere çeler
 					_bekleyen_vurus[o] = [tt * 0.9, cel_v if celme else Vector3.ZERO, Vector3.ZERO, "kurtaris"]
 	var d := hedef - o.position; d.y = 0
 	o.sur(d.normalized() * minf(d.length() * 2.0, 5.5) if d.length() > 0.2 else Vector3.ZERO, dt)

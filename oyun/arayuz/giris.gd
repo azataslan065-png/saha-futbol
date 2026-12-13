@@ -83,7 +83,7 @@ func _ui_kur():
 	var ad_l := Tema.etiket(Ayar.profil.ad if Ayar.profil.ad != "" else "Misafir", 28); kul.add_child(ad_l)
 	var sl := Tema.etiket("%d SL" % maxi(0, int(Ayar.profil.sl)), 22, Tema.VURGU); kul.add_child(sl)
 	# sürüm (sağ üst)
-	var surum := Tema.etiket("Sürüm %s · TEST" % Ayar.SURUM, 18, Tema.SOLUK)
+	var surum := Tema.etiket("Sürüm %s%s" % [Ayar.SURUM, " · TEST" if Ayar.TEST else ""], 18, Tema.SOLUK)
 	ui.add_child(surum); surum.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); surum.position += Vector2(-280, 24)
 	# üç çizgili menü (sağ alt)
 	var men := Tema.dugme("≡", _hesap_menusu); men.custom_minimum_size = Vector2(70, 70)

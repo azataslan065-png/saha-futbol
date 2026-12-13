@@ -1,26 +1,30 @@
-Tam maç simülasyonu (1 oyun dakikası = 8.0 sn, 44969 kare)
-Skor: EV 4 - 0 DEP
-pas         EV  78   DEP  88
-pas_isabet  EV  72   DEP  82
-sut         EV  13   DEP   7
-isabetli    EV   4   DEP   2
-kurtaris    EV   6   DEP   4
-gol         EV   4   DEP   0
-faul        EV   0   DEP   2
-sari        EV   0   DEP   0
+Tam maç simülasyonu (1 oyun dakikası = 8.0 sn, 46953 kare)
+Skor: EV 7 - 1 DEP
+pas         EV 109   DEP 127
+pas_isabet  EV 100   DEP 110
+sut         EV  21   DEP   9
+isabetli    EV  10   DEP   5
+kurtaris    EV   6   DEP  17
+gol         EV   7   DEP   1
+sari        EV   0   DEP   1
 kirmizi     EV   0   DEP   0
-ofsayt      EV   1   DEP   0
-korner      EV   0   DEP   0
+ofsayt      EV   2   DEP   2
+korner      EV   1   DEP   2
 hakimiyet   EV  57%  DEP  42%
-1. devre sahiplik EV/DEP kare: [6068, 4736] · 2. devre: [6174, 4145]
+1. devre sahiplik EV/DEP kare: [4852, 4647] · 2. devre: [6364, 3557]
 Olaylar:
-  12' gol  
-  20' ofsayt EV Ateş
-  29' faul DEP Kurt
+  5' gol EV Özdemir
+  12' ofsayt EV Özdemir
+  19' gol EV Özdemir
+  40' gol DEP Koç
+  42' ofsayt EV Ateş
   46' devre_arasi  
-  48' faul DEP Koç
-  67' gol EV Ateş
-  69' gol EV Özdemir
-  82' gol EV Özdemir
+  50' gol EV Ateş
+  65' gol EV Özdemir
+  73' gol EV Ateş
+  76' gol EV Özdemir
+  78' ofsayt DEP Koç
+  80' gol EV Ateş
+  80' sari DEP Koç
+  82' ofsayt DEP Koç
   91' mac_sonu  
-     at: cleanup (core/object/object.cpp:2641)

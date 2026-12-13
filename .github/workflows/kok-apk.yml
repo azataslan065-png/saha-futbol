@@ -1,0 +1,72 @@
+# SAHA FUTBOL KÖK (gerçek) APK — yalnız elle başlatılır (Actions → "SAHA FUTBOL kök APK" → Run workflow).
+# Test APK'sından farkı: paket com.azat.sahafutbol, "kok" özelliği (gerçek veri: ortak sistemin kökü + oyunun kök Firebase'i),
+# imzalı sürüm. Uygulama Merkezi kök APK'yı GitHub sürümünden (Release) alır; yayına almak mağazada "Güncelle" ile olur.
+# Gerekenler: depo gizlisi IMZA_PAROLASI (imza anahtarının şifresi; anahtar depoda yalnız şifreli durur, ilk çalışmada oluşturulur)
+# ve oyun/varliklar/firebase_kok.json (kök Firebase projesinin apiKey + databaseURL).
+name: SAHA FUTBOL kök APK
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Sürüm adı (ör. 1.0.0)"
+        required: true
+        default: "1.0.0"
+permissions:
+  contents: write
+jobs:
+  kok:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GODOT_SURUM: 4.6.1-stable
+      GODOT_SABLON: 4.6.1.stable
+      IMZA: ${{ secrets.IMZA_PAROLASI }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ön koşullar
+        run: |
+          if [ -z "$IMZA" ]; then echo "::error::IMZA_PAROLASI gizlisi yok (Settings → Secrets → Actions)"; exit 1; fi
+          if [ ! -f oyun/varliklar/firebase_kok.json ]; then echo "::error::oyun/varliklar/firebase_kok.json yok (kök Firebase projesi)"; exit 1; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: İmza anahtarı (şifreli; yoksa oluşturulur ve şifreli hâli depoya eklenir)
+        run: |
+          mkdir -p imza
+          if [ -f imza/kok.jks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in imza/kok.jks.enc -out "$RUNNER_TEMP/kok.jks" -pass env:IMZA
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/kok.jks" -storepass "$IMZA" -keypass "$IMZA" -alias sahafutbol \
+              -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=SAHA FUTBOL,O=AZAT,C=TR" >/dev/null 2>&1
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -in "$RUNNER_TEMP/kok.jks" -out imza/kok.jks.enc -pass env:IMZA
+            git config user.name "github-actions"; git config user.email "actions@github.com"
+            git add imza/kok.jks.enc && git commit -m "Kök imza anahtarı (şifreli)" && git push
+          fi
+      - name: Godot ve şablonlar
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSL -o g.zip "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_linux.x86_64.zip"
+          unzip -q g.zip && mv "Godot_v${GODOT_SURUM}_linux.x86_64" godot && chmod +x godot
+          curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
+          unzip -q -j t.tpz 'templates/android_*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_SDK_ROOT" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+      - name: Derle (kök, imzalı)
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/kok.jks
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: sahafutbol
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.IMZA_PAROLASI }}
+        run: |
+          cd oyun
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name=.*/version\/name=\"${{ inputs.surum }}\"/" export_presets.cfg
+          mkdir -p build
+          "$RUNNER_TEMP/godot" --headless --import || true
+          "$RUNNER_TEMP/godot" --headless --export-release "Android Kök" build/SAHA-Futbol.apk > ../derle.log 2>&1 || true
+          grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -30
+          test -f build/SAHA-Futbol.apk
+          rm -f "$RUNNER_TEMP/kok.jks"
+      - name: GitHub sürümü (Uygulama Merkezi buradan alır)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "v${{ inputs.surum }}" oyun/build/SAHA-Futbol.apk --title "SAHA FUTBOL ${{ inputs.surum }}" \
+            --notes "Kök sürüm. Yayına alma Uygulama Merkezi'nden." --latest

@@ -118,6 +118,7 @@ func _yazi():
 		"surme": y = "KONİ  %d / %d  ·  %.1f sn" % [_koni_i, _koniler.size(), sure]
 		_: y = "SERBEST ANTRENMAN  ·  GOL %d" % mac.skor[1]
 	ana.dokunmatik.skor_yazi = y
+	ana.dokunmatik.skorbord = {}
 
 const AD := {"sut": "ŞUT", "serbest_vurus": "SERBEST VURUŞ", "penalti": "PENALTI", "pas": "PAS", "surme": "TOP SÜRME", "serbest_antrenman": "SERBEST"}
 

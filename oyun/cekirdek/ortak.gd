@@ -10,8 +10,8 @@
 extends Node
 
 const UYG := "saha-futbol"
-const TEST := true
-const ON := "test/" if TEST else ""
+static var TEST: bool = not OS.has_feature("kok")
+static var ON: String = "test/" if TEST else ""
 const API := "AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY"
 const DB := "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app"
 
@@ -155,6 +155,7 @@ func ad_kontrol(ad: String) -> String:
 	if v is Dictionary and v.has("name"): _bekleyen.ad = str(v.name)
 	if v == null: return "yeni"
 	if v.has("authEposta"): return "sifre"
+	if (v.has("password") or v.has("tempPassword")) and not TEST: _bekleyen["eski"] = true; return "sifre"
 	if v.has("password") or v.has("tempPassword"): return "tasinmamis"
 	return "yeni"
 
@@ -165,6 +166,10 @@ func giris(pw: String, yeni: bool) -> String:
 	var kayit = _bekleyen.get("kayit")
 	var profil: String = _bekleyen.profil
 	var e0 := ""
+	if not yeni and _bekleyen.get("eski", false) and kayit is Dictionary:
+		# kök: Puan Tablosu'nun eski şifresiyle aynıysa ortak hesap burada açılır
+		if pw != str(kayit.get("password", "")) and pw != str(kayit.get("tempPassword", "")): return "sifre"
+		yeni = true
 	if not yeni and kayit is Dictionary:
 		e0 = kayit.authEposta
 		var j := await _auth("signInWithPassword", {"email": e0, "password": sifre(pw), "returnSecureToken": true})

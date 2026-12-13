@@ -23,6 +23,8 @@ var gizli_dugmeler := false      # tekrar sırasında
 var ruzgar := Vector2.ZERO        # m/s, ekran yönünde (x sağ, y aşağı)
 signal duraklat_istendi
 var skor_yazi := ""
+# Ayrıntılı skorbord (maçta): {ev, dep, ev_renk, dep_renk, skor:[a,b], dk, sn, devre, uzatma, kirmizi:[a,b], son_olay, hakimiyet}
+var skorbord := {}
 var bilgi_yazi := ""
 var bilgi_sure := 0.0
 
@@ -114,11 +116,14 @@ func _draw():
 			draw_rect(Rect2(m + Vector2(-70, -d[4] - 30), Vector2(140, 14)), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(m + Vector2(-70, -d[4] - 30), Vector2(140 * guc, 14)), Color(1, 0.85 - guc * 0.6, 0.1))
 	# skorbord
-	draw_rect(Rect2(16, 12, 300, 40), Color(0.05, 0.08, 0.12, 0.75))
-	draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
+	if skorbord.is_empty():
+		draw_rect(Rect2(16, 12, 300, 40), Color(0.05, 0.08, 0.12, 0.75))
+		draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
+	else:
+		_skorbord_ciz(f)
 	# rüzgâr oku (yön + km/sa)
 	if ruzgar.length() > 0.3:
-		var rm := Vector2(345, 32); var ry := ruzgar.normalized()
+		var rm := Vector2(40, 128) if not skorbord.is_empty() else Vector2(345, 32); var ry := ruzgar.normalized()
 		draw_circle(rm, 22, Color(0.05, 0.08, 0.12, 0.75))
 		draw_line(rm - ry * 13, rm + ry * 13, Color(0.6, 0.85, 1.0), 3.0, true)
 		draw_colored_polygon(PackedVector2Array([rm + ry * 16, rm + ry * 6 + ry.orthogonal() * 7, rm + ry * 6 - ry.orthogonal() * 7]), Color(0.6, 0.85, 1.0))
@@ -132,3 +137,55 @@ func _draw():
 	if bilgi_sure > 0.0:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		draw_string(f, Vector2((boy.x - g2) * 0.5, boy.y * 0.3), bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, minf(bilgi_sure, 1.0)))
+
+# TV tarzı skorbord: [renk şeridi | kısa ad | skor kutusu | kısa ad | renk şeridi] [süre + devre] [uzatma]
+# altında: kırmızı kartlar ve son olay şeridi (gol, kart…), ince topla oynama çubuğu
+func _skorbord_ciz(f: Font):
+	var sb := skorbord
+	var x := 16.0; var y := 12.0; var h := 46.0
+	var koyu := Color(0.04, 0.06, 0.1, 0.92); var acik := Color(0.97, 0.97, 0.98)
+	var ad_g := 74.0; var skor_g := 92.0; var sure_g := 104.0
+	var top_g := 10 + ad_g + skor_g + ad_g + 10
+	# gölge
+	draw_rect(Rect2(x + 3, y + 3, top_g + sure_g, h), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(x, y, top_g, h), koyu)
+	# takım renk şeritleri
+	draw_rect(Rect2(x, y, 8, h), sb.get("ev_renk", Color.RED))
+	draw_rect(Rect2(x + top_g - 8, y, 8, h), sb.get("dep_renk", Color.BLUE))
+	var ev: String = sb.get("ev", "EV"); var dep: String = sb.get("dep", "DEP")
+	_orta(f, ev, Vector2(x + 10 + ad_g * 0.5, y + 32), 24, acik)
+	# skor kutusu (açık zemin)
+	var sx := x + 10 + ad_g
+	draw_rect(Rect2(sx, y + 4, skor_g, h - 8), acik)
+	var skor: Array = sb.get("skor", [0, 0])
+	_orta(f, "%d - %d" % [skor[0], skor[1]], Vector2(sx + skor_g * 0.5, y + 33), 28, Color(0.05, 0.06, 0.1))
+	_orta(f, dep, Vector2(sx + skor_g + ad_g * 0.5, y + 32), 24, acik)
+	# süre
+	var tx := x + top_g
+	draw_rect(Rect2(tx, y, sure_g, h), Color(0.96, 0.73, 0.12))
+	var dk: int = sb.get("dk", 0); var sn: int = sb.get("sn", 0)
+	_orta(f, "%02d:%02d" % [dk, sn], Vector2(tx + sure_g * 0.5, y + 26), 24, Color(0.05, 0.05, 0.07))
+	_orta(f, str(sb.get("devre_yazi", "1. YARI")), Vector2(tx + sure_g * 0.5, y + 42), 13, Color(0.15, 0.12, 0.05))
+	var uz: int = sb.get("uzatma", 0)
+	if uz > 0:
+		draw_rect(Rect2(tx + sure_g, y, 46, h), Color(0.85, 0.15, 0.15))
+		_orta(f, "+%d" % uz, Vector2(tx + sure_g + 23, y + 31), 22, Color.WHITE)
+	# kırmızı kartlar (takım adının altında küçük kartlar)
+	var kr: Array = sb.get("kirmizi", [0, 0])
+	for k in int(kr[0]): draw_rect(Rect2(x + 14 + k * 12, y + h + 4, 9, 13), Color(0.9, 0.1, 0.1))
+	for k in int(kr[1]): draw_rect(Rect2(sx + skor_g + ad_g - 14 - k * 12, y + h + 4, 9, 13), Color(0.9, 0.1, 0.1))
+	# topla oynama çubuğu
+	var hk: float = sb.get("hakimiyet", 0.5)
+	var cy := y + h + (20.0 if int(kr[0]) + int(kr[1]) > 0 else 2.0)
+	draw_rect(Rect2(x, cy, top_g * hk, 4), sb.get("ev_renk", Color.RED))
+	draw_rect(Rect2(x + top_g * hk, cy, top_g * (1.0 - hk), 4), sb.get("dep_renk", Color.BLUE))
+	# son olay şeridi
+	var so: String = sb.get("son_olay", "")
+	if so != "":
+		var gw := f.get_string_size(so, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 24
+		draw_rect(Rect2(x, cy + 8, gw, 28), Color(0.04, 0.06, 0.1, 0.8))
+		draw_string(f, Vector2(x + 12, cy + 28), so, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.92))
+
+func _orta(f: Font, t: String, merkez: Vector2, boy: int, renk: Color):
+	var g := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
+	draw_string(f, Vector2(merkez.x - g * 0.5, merkez.y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, renk)

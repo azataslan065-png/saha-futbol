@@ -113,6 +113,9 @@ func duran_top_uzmani(t: int, tur: String, _nokta: Vector3):
 		if int(o.bilgi.get("no", -2)) == no: return o
 	return null
 
+var _renkler := {1: Color(0.82, 0.08, 0.1), -1: Color(0.1, 0.25, 0.8)}
+func takim_rengi(t: int) -> Color: return _renkler.get(t, Color.WHITE)
+
 func kisa_ad(t: int) -> String:
 	return takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
 
@@ -146,6 +149,7 @@ func _takimlar():
 		-1: [Color(0.95, 0.8, 0.1), Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), Color(0.95, 0.8, 0.1)]}
 	var pf = Ayar.profil.get("forma") if ag_rol() == "" else null
 	if pf is Array and pf.size() >= 4: renk[1] = [Color(pf[0]), Color(pf[1]), Color(pf[2]), Color(pf[3])]
+	_renkler = {1: renk[1][0], -1: renk[-1][0]}
 	var ev := []; var dep := []
 	for t in [1, -1]:
 		for i in DIZILIS.size():
@@ -190,7 +194,6 @@ func _physics_process(dt: float):
 		kontrol = mac.kontrol
 		halka.visible = kontrol != null
 		if kontrol: halka.position = Vector3(kontrol.position.x, 0.02, kontrol.position.z)
-		_kamera(dt)
 		return
 	mac.adim(dt, dokunmatik)
 	if ag: ag.ev_adim(dt)
@@ -203,7 +206,6 @@ func _physics_process(dt: float):
 	halka.visible = kontrol != null
 	var p := kontrol.position if kontrol else top.position
 	halka.position = Vector3(p.x, 0.02, p.z)
-	_kamera(dt)
 	# pas alacak oyuncuda ok
 	var alici: Futbolcu = mac._alici
 	ok.visible = alici != null and mac._takim(alici) == 1
@@ -212,54 +214,89 @@ func _physics_process(dt: float):
 # Kamera (istem §7.1): yayın kamerası sahanın yanından 16–18 m yükseklikten, topu yumuşak takip eder, hücum yönünde
 # önden boşluk bırakır; top kameraya yakın taç çizgisine gelince geri çekilip yükselir (top ve oyuncular görünür kalır).
 # Duran toplarda (serbest vuruş, korner, penaltı) topun arkasından kaleye bakan ayrı açı. Sarsıntı yok.
+# ═════════════ YAYIN KAMERASI (yeniden) ═════════════
+# Önceki kamera her fizik karesinde topun ham konumuna lerp ile gidip look_at sonucunu slerp ediyordu; top sürmedeki
+# küçük dokunuşlar, odakla birlikte değişen yükseklik/FOV ve fizik/çizim karesi uyumsuzluğu titreme yapıyordu.
+# Yeni düzen (TV yayını gibi): kamera ana tribünde saha kenarına paralel bir rayda gider, yüksekliği ve uzaklığı sabit,
+# FOV sabit. Odak = topun (ve kontrol edilen oyuncunun) yumuşatılmış konumu: kritik sönümlü yay (yarı ömür), küçük
+# hareketlerde ölü bölge, hıza göre az miktar ileri bakış. Her ÇİZİM karesinde ara değerlenmiş konumlarla güncellenir.
+const KAMERA := {"yayin": [16.5, 41.0, 31.0], "genis": [24.0, 52.0, 36.0], "yakin": [11.0, 31.0, 30.0]}   # yükseklik, uzaklık, FOV
+var _k_poz := Vector3(0, 16.5, 41.0); var _k_poz_h := Vector3.ZERO
+var _k_bak := Vector3.ZERO; var _k_bak_h := Vector3.ZERO
+var _odak_f := Vector3.ZERO; var _odak_h := Vector3.ZERO
+var _top_hiz_f := Vector3.ZERO
+var _k_ilk := true
+
+# kritik sönümlü yay (Unity SmoothDamp eşdeğeri); [konum, hız] döner
+static func _yay(simdi: Vector3, hedef: Vector3, hiz: Vector3, sure: float, dt: float) -> Array:
+	var w := 2.0 / maxf(sure, 0.0001); var x := w * dt
+	var us := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var fark := simdi - hedef
+	var tmp := (hiz + w * fark) * dt
+	var yeni_hiz := (hiz - w * tmp) * us
+	return [hedef + (fark + tmp) * us, yeni_hiz]
+
 func _kamera(dt: float):
-	var b := top.position
-	var thx: float = top.hiz.x
-	if ag_ayna: b = Vector3(-b.x, b.y, -b.z); thx = -thx
-	var yer: Vector3; var bak: Vector3
-	var d: Dictionary = mac.duran if mac.durum == "duran" else {}
+	if dt <= 0.0: return
+	var top_p: Vector3 = top.get_global_transform_interpolated().origin if top.is_inside_tree() else top.position
+	var kon: Futbolcu = kontrol
+	var kon_p: Vector3 = kon.get_global_transform_interpolated().origin if kon else top_p
+	_top_hiz_f = _top_hiz_f.lerp(Vector3(top.hiz.x, 0, top.hiz.z), clampf(dt * 1.5, 0.0, 1.0))
+	var ay := -1.0 if ag_ayna else 1.0
+	var yer: Vector3; var bak: Vector3; var fov := 31.0; var yumusak := 0.45
+	var d: Dictionary = mac.duran if mac and mac.durum == "duran" else {}
 	if d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
-		b = top.position
+		# duran top: topun arkasından, kaleye doğru (yumuşak geçiş)
 		var kale: Vector3 = mac._kale(d.takim)
-		var yon := (kale - b); yon.y = 0; yon = yon.normalized()
-		yer = b - yon * (11.0 if d.tur != "korner" else 8.0) + Vector3(0, 4.5, 0) + yon.cross(Vector3.UP) * 2.0
-		bak = b + yon * 12.0
-		kamera.fov = lerpf(kamera.fov, 48.0, clampf(2.0 * dt, 0.0, 1.0))
-	elif kamera_turu == "arka" and kontrol:
-		var ileri := kontrol.global_transform.basis.z
-		yer = kontrol.position - ileri * 7.5 + Vector3(0, 3.6, 0)
-		bak = kontrol.position + ileri * 6.0
-		kamera.fov = lerpf(kamera.fov, 55.0, clampf(2.0 * dt, 0.0, 1.0))
+		var yon := kale - top_p; yon.y = 0; yon = yon.normalized()
+		yer = top_p - yon * (11.0 if d.tur != "korner" else 8.0) + Vector3(0, 4.5, 0) + yon.cross(Vector3.UP) * 2.0
+		bak = top_p + yon * 12.0
+		fov = 48.0; yumusak = 0.6
+	elif kamera_turu == "arka" and kon:
+		var ileri := kon.global_transform.basis.z
+		yer = kon_p - ileri * 7.5 + Vector3(0, 3.6, 0); bak = kon_p + ileri * 6.0 + Vector3(0, 1.0, 0)
+		fov = 55.0; yumusak = 0.35
 	else:
-		var yuk: float = {"yayin": 17.0, "genis": 24.0, "yakin": 11.5}.get(kamera_turu, 17.0) * (1.0 + 0.3 * Ayar.kamera_yukseklik) * (1.0 - 0.25 * Ayar.kamera_yakinlik)
-		var aci: float = {"yayin": 34.0, "genis": 42.0, "yakin": 30.0}.get(kamera_turu, 34.0)
-		var onden := clampf(thx * 0.35, -6.0, 6.0)
-		odak = odak.lerp(Vector3(clampf(b.x + onden, -44.0, 44.0), 0, clampf(b.z, -30.0, 30.0) * 0.6), clampf(2.2 * dt, 0.0, 1.0))
-		var geri := clampf((b.z - 16.0) * 0.5, 0.0, 9.0)
-		yer = Vector3(odak.x * 0.95, yuk + geri * 0.6, minf(34.0 + odak.z * 0.25 + geri * 0.4 - (17.0 - yuk) * 0.4, 41.0))
-		bak = Vector3(odak.x, 0.0, lerpf(odak.z - 2.0, b.z - 4.0, geri / 9.0))
-		kamera.fov = lerpf(kamera.fov, aci + geri * 0.9, clampf(2.0 * dt, 0.0, 1.0))
-	if ag_ayna and not (d.has("tur") and d.tur in ["serbest", "korner", "penalti"]) and kamera_turu != "arka":
-		yer = Vector3(-yer.x, yer.y, -yer.z); bak = Vector3(-bak.x, bak.y, -bak.z)
-	kamera.position = kamera.position.lerp(yer, clampf(3.0 * dt, 0.0, 1.0))
-	var hedef_t := kamera.global_transform.looking_at(bak, Vector3.UP)
-	kamera.global_transform.basis = kamera.global_transform.basis.slerp(hedef_t.basis, clampf(4.0 * dt, 0.0, 1.0)).orthonormalized()
-	golge_odak = Vector3(bak.x, 0, bak.z)
+		var k: Array = KAMERA.get(kamera_turu, KAMERA.yayin)
+		# odak: top ağırlıklı, kontrol edilen oyuncu biraz; ileri bakış topun süzülmüş hızıyla (en çok 6 m)
+		var ham := top_p.lerp(kon_p, 0.2) + _top_hiz_f.limit_length(12.0) * 0.4
+		ham.y = 0.0
+		# ölü bölge: 1,5 m içindeki kıpırtılar kamerayı oynatmaz
+		var fark := ham - _odak_f; fark.y = 0
+		if fark.length() > 1.5: ham = _odak_f + fark.normalized() * (fark.length() - 1.5)
+		else: ham = _odak_f
+		var r := _yay(_odak_f, ham, _odak_h, 0.55, dt); _odak_f = r[0]; _odak_h = r[1]
+		var ox := clampf(_odak_f.x * ay, -42.0, 42.0)
+		var oz := clampf(_odak_f.z * ay, -30.0, 30.0)
+		var yuk: float = k[0] * (1.0 + 0.3 * Ayar.kamera_yukseklik) * (1.0 - 0.25 * Ayar.kamera_yakinlik)
+		var uz: float = k[1] * (1.0 - 0.25 * Ayar.kamera_yakinlik)
+		yer = Vector3(ox * 0.92, yuk, uz + maxf(oz, 0.0) * 0.12)      # ray: saha kenarına paralel
+		bak = Vector3(ox, 0.0, oz * 0.82 - 2.0)
+		fov = k[2]
+		if ag_ayna: yer = Vector3(-yer.x, yer.y, -yer.z); bak = Vector3(-bak.x, bak.y, -bak.z)
+	if _k_ilk:
+		_k_poz = yer; _k_bak = bak; _odak_f = top_p; _k_ilk = false
+	var r1 := _yay(_k_poz, yer, _k_poz_h, yumusak, dt); _k_poz = r1[0]; _k_poz_h = r1[1]
+	var r2 := _yay(_k_bak, bak, _k_bak_h, yumusak * 0.8, dt); _k_bak = r2[0]; _k_bak_h = r2[1]
+	kamera.global_position = _k_poz
+	if not _k_poz.is_equal_approx(_k_bak): kamera.look_at(_k_bak, Vector3.UP)
+	kamera.fov = lerpf(kamera.fov, fov, 1.0 - exp(-dt * 2.5))
+	golge_odak = Vector3(_k_bak.x, 0, _k_bak.z)
 
 func _process(_dt: float):
-	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z)
+	if mac and not test_modu and not (tekrar and tekrar.oynuyor): _kamera(_dt)
+	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z); _k_ilk = true
 	isik.odakla(kamera, golge_odak if mac else odak)
 	if mac and not test_modu:
 		_tribun_patlama = maxf(0.0, _tribun_patlama - _dt * 0.25)
 		Ses.ugultu(maxf(smoothstep(25.0, 50.0, absf(top.position.x)) * 0.6, _tribun_patlama))
 	if dokunmatik:
-		dokunmatik.fps_gizli = not Ayar.fps_goster
+		dokunmatik.fps_gizli = true
 		# rüzgâr: dünya yönünü kameraya göre ekrana çevir
 		var r: Vector3 = top.ruzgar if top else Vector3.ZERO
 		var sag := kamera.global_transform.basis.x; sag.y = 0; var ileri := -kamera.global_transform.basis.z; ileri.y = 0
 		dokunmatik.ruzgar = Vector2(r.dot(sag.normalized()), -r.dot(ileri.normalized()))
 	isik.temas_guncelle(oyuncular, top)
-	if dokunmatik: dokunmatik.fps_yazi = "%d FPS" % Engine.get_frames_per_second()
 	if mac and stadyum:
 		# tribün uğultusu / coşku pozisyona göre: top kalelere yaklaştıkça artar; gol anında gol atanın taraftarı
 		var c := 0.25 + 0.75 * smoothstep(30.0, 50.0, absf(top.position.x))

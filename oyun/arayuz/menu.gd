@@ -14,6 +14,7 @@ var sekme_dugmeleri := {}
 var secili := "lig"
 var _t := 0.0
 var _katman: Control
+var _kaydirici: ScrollContainer
 
 const SEKMELER := [["lig", "Lig"], ["arkadas", "Arkadaş maçı"], ["takim", "Takım"], ["antrenman", "Antrenman"], ["ayarlar", "Ayarlar"]]
 
@@ -55,6 +56,7 @@ func _ui_kur():
 	kok.add_child(orta)
 	var p := Tema.panel(); orta.add_child(p)
 	var kay := ScrollContainer.new(); kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; p.add_child(kay)
+	kay.scroll_deadzone = 14; _kaydirici = kay
 	icerik = VBoxContainer.new(); icerik.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	icerik.add_theme_constant_override("separation", 12); kay.add_child(icerik)
 	# alt sekmeler
@@ -75,12 +77,25 @@ func sec(ad: String):
 		for d in ["normal", "hover", "focus"]: b.add_theme_stylebox_override(d, st)
 		b.add_theme_color_override("font_color", Color(0.05, 0.05, 0.06) if k == ad else Tema.YAZI)
 	for c in icerik.get_children(): c.queue_free()
+	_kaydirici.scroll_vertical = 0
+	_kaydirma_ayarla.call_deferred()
 	match ad:
 		"lig": _lig()
 		"arkadas": _arkadas()
 		"takim": _takim()
 		"antrenman": _antrenman()
 		"ayarlar": _ayarlar()
+
+# Ayarlar gibi uzun sayfalar parmakla aşağı kaysın: düğmeler, etiketler ve satırlar sürüklemeyi kaydırıcıya geçirir
+# (önceden düğme/anahtar/seçim kutuları dokunuşu yutuyor, sayfa kaymıyordu). Kaydırıcı ve yazı kutuları kendisi tutar.
+func _kaydirma_ayarla():
+	for c in icerik.find_children("*", "Control", true, false):
+		if c is Slider or c is LineEdit or c is TextEdit: continue
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	await get_tree().process_frame
+	for c in icerik.find_children("*", "Control", true, false):
+		if c is Slider or c is LineEdit or c is TextEdit: continue
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _baslik(s: String): icerik.add_child(Tema.etiket(s, 34, Tema.VURGU))
 func _not(s: String): icerik.add_child(Tema.etiket(s, 22, Tema.SOLUK, true))
@@ -229,6 +244,8 @@ func _takim():
 	icerik.add_child(g)
 
 func _temizle():
+	_kaydirici.scroll_vertical = 0
+	_kaydirma_ayarla.call_deferred()
 	for c in icerik.get_children(): c.queue_free()
 
 func _transfer():
@@ -345,7 +362,6 @@ func _ayarlar():
 	icerik.add_child(Tema.secenek("Grafik kalitesi", ["Otomatik", "Düşük performans", "Orta", "Yüksek"], kal.find(Ayar.kalite),
 		func(i): Ayar.kalite = kal[i]; Ayar.kaydet()))
 	icerik.add_child(Tema.kaydirici("Çözünürlük ölçeği", Ayar.cozunurluk, 0.6, 1.0, func(v): Ayar.cozunurluk = v; Ayar.kaydet()))
-	icerik.add_child(Tema.anahtar("FPS göstergesi", Ayar.fps_goster, func(v): Ayar.fps_goster = v; Ayar.kaydet()))
 	icerik.add_child(Tema.anahtar("Radar (mini saha)", Ayar.radar, func(v): Ayar.radar = v; Ayar.kaydet()))
 	icerik.add_child(Tema.anahtar("Gol tekrarları", Ayar.tekrarlar, func(v): Ayar.tekrarlar = v; Ayar.kaydet()))
 	_baslik("Oyun")
@@ -377,7 +393,7 @@ func _ayarlar():
 	icerik.add_child(Tema.dugme("Sıralama", _siralama))
 	icerik.add_child(Tema.dugme("Geri bildirim gönder", _geri_bildirim))
 	_baslik("Hakkında")
-	_not("Yüklü sürüm: %s · TEST · Cihaz: %s" % [Ayar.SURUM, OS.get_model_name()])
+	_not("Yüklü sürüm: %s%s · Cihaz: %s" % [Ayar.SURUM, " · TEST" if Ayar.TEST else "", OS.get_model_name()])
 
 func _siralama():
 	_temizle(); _baslik("Sıralama (lig puanı)")

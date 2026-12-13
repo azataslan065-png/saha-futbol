@@ -4,7 +4,7 @@
 # Test sürümü yolları "test/" önekiyle yazar. Yapılandırma varliklar/firebase.json; yoksa çevrim dışı.
 extends Node
 
-const TEST := true
+var TEST: bool = not OS.has_feature("kok")
 var yapilandirma := {}
 var cevrimici := false
 var kimlik_belirteci := ""
@@ -12,8 +12,9 @@ var kullanici_id := ""
 var son_hata := 0                       # 0 tamam · -1 ağa ulaşılamadı · >0 HTTP kodu
 
 func _ready():
-	if FileAccess.file_exists("res://varliklar/firebase.json"):
-		yapilandirma = JSON.parse_string(FileAccess.get_file_as_string("res://varliklar/firebase.json"))
+	var dosya := "res://varliklar/firebase.json" if TEST else "res://varliklar/firebase_kok.json"   # test ve kök ayrı veritabanı
+	if FileAccess.file_exists(dosya):
+		yapilandirma = JSON.parse_string(FileAccess.get_file_as_string(dosya))
 		cevrimici = yapilandirma.has("databaseURL")
 
 func _yol(y: String) -> String: return ("test/" if TEST else "") + y.trim_prefix("/")
