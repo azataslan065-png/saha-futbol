@@ -40,6 +40,12 @@ func _ready():
 func _ui_kur():
 	var cl := CanvasLayer.new(); add_child(cl)
 	ui = Control.new(); cl.add_child(ui); ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Ekranın tamamı tek dokunma alanı (düz bir Control dokunuşu yutuyordu, _unhandled_input'a hiç ulaşmıyordu)
+	var alan := Button.new(); alan.flat = true; alan.focus_mode = Control.FOCUS_NONE
+	for d in ["normal", "hover", "pressed", "focus", "disabled"]: alan.add_theme_stylebox_override(d, StyleBoxEmpty.new())
+	ui.add_child(alan); alan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	alan.button_down.connect(_dokunus)
 	# alt karartma
 	var alt := TextureRect.new()
 	var g := GradientTexture2D.new(); var gr := Gradient.new()
@@ -66,9 +72,9 @@ func _ui_kur():
 	ui.add_child(_ipucu); _ipucu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_ipucu.position.y -= 80; _ipucu.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	# kullanıcı adı + avatar (sol üst)
-	var kul := HBoxContainer.new(); kul.position = Vector2(28, 24); ui.add_child(kul)
+	var kul := HBoxContainer.new(); kul.position = Vector2(28, 24); ui.add_child(kul); kul.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kul.add_theme_constant_override("separation", 12)
-	var av := Panel.new(); av.custom_minimum_size = Vector2(56, 56)
+	var av := Panel.new(); av.custom_minimum_size = Vector2(56, 56); av.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	av.add_theme_stylebox_override("panel", Tema.kutu_stil(Tema.VURGU, 28))
 	var bas_harf := Tema.etiket(_bas_harf(), 28, Color(0.05, 0.05, 0.05)); bas_harf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bas_harf.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -134,11 +140,13 @@ func _process(dt: float):
 	_ipucu.modulate.a = 0.55 + 0.45 * sin(_t * 3.0)
 
 func _unhandled_input(e: InputEvent):
+	if e is InputEventKey and e.pressed: _dokunus()
+
+func _dokunus():
 	if not _hazir or is_instance_valid(_katman): return
-	if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed) or (e is InputEventKey and e.pressed):
-		if _ipucu.text.begins_with("Bağlantı"): _hazir = false; _baslat(); return
-		_hazir = false
-		_dokunuldu()
+	if _ipucu.text.begins_with("Bağlantı"): _hazir = false; _baslat(); return
+	_hazir = false
+	_dokunuldu()
 
 func _dokunuldu():
 	Ses.tus()
@@ -182,25 +190,35 @@ func _isim_sor() -> void:
 	while not bitti[0]: await get_tree().process_frame
 	_katman.queue_free()
 
+const TANITIM := [
+	["Hoş geldin!", "SAHA FUTBOL'da kendi takımını kur, ligde kendi maçını oyna, arkadaşlarınla karşılaş."],
+	["Kontroller", "Sol yarıda parmağının değdiği yerde çubuk açılır. Sağda ŞUT (basılı tut: güç), PAS, ORTA ve KOŞ var. Top sende değilken düğmeler KAY, BASKI ve DEĞİŞ olur."],
+	["Lig ve takım", "Takımın düşük güçlü bir kadroyla başlar. Maçlardan SL kazan, transfer piyasasından güçlü oyuncular al."],
+]
+var _tanitim_i := 0
+var _tanitim_bitti := false
+
+# Not: önceki sürümde sayfa geçişi kendini çağıran bir lambda ile yapılıyordu; GDScript lambdası değişkeni
+# oluşturulduğu andaki değeriyle yakaladığı için "İleri" hiçbir şey yapmıyor, giriş tanıtımda takılıyordu.
 func _tanitim() -> void:
-	var adimlar := [
-		["Hoş geldin, %s!" % Ayar.profil.ad, "SAHA FUTBOL'da kendi takımını kur, ligde kendi maçını oyna, arkadaşlarınla karşılaş."],
-		["Kontroller", "Sol yarıda parmağının değdiği yerde çubuk açılır. Sağda ŞUT (basılı tut: güç), PAS, ORTA ve KOŞ var. Top sende değilken düğmeler KAY, BASKI ve DEĞİŞ olur."],
-		["Lig ve takım", "Takımın düşük güçlü bir kadroyla başlar. Maçlardan SL kazan, transfer piyasasından güçlü oyuncular al."],
-	]
-	var i := [0]; var bitti := [false]
-	var goster := func(): pass
-	goster = func():
-		if is_instance_valid(_katman): _katman.queue_free()
-		var son: bool = i[0] == adimlar.size() - 1
-		_bilgi_katmani(adimlar[i[0]][0], adimlar[i[0]][1], [
-			["Başla ✓" if son else "İleri →", func():
-				if son: bitti[0] = true
-				else: i[0] += 1; goster.call()],
-			["Atla", func(): bitti[0] = true]])
-	goster.call()
-	while not bitti[0]: await get_tree().process_frame
-	_katman.queue_free()
+	_tanitim_i = 0; _tanitim_bitti = false
+	_tanitim_sayfa()
+	while not _tanitim_bitti: await get_tree().process_frame
+	if is_instance_valid(_katman): _katman.queue_free()
+
+func _tanitim_sayfa():
+	if is_instance_valid(_katman): _katman.queue_free()
+	var son := _tanitim_i == TANITIM.size() - 1
+	var baslik: String = TANITIM[_tanitim_i][0]
+	if _tanitim_i == 0: baslik = "Hoş geldin, %s!" % Ayar.profil.ad
+	_bilgi_katmani(baslik, TANITIM[_tanitim_i][1], [
+		["Başla ✓" if son else "İleri →", _tanitim_ileri],
+		["Atla", func(): _tanitim_bitti = true]])
+
+func _tanitim_ileri():
+	if _tanitim_i >= TANITIM.size() - 1: _tanitim_bitti = true; return
+	_tanitim_i += 1
+	_tanitim_sayfa()
 
 func _takim_sec() -> void:
 	var bitti := [false]
