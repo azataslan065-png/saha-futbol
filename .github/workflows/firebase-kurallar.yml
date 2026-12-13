@@ -4,7 +4,7 @@ name: Firebase kuralları
 on:
   push:
     branches: [main]
-    paths: [firebase/database.rules.json]
+    paths: [firebase/database.rules.json, firebase/yoneticiler.json, .github/workflows/firebase-kurallar.yml]
   workflow_dispatch:
 jobs:
   yukle:
@@ -38,7 +38,8 @@ jobs:
                 "| anahtar satırı:", pk.count("\n"), "| başı doğru:", pk.startswith("-----BEGIN PRIVATE KEY-----"),
                 "| anahtar no uzunluğu:", len(bilgi.get("private_key_id", "")))
           k = service_account.Credentials.from_service_account_info(bilgi,
-              scopes=["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
+              scopes=["https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email",
+                      "https://www.googleapis.com/auth/cloud-platform"])
           k.refresh(Request())
           r = requests.put(os.environ["DB_URL"].rstrip("/") + "/.settings/rules.json",
               headers={"Authorization": "Bearer " + k.token}, data=open("firebase/database.rules.json", "rb").read())
@@ -46,6 +47,26 @@ jobs:
           # uygulama ayarları yoksa başlangıç değerleri (bakım kapalı); sonra Yönetim Paneli'nden değişir
           u = os.environ["DB_URL"].rstrip("/") + "/test/ayarlar/uygulama.json"
           h = {"Authorization": "Bearer " + k.token}
+          # Yöneticiler: firebase/yoneticiler.json'daki oyun adları → Auth hesabı → test/yoneticiler/<uid> = ad
+          pid = bilgi["project_id"]
+          import unicodedata
+          def eposta(ad):
+              t = ad.strip().lower()
+              for a, b in [("ç","c"),("ğ","g"),("ı","i"),("ö","o"),("ş","s"),("ü","u"),("i̇","i"),(" ",".")]: t = t.replace(a, b)
+              return "".join(c for c in t if c.isalnum() or c in "._-") + "@sahafutbol.oyun"
+          adlar = json.load(open("firebase/yoneticiler.json"))
+          for ad in adlar:
+              e = eposta(ad)
+              q = requests.post(f"https://identitytoolkit.googleapis.com/v1/projects/{pid}/accounts:lookup", headers=h, json={"email": [e]}).json()
+              kul = q.get("users", [])
+              if kul:
+                  uid = kul[0]["localId"]
+                  requests.put(os.environ["DB_URL"].rstrip("/") + f"/test/yoneticiler/{uid}.json", headers=h, json=ad)
+                  print("yönetici:", ad, "→ hesap bulundu")
+              else: print("yönetici:", ad, "→ hesap YOK (önce oyuna bu adla giriş yapılmalı)")
+          # kayıtlı hesap sayısı ve adları (e-posta kullanıcı adından türetildiği için gizli değil)
+          l = requests.post(f"https://identitytoolkit.googleapis.com/v1/projects/{pid}/accounts:query", headers=h, json={"returnUserInfo": True, "limit": "50"}).json()
+          print("hesaplar:", [x.get("email", "?").split("@")[0] for x in l.get("userInfo", [])])
           if requests.get(u, headers=h).json() is None:
               print("ayarlar:", requests.put(u, headers=h, json={"bakim": False, "bakim_izinli": [], "zorunlu_guncelleme": False, "surum": ""}).status_code)
           P

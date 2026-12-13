@@ -5,7 +5,7 @@
     "test": {
       "ayarlar": {
         ".read": true,
-        ".write": false
+        ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
       },
       "lig": {
         ".read": "auth != null",
@@ -15,27 +15,56 @@
             ".validate": "newData.hasChildren(['ev', 'dep', 'skor'])"
           }
         },
-        "tablo": { ".write": false }
+        "tablo": {
+          ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
+        },
+        "fikstur": {
+          ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
+        }
       },
       "davetler": {
         "$alici": {
           ".read": "auth != null",
-          "$gonderen": { ".write": "auth != null" }
+          "$gonderen": {
+            ".write": "auth != null"
+          }
         }
       },
       "transferler": {
-        "$id": { ".write": "auth != null && !data.exists()" }
+        "$id": {
+          ".write": "auth != null && !data.exists()"
+        }
       },
       "teshis": {
         "$tur": {
-          "$id": { ".write": "auth != null && !data.exists()" }
-        }
+          "$id": {
+            ".write": "auth != null && !data.exists()"
+          }
+        },
+        ".read": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
       },
       "oyuncular": {
         "$uid": {
           ".read": "auth != null && auth.uid == $uid",
-          ".write": "auth != null && auth.uid == $uid"
-        }
+          ".write": "auth != null && (auth.uid == $uid || root.child('test/yoneticiler').child(auth.uid).exists())"
+        },
+        ".read": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
+      },
+      "yoneticiler": {
+        ".read": "auth != null && data.child(auth.uid).exists()",
+        ".write": false
+      },
+      "duyurular": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
+      },
+      "sponsorlar": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
+      },
+      "sesler": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('test/yoneticiler').child(auth.uid).exists()"
       }
     }
   }
