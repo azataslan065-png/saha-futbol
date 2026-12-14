@@ -107,8 +107,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 4. İlk 11 anonsu, maç önü bekleme + diyalog, isim sesleri (isimSes) dokunuşta
 - [x] 5. Maç sonu: oyuncu puanları, sonucu görsel kaydet, paylaş, rövanş (arkadaş maçı)
 - [x] 6. Forma: Lig renklerine dön, Renk Arama Motoru
-- [ ] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
-- [ ] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
+- [x] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
+- [x] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
 - [ ] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim
 - [ ] 10. Antrenman modları (eksik 9 mod)
 - [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu

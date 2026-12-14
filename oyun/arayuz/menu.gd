@@ -436,7 +436,23 @@ func _takim():
 	for d in [["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
 			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar]]:
 		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 128)
+	_teklif_uret()
+	var tek: Array = Ayar.profil.get("teklifler", [])
+	if not tek.is_empty():
+		_baslik("Gelen transfer teklifleri")
+		var tv := _kart()
+		for t in tek:
+			var o = _kadroda(int(t.no))
+			if o == null: continue
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); tv.add_child(h)
+			var l := Tema.etiket("%s, %s %s için %s SL teklif etti (değer %s SL)" % [t.kulup, o.ad, o.soyad, _sayi(int(t.tutar)), _sayi(Kadro.fiyat(o))], 21, Tema.YAZI, true)
+			h.add_child(l)
+			var b := Tema.dugme("Kabul et", func(): _sat(t), true, 20); b.custom_minimum_size = Vector2(150, 50); h.add_child(b)
+			var b2 := Tema.dugme("Reddet", func(): _teklif_sil(t); sec("takim"), false, 20); b2.custom_minimum_size = Vector2(130, 50); h.add_child(b2)
 	_baslik("Kadro")
+	if _yer_degis >= 0:
+		var k0: Array = Kadro.kullanici()
+		if _yer_degis < k0.size(): _not("Yer değiştir: %s %s ile değişecek oyuncuya dokun." % [k0[_yer_degis].ad, k0[_yer_degis].soyad])
 	_kadro_tablosu(Kadro.kullanici(), func(_o): pass, "")
 	_not("İlk 11 üstte; soluk satırlar yedek. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler.")
 
@@ -444,7 +460,7 @@ func _takim():
 func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 	var v := _kart(); v.add_theme_constant_override("separation", 2)
 	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 12); v.add_child(bh)
-	for x in [["No", 44], ["Mevki", 66], ["Oyuncu", 0], ["Güç", 60], ["Hız", 50], ["Şut", 50], ["Pas", 50]] + ([[dugme_yazi, 230]] if dugme_yazi != "" else []):
+	for x in [["No", 44], ["Mevki", 66], ["Oyuncu", 0], ["Güç", 60], ["Hız", 50], ["Şut", 50], ["Pas", 50]] + ([[dugme_yazi, 292]] if dugme_yazi != "" else []):
 		var l := Tema.etiket(x[0].to_upper(), 16, Tema.SOLUK, false, "Bold"); l.custom_minimum_size = Vector2(x[1], 0)
 		if x[1] == 0: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		else: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -455,6 +471,7 @@ func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 		st.content_margin_top = 5; st.content_margin_bottom = 5; sat.add_theme_stylebox_override("panel", st); v.add_child(sat)
 		if dugme_yazi == "" and i == 11: v.move_child(sat, v.get_child_count() - 1)
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); sat.add_child(h)
+		if dugme_yazi == "": _dokunulur(sat, func(): _kadro_dokun(o))
 		var soluk: bool = dugme_yazi == "" and i >= 11
 		h.modulate = Color(1, 1, 1, 0.55) if soluk else Color.WHITE
 		var no := Tema.etiket(str(o.no) if int(o.no) > 0 else "–", 22, Tema.SOLUK, false, "Bold"); no.custom_minimum_size = Vector2(44, 0); no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(no)
@@ -490,12 +507,153 @@ func _transfer():
 		var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
 		var fiyat := Kadro.fiyat(o)
 		var b := Tema.dugme("Al · %s SL" % _sayi(fiyat), func(): _satin_al(o, anahtar), true, 20)
-		b.custom_minimum_size = Vector2(230, 48)
+		b.custom_minimum_size = Vector2(170, 48)
+		var reddedilen: Array = Ayar.profil.get("reddedilen", [])
+		var tb := Tema.dugme("Teklif", func(): _teklif_ver(o, anahtar), false, 20); tb.custom_minimum_size = Vector2(110, 48)
+		tb.disabled = alinan.has(anahtar) or reddedilen.has(anahtar)
+		sat.add_child(tb)
 		b.disabled = alinan.has(anahtar) or int(Ayar.profil.sl) < fiyat
 		if alinan.has(anahtar): b.text = "Alındı"
 		if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
 		sat.add_child(b), "Satın al")
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
+# ── Oyuncu kartı (istem §6.3) ──
+var _yer_degis := -1
+func _kadroda(no: int):
+	for o in Kadro.kullanici(): if int(o.no) == no: return o
+	return null
+
+# Dokunma (kaydırmayla karışmasın: basıp 14 pikselden az kayarak bırakınca)
+func _dokunulur(c: Control, f: Callable):
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	c.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: c.set_meta("bas", e.position)
+			elif c.has_meta("bas") and (e.position - c.get_meta("bas")).length() < 14.0: c.remove_meta("bas"); Ses.tus(); f.call())
+
+func _kadro_dokun(o: Dictionary):
+	var k: Array = Kadro.kullanici()
+	var i := k.find(o)
+	if _yer_degis >= 0 and i >= 0 and i != _yer_degis:
+		var a = k[_yer_degis]; k[_yer_degis] = k[i]; k[i] = a
+		# kaleci yalnız kaleciyle yer değiştirebilir (ilk sıra kaleci)
+		if str(k[0].mevki) != "K": k[i] = k[_yer_degis]; k[_yer_degis] = a; _mesaj("Olmaz", "İlk 11'in ilk oyuncusu kaleci olmalı.")
+		else: Ayar.profil.kadro = k; Ayar.kaydet()
+		_yer_degis = -1; sec("takim"); return
+	_yer_degis = -1
+	_oyuncu_karti(o)
+
+func _oyuncu_karti(o: Dictionary):
+	_temizle()
+	_baslik("%s %s" % [o.ad, o.soyad])
+	var k: Array = Kadro.kullanici(); var i := k.find(o)
+	var kv := _kart(); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 22); kv.add_child(h)
+	var sol := VBoxContainer.new(); sol.add_theme_constant_override("separation", 6); h.add_child(sol)
+	var gr := Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 54); gr.custom_minimum_size = Vector2(120, 0); sol.add_child(gr)
+	sol.add_child(Tema.rozet(str(o.mevki), Tema.mevki_rengi(str(o.mevki)), 22))
+	sol.add_child(Tema.etiket("No %d%s" % [int(o.no), "  · Kaptan" if o.get("kaptan", false) else ""], 20, Tema.SOLUK))
+	sol.add_child(Tema.etiket("İlk 11" if i >= 0 and i < 11 else "Yedek", 20, Tema.VURGU if i < 11 else Tema.SOLUK))
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 40); g.add_theme_constant_override("v_separation", 6)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(g)
+	var mac := int(o.get("mac", 0)); var ort := float(o.get("puan_top", 0.0)) / maxf(mac, 1)
+	var deger := Kadro.fiyat(o); var alis := int(o.get("alis", 0)); var gel := int(o.get("gelisim", 0))
+	var satirlar := [["Hız", str(o.hiz)], ["Şut", str(o.sut)], ["Pas", str(o.pas)], ["Gelişim", ("%+d" % gel) if gel != 0 else "—"],
+		["Değer", _sayi(deger) + " SL"], ["Maç", str(mac)], ["Ortalama puan", ("%.1f" % ort) if mac > 0 else "—"],
+		["Alış fiyatı", (_sayi(alis) + " SL") if alis > 0 else "Altyapı"], ["Kâr / zarar", (("%+d" % (deger - alis)) + " SL") if alis > 0 else "—"],
+		["Durum", Kadro.durum_yazisi(o) if Kadro.durum_yazisi(o) != "" else "Hazır"]]
+	for sx in satirlar:
+		g.add_child(Tema.etiket(sx[0], 21, Tema.SOLUK))
+		var l := Tema.etiket(sx[1], 23, Tema.YAZI, false, "Bold")
+		if sx[0] == "Kâr / zarar" and alis > 0: l.add_theme_color_override("font_color", Tema.YESIL if deger >= alis else Tema.KIRMIZI)
+		g.add_child(l)
+	var b := HBoxContainer.new(); b.add_theme_constant_override("separation", 10); icerik.add_child(b)
+	var bk := Tema.dugme("Kaptan yap", func():
+		for x in k: x["kaptan"] = false
+		o["kaptan"] = true; Ayar.profil.kadro = k; Ayar.kaydet(); _oyuncu_karti(o), false, 22)
+	bk.disabled = o.get("kaptan", false); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_child(bk)
+	var by := Tema.dugme("Yer değiştir", func(): _yer_degis = i; sec("takim"), false, 22); by.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.add_child(by)
+	var satista: Array = Ayar.profil.get("satista", [])
+	var bs := Tema.dugme("Satıştan çek" if satista.has(int(o.no)) else "Satışa çıkar", func():
+		if satista.has(int(o.no)): satista.erase(int(o.no)); _teklifleri_temizle(int(o.no))
+		else: satista.append(int(o.no))
+		Ayar.profil["satista"] = satista; Ayar.kaydet(); _oyuncu_karti(o), false, 22)
+	bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bs.disabled = str(o.mevki) == "K" and k.filter(func(x): return x.mevki == "K").size() < 2
+	b.add_child(bs)
+	if satista.has(int(o.no)): _not("Satışta: kulüplerden gelen teklifler Takım sayfasında görünür.")
+	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
+# ── Transfer satışı ve teklifleri (istem §6.3) ──
+const KULUPLER := ["Kartalspor", "Yıldızgücü", "Boğaziçi SK", "Anadolu Gençlik", "Ege Yıldızları", "Karadeniz Gücü", "Başkent FK", "Toroslar SK"]
+func _teklif_uret():
+	var satista: Array = Ayar.profil.get("satista", [])
+	var tek: Array = Ayar.profil.get("teklifler", [])
+	var simdi := int(Time.get_unix_time_from_system())
+	var degisti := false
+	for no in satista:
+		var o = _kadroda(int(no))
+		if o == null: continue
+		if tek.any(func(t): return int(t.no) == int(no)): continue
+		var son := int(Ayar.profil.get("son_teklif", {}).get(str(no), 0))
+		if simdi - son < 600: continue                     # aynı oyuncuya en çok 10 dakikada bir teklif
+		if randf() < 0.6:
+			var tutar := int(Kadro.fiyat(o) * randf_range(0.8, 1.15) / 100.0) * 100
+			tek.append({"no": int(no), "tutar": maxi(tutar, 100), "kulup": KULUPLER.pick_random()})
+			var st: Dictionary = Ayar.profil.get("son_teklif", {}); st[str(no)] = simdi; Ayar.profil["son_teklif"] = st
+			degisti = true
+	if degisti: Ayar.profil["teklifler"] = tek; Ayar.kaydet()
+
+func _teklif_sil(t: Dictionary):
+	var tek: Array = Ayar.profil.get("teklifler", [])
+	tek = tek.filter(func(x): return not (int(x.no) == int(t.no) and int(x.tutar) == int(t.tutar)))
+	Ayar.profil["teklifler"] = tek; Ayar.kaydet()
+
+func _teklifleri_temizle(no: int):
+	Ayar.profil["teklifler"] = (Ayar.profil.get("teklifler", []) as Array).filter(func(x): return int(x.no) != no); Ayar.kaydet()
+
+# Satış: oyuncu ayrılır, yerine aynı mevkiden genç (düşük güçlü) altyapı oyuncusu gelir
+func _sat(t: Dictionary):
+	var k: Array = Kadro.kullanici()
+	for i in k.size():
+		if int(k[i].no) != int(t.no): continue
+		var giden: Dictionary = k[i]
+		var genc: Dictionary = Kadro.olustur(randi())[0].duplicate()
+		var g := randi_range(46, 58)
+		genc.merge({"no": giden.no, "mevki": giden.mevki, "guc": g, "hiz": g + randi_range(-5, 5), "sut": g + randi_range(-5, 5), "pas": g + randi_range(-5, 5), "kaptan": giden.get("kaptan", false)}, true)
+		for key in ["mac", "puan_top", "alis", "gelisim", "ceza", "sakat", "sari_birikim"]: genc.erase(key)
+		k[i] = genc
+		Ayar.profil.sl = int(Ayar.profil.sl) + int(t.tutar)
+		var satista: Array = Ayar.profil.get("satista", []); satista.erase(int(t.no)); Ayar.profil["satista"] = satista
+		_teklifleri_temizle(int(t.no))
+		Ayar.profil.kadro = k; Ayar.kaydet()
+		Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "satilan": giden, "tutar": int(t.tutar), "kulup": t.kulup})
+		_mesaj("Satış tamam", "%s %s, %s kulübüne %s SL'ye satıldı. Yerine altyapıdan %s %s geldi." % [giden.ad, giden.soyad, t.kulup, _sayi(int(t.tutar)), genc.ad, genc.soyad])
+		break
+	sec("takim")
+
+# Teklif ver: fiyata yakınlık kabul olasılığını belirler; reddedilen oyuncuya o gün yeniden teklif verilemez
+func _teklif_ver(o: Dictionary, anahtar: String):
+	var fiyat := Kadro.fiyat(o)
+	var oran := [0.85]
+	var l := Tema.etiket("", 24, Tema.VURGU, false, "Bold")
+	var guncelle := func(): l.text = "Teklif: %s SL (fiyat %s SL)" % [_sayi(int(fiyat * oran[0] / 100.0) * 100), _sayi(fiyat)]
+	guncelle.call()
+	var kutu: Control = Tema.onay(self, "%s %s için teklif" % [o.ad, o.soyad], "Fiyatın %60–%100'ü arası teklif ver. Fiyata ne kadar yakınsa kabul olasılığı o kadar yüksek; reddedilirse bugün yeniden teklif verilemez.",
+		"Teklif ver", "Vazgeç", func():
+			var tutar := int(fiyat * oran[0] / 100.0) * 100
+			if int(Ayar.profil.sl) < tutar: _mesaj("Bakiye yetersiz", "Bu teklif için %s SL gerekiyor." % _sayi(tutar)); return
+			var olasilik := smoothstep(0.62, 0.98, oran[0])
+			if randf() < olasilik:
+				var o2 := o.duplicate(); o2["teklif_fiyat"] = tutar
+				_satin_al(o2, anahtar)
+			else:
+				var red: Array = Ayar.profil.get("reddedilen", []); red.append(anahtar); Ayar.profil["reddedilen"] = red; Ayar.kaydet()
+				_mesaj("Teklif reddedildi", "Kulüp %s SL teklifini kabul etmedi." % _sayi(tutar)); _transfer())
+	# kaydırıcı onay kutusunun metninin altına eklenir
+	var v: VBoxContainer = kutu.find_children("*", "VBoxContainer", true, false)[0]
+	var kd := HSlider.new(); kd.min_value = 0.6; kd.max_value = 1.0; kd.step = 0.01; kd.value = oran[0]; kd.custom_minimum_size = Vector2(0, 48)
+	kd.value_changed.connect(func(x): oran[0] = x; guncelle.call())
+	v.add_child(l); v.move_child(l, 2); v.add_child(kd); v.move_child(kd, 3)
 
 func _satin_al(o: Dictionary, anahtar: String):
 	var kadro := Kadro.kullanici()
@@ -507,8 +665,9 @@ func _satin_al(o: Dictionary, anahtar: String):
 			if kadro[i].mevki != "K" and (en < 0 or kadro[i].guc < kadro[en].guc): en = i
 	var giden: Dictionary = kadro[en]
 	var yeni := o.duplicate(); yeni.no = giden.no; yeni.kaptan = giden.get("kaptan", false)
+	yeni["alis"] = int(o.get("teklif_fiyat", Kadro.fiyat(o))); yeni.erase("teklif_fiyat"); yeni.erase("ozel")
 	kadro[en] = yeni
-	Ayar.profil.sl = int(Ayar.profil.sl) - Kadro.fiyat(o) + Kadro.fiyat(giden) / 2
+	Ayar.profil.sl = int(Ayar.profil.sl) - int(o.get("teklif_fiyat", Kadro.fiyat(o))) + Kadro.fiyat(giden) / 2
 	var alinan: Array = Ayar.profil.get("alinan", []); alinan.append(anahtar); Ayar.profil["alinan"] = alinan
 	Ayar.profil.kadro = kadro; Ayar.kaydet()
 	Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "alinan": yeni, "giden": giden})
