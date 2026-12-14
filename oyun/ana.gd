@@ -83,6 +83,9 @@ func _ready():
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal("vurus", clampf(g / 20.0, 0.1, 0.5)))
 	# spiker, yorumcu, stat anonsu, taraftar: Ses Kaydı sayfasındaki kayıtlarla (mac/anlatici.gd, cekirdek/anlatim.gd)
 	anlatici = Anlatici.new(); anlatici.name = "Anlatici"; add_child(anlatici); anlatici.kur(self)
+	# yarım kalan maça devam (istem §7.5)
+	if Ayar.mac.get("devam", false) and YarimMac.var_mi(): YarimMac.uygula(self, YarimMac.oku())
+	Ayar.mac.erase("devam")
 
 var mac: Mac
 var tekrar: Tekrar
@@ -136,6 +139,7 @@ func _gol_tekrari(veri: Dictionary):
 func ag_bitti(): _mac_bitti()
 
 func _mac_bitti():
+	YarimMac.sil()
 	await get_tree().create_timer(2.5).timeout
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
@@ -205,6 +209,8 @@ func _physics_process(dt: float):
 		if kontrol: halka.position = Vector3(kontrol.position.x, 0.02, kontrol.position.z)
 		return
 	mac.adim(dt, dokunmatik)
+	_yarim_t += dt
+	if _yarim_t > 5.0: _yarim_t = 0.0; YarimMac.kaydet(self)
 	if ag: ag.ev_adim(dt)
 	if not mac.bekle: tekrar.kaydet()
 	if antrenman: antrenman.adim(dt)
@@ -328,6 +334,23 @@ func taktik_on_ayar(i: int):
 		var f := FileAccess.open(yol, FileAccess.WRITE)
 		f.store_string(JSON.stringify({"ad": "Taktik %d" % (i + 1), "dizilis": dizilis_adi, "agirlik": mac.agirlik[1], "baski": mac.baski[1]}))
 		dokunmatik.bilgi("TAKTİK %d KAYDEDİLDİ" % (i + 1), 1.5)
+
+var _yarim_t := 0.0
+func _notification(n: int):
+	if n in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT] and mac:
+		YarimMac.kaydet(self)
+
+# Maç içinden menüye dönüş: lig maçı hükmen yenilgi sayılır (onaylanırsa); hazırlık maçı kaydedilmez
+func mactan_cik():
+	if mac and mac.durum != "bitti" and YarimMac.uygun(self):
+		var lig := str(Ayar.mac.get("tur", "")) == "lig"
+		Tema.onay(self, "Maçı bırak", ("Maçı şimdi bırakırsan 0-3 hükmen yenik sayılırsın ve sonuç lig tablosuna işlenir." if lig else "Maç kaydedilmeden menüye dönülecek."),
+			"Maçı bırak", "Maça dön", func():
+				if lig: YarimMac.hukmen({"mac": Ayar.mac}, mac.skor[1], mac.skor[-1])
+				else: YarimMac.sil()
+				ust_menu())
+		return
+	ust_menu()
 
 func ust_menu():
 	get_tree().paused = false

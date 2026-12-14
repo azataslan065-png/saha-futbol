@@ -74,7 +74,7 @@ func _ana_menu():
 	for d in [["Oyuncu değişikliği", _degisiklik_menu], ["Taktikler", _taktik_menu], ["Kadro", _kadro_menu], ["Kamera", _kamera_menu]]:
 		var b := _dugme(d[0], d[1]); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; izgara.add_child(b)
 	_govde.add_child(_dugme("2. YARIYA BAŞLA" if devre_arasi else "DEVAM ET", kapat, true))
-	_govde.add_child(_dugme("Üst menüye dön", func(): get_tree().paused = false; ana.ust_menu()))
+	_govde.add_child(_dugme("Üst menüye dön", func(): ana.mactan_cik()))
 
 func _geri() -> Button: return _dugme("← Geri", _ana_menu)
 

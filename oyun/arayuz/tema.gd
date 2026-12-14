@@ -230,3 +230,18 @@ static func ayirici() -> ColorRect:
 	var r := ColorRect.new(); r.color = CIZGI; r.custom_minimum_size = Vector2(0, 2)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+# İki seçenekli onay kutusu (oyun durmuşken de çalışır). Sahneye tam ekran karartma + kart olarak eklenir.
+static func onay(ebeveyn: Node, baslik: String, metin: String, evet: String, hayir: String, f_evet: Callable, f_hayir: Callable = Callable()) -> Control:
+	var cl := CanvasLayer.new(); cl.layer = 90; cl.process_mode = Node.PROCESS_MODE_ALWAYS; ebeveyn.add_child(cl)
+	var ort := ColorRect.new(); ort.color = Color(0, 0, 0, 0.6); cl.add_child(ort); ort.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m := CenterContainer.new(); ort.add_child(m); m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var k := panel(); k.custom_minimum_size = Vector2(620, 0); m.add_child(k)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 16); k.add_child(v)
+	v.add_child(etiket(baslik, 32, VURGU, false, "Bold"))
+	v.add_child(etiket(metin, 22, YAZI, true))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
+	var kapat := func(): cl.queue_free()
+	var b2 := dugme(hayir, func(): kapat.call(); if f_hayir.is_valid(): f_hayir.call(), false, 24); b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b2)
+	var b1 := dugme(evet, func(): kapat.call(); f_evet.call(), true, 24); b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b1)
+	return ort

@@ -34,6 +34,22 @@ func _ready():
 	_davet_bekci()
 	Ses.muzik(true)
 	Anlatim.dizin_yukle_gerekirse()      # Ses Kaydı kayıtlarının listesi (arka planda)
+	_yarim_mac_sor.call_deferred()
+
+# Uygulama maç sırasında kapandıysa: devam et ya da bırak (lig maçında hükmen)
+func _yarim_mac_sor():
+	var d := YarimMac.oku()
+	if d.is_empty(): return
+	var mac: Dictionary = d.get("mac", {})
+	var s: Array = d.get("skor", [0, 0])
+	var lig := str(mac.get("tur", "")) == "lig"
+	Tema.onay(self, "Yarım kalan maç", "%s maçın %d-%d sürüyordu (%d. yarı). Kaldığın yerden devam edebilirsin.%s" % [
+			str(mac.get("rakip_adi", "Rakip")) + " ile", int(s[0]), int(s[1]), int(d.get("devre", 1)),
+			"\nBırakırsan 0-3 hükmen yenik sayılırsın." if lig else ""],
+		"Devam et", "Bırak", func():
+			Ayar.mac = mac.duplicate(); Ayar.mac["devam"] = true
+			Ses.muzik(false); get_tree().change_scene_to_file("res://ana.tscn"),
+		func(): YarimMac.hukmen(d, int(s[0]), int(s[1])) if lig else YarimMac.sil())
 
 func _process(dt: float):
 	_t += dt
