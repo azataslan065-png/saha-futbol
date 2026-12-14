@@ -35,6 +35,9 @@ func _ready():
 	Ses.muzik(true)
 	Anlatim.dizin_yukle_gerekirse()      # Ses Kaydı kayıtlarının listesi (arka planda)
 	_yarim_mac_sor.call_deferred()
+	if str(Ayar.mac.get("rovans", "")) != "":                 # maç sonu "Rövanş": aynı arkadaşa yeni davet
+		var r: String = Ayar.mac.rovans; Ayar.mac.erase("rovans")
+		_davet_gonder.call_deferred(r)
 
 # Uygulama maç sırasında kapandıysa: devam et ya da bırak (lig maçında hükmen)
 func _yarim_mac_sor():

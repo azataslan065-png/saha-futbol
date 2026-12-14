@@ -62,8 +62,23 @@ func goster(a: Node3D):
 		["Sarı kart", m.ist[1].sari, m.ist[-1].sari, ""], ["Kırmızı kart", m.ist[1].kirmizi, m.ist[-1].kirmizi, ""]]
 	for r in satirlar: v.add_child(_cubuk(r[0], r[1], r[2], r[3]))
 	# maçın adamı + ödül
-	var adam := _macin_adami(m)
-	v.add_child(Tema.etiket("Maçın adamı: %s" % adam, 26, Tema.VURGU))
+	# oyuncu puanları (iki takım; maçın adamı en yüksek puan)
+	var puanlar := []
+	for t in [1, -1]:
+		for o in m.takim[t]:
+			if o.bilgi: puanlar.append([t, o, m.oyuncu_puani(o)])
+	puanlar.sort_custom(func(a, b): return a[2] > b[2])
+	if not puanlar.is_empty():
+		var en = puanlar[0]
+		v.add_child(Tema.etiket("Maçın adamı: %s %s  (%s · %.1f)" % [en[1].bilgi.get("ad", ""), en[1].bilgi.get("soyad", ""), ana.kisa_ad(en[0]), en[2]], 26, Tema.VURGU))
+	var pk := HBoxContainer.new(); pk.add_theme_constant_override("separation", 24); v.add_child(pk)
+	for t in [1, -1]:
+		var sut := VBoxContainer.new(); sut.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sut.add_theme_constant_override("separation", 2); pk.add_child(sut)
+		sut.add_child(Tema.ust_yazi("Oyuncu puanları · " + ana.kisa_ad(t)))
+		for x in puanlar.filter(func(q): return q[0] == t):
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); sut.add_child(h)
+			h.add_child(Tema.rozet("%.1f" % x[2], Tema.guc_rengi(int(x[2] * 10.0 + 5.0)), 16))
+			var l := Tema.etiket("%d  %s" % [int(x[1].bilgi.get("no", 0)), x[1].bilgi.get("soyad", "")], 19); h.add_child(l)
 	var odul := _odul(m)
 	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
@@ -77,6 +92,12 @@ func goster(a: Node3D):
 			["Ana menü", func(): ana.ust_menu(), true]]:
 		var x := Tema.dugme(b[0], b[1], b[2]); x.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_child(x)
 	if ana.tekrar.klipler.is_empty(): d.get_child(0).disabled = true
+	var d2 := HBoxContainer.new(); d2.add_theme_constant_override("separation", 12); v.add_child(d2)
+	var bk := Tema.dugme("Sonucu görsel olarak kaydet", func(): _gorsel_kaydet(), false, 22); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bk)
+	var bp := Tema.dugme("Paylaş", func(): _paylas(m), false, 22); bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bp)
+	if ana.ag != null:
+		var br := Tema.dugme("Rövanş", func(): _rovans(), true, 22); br.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(br)
+	_bilgi = Tema.etiket("", 19, Tema.SOLUK, true); v.add_child(_bilgi)
 
 func _yuzde(s: Dictionary) -> int: return roundi(100.0 * s.pas_isabet / maxi(1, s.pas))
 
@@ -143,3 +164,34 @@ func _golleri_izle():
 	for k in ana.tekrar.klipler:
 		await ana.tekrar.oynat(k.kareler, [["yayin", 1.0], ["kale", 0.5]], "%d'  %s" % [k.dakika, k.yazi])
 	visible = true
+
+var _bilgi: Label
+
+# Ekran görüntüsü telefonun Resimler/SAHA FUTBOL klasörüne (Android 11+ izin gerekmez; galeride görünür)
+func _gorsel_kaydet():
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var ad := "SAHA_FUTBOL_%s.png" % Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var klasor := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	var yol := ""
+	if klasor != "":
+		DirAccess.make_dir_recursive_absolute(klasor.path_join("SAHA FUTBOL"))
+		yol = klasor.path_join("SAHA FUTBOL").path_join(ad)
+	var hata := img.save_png(yol) if yol != "" else ERR_CANT_CREATE
+	if hata != OK:
+		yol = "user://" + ad; hata = img.save_png(yol)
+	_bilgi.text = ("Kaydedildi: Resimler › SAHA FUTBOL › " + ad) if hata == OK and not yol.begins_with("user://") else ("Kaydedildi (uygulama klasörü): " + ad if hata == OK else "Kaydedilemedi.")
+
+# Sonuç metni WhatsApp paylaşımıyla (yüklü değilse tarayıcıda) açılır
+func _paylas(m: Mac):
+	var gol := []
+	for o in m.olaylar:
+		if o[1] == "gol": gol.append("%d' %s (%s)" % [o[0], o[3], ana.kisa_ad(o[2])])
+	var metin := "SAHA FUTBOL ⚽ %s %d - %d %s%s" % [ana.takim_adi(1), m.skor[1], m.skor[-1], ana.takim_adi(-1), ("\nGoller: " + ", ".join(gol)) if not gol.is_empty() else ""]
+	OS.shell_open("https://wa.me/?text=" + metin.uri_encode())
+
+# Arkadaş maçı rövanşı: menüye dönülür ve aynı arkadaşa yeni davet gider
+func _rovans():
+	var rakip: String = str(Ayar.mac.get("dep_ad" if ana.ag_rol() == "ev" else "ev_ad", ""))
+	Ayar.mac["donus_sekmesi"] = "arkadas"; Ayar.mac["rovans"] = rakip
+	ana.ust_menu()

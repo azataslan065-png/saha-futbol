@@ -104,8 +104,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 1. Temas gölgesi (oyuncu + top) — dunya/temas_golgesi.gd
 - [x] 2. Kart/sakatlık cezaları sonraki maça (Kadro.mac_sirasi / mac_sonu_isle; kadro rozetleri; değişiklik listesi)
 - [x] 3. Yarım maça devam + bırakınca hükmen
-- [ ] 4. İlk 11 anonsu, maç önü bekleme + diyalog, isim sesleri (isimSes) dokunuşta
-- [ ] 5. Maç sonu: oyuncu puanları, sonucu görsel kaydet, paylaş, rövanş (arkadaş maçı)
+- [x] 4. İlk 11 anonsu, maç önü bekleme + diyalog, isim sesleri (isimSes) dokunuşta
+- [x] 5. Maç sonu: oyuncu puanları, sonucu görsel kaydet, paylaş, rövanş (arkadaş maçı)
 - [ ] 6. Forma: Lig renklerine dön, Renk Arama Motoru
 - [ ] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
 - [ ] 8. Transfer: teklif ver, kendi oyuncunu sat/çek

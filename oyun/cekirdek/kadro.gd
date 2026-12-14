@@ -82,6 +82,17 @@ static func mac_sonu_isle(olaylar: Array) -> Array:
 				if int(o.sari_birikim) >= 3: o["ceza"] = 1; o["sari_birikim"] = 0; notlar.append("%s 3. sarı kart: 1 maç cezalı" % ad)
 			if e.get("sakat", false):
 				o["sakat"] = randi_range(1, 3); notlar.append("%s sakatlandı: %d maç yok" % [ad, int(o.sakat)])
+			# oyuncu kartı istatistikleri ve gelişim: iyi maç (7,5+) güç/özellik artırabilir, çok kötü maç düşürebilir
+			if e.has("puan"):
+				var p := float(e.puan)
+				o["mac"] = int(o.get("mac", 0)) + 1; o["puan_top"] = float(o.get("puan_top", 0.0)) + p
+				var dg := 0
+				if p >= 7.5 and randf() < 0.35 and int(o.guc) < 95: dg = 1
+				elif p <= 4.5 and randf() < 0.25 and int(o.guc) > 40: dg = -1
+				if dg != 0:
+					o["guc"] = int(o.guc) + dg; o["gelisim"] = int(o.get("gelisim", 0)) + dg
+					var oz: String = ["hiz", "sut", "pas"].pick_random(); o[oz] = clampi(int(o[oz]) + dg, 30, 99)
+					notlar.append("%s %s (güç %d)" % [ad, "gelişti ▲" if dg > 0 else "düştü ▼", int(o.guc)])
 	ayar.profil["kadro"] = k; ayar.kaydet()
 	return notlar
 

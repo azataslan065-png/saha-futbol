@@ -19,7 +19,7 @@ const ONCELIK := {"gol": 10, "golKendi": 10, "golSonDakika": 10, "golOne": 10, "
 	"sut": 4, "korner": 4, "serbest": 4, "avantaj": 4, "calim": 3, "kapma": 3, "kayma": 3, "kornerOnce": 3, "serbestOnce": 3,
 	"tac": 2, "kale": 2, "izBekle": 2, "hava": 2, "durgun": 1, "pas": 1}
 
-var dizin := {"spiker": {}, "yorumcu": {}, "anons": {}, "taraftar": {}}
+var dizin := {"spiker": {}, "yorumcu": {}, "anons": {}, "taraftar": {}, "isim": {}}   # isim: "rol/o_<ad>/ton" → kayıt
 var harita := {}                         # cumleler.json
 var _etiket := {"spiker": {}, "yorumcu": {}}   # etiket → [id] (yalnız kaydı olanlar)
 var _diyalog := {}                       # etiket → [diyalog] (bütün satırları kayıtlı olanlar)
@@ -49,6 +49,28 @@ var _t := 0.0
 var mac_acik := false                    # maç sürüyor (anlatım açık)
 var ev_takim := ""                       # stat sahibi takım (taraftar sesi)
 var _tez_sayac := 0.0
+
+# Oyuncu adı (Ses Kaydı → İsimler): adı kayıtlıysa spiker o anın tonuyla söyler (normal / heyecan / bagir).
+# Kısa ve düşük öncelikli: konuşma sürerken ya da 3 sn içinde aynı ad söylendiyse atlanır.
+func isim_soyle(tam_ad: String, ton := "normal", rol := "spiker"):
+	if not mac_acik or not _acik(rol): return
+	var an := "o_" + slug(tam_ad)
+	var k := ""
+	for t in [ton, "normal", "heyecan", "bagir"]:
+		if dizin.isim.has("%s/%s/%s" % [rol, an, t]): k = "%s/%s/%s" % [rol, an, t]; break
+	if k == "": return
+	var url := str(dizin.isim[k].url)
+	if not _hazir_mi(url): _indir(url); return
+	if _konusuyor or not _kuyruk.is_empty() or _t - float(_son_etiket.get(an, -99.0)) < 3.0: return
+	_son_etiket[an] = _t
+	_kuyruk.append({"parcalar": [["isim", k]], "oncelik": 2, "t": _t, "omur": 0.8})
+
+func isim_indir(tam_adlar: Array):
+	for a in tam_adlar:
+		var an := "o_" + slug(str(a))
+		for k in dizin.isim:
+			if k.contains("/" + an + "/"): _indir(str(dizin.isim[k].url))
+		if dizin.anons.has(an): _indir(str(dizin.anons[an].url))
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -97,7 +119,7 @@ func _acik(tur: String) -> bool: return Ayar.ses.get("tum", true) and Ayar.ses.g
 # Giriş/menüde çağrılır. Oturum yoksa (çevrim dışı) son bilinen dizinle devam edilir.
 func dizin_yukle() -> void:
 	var yollar := {"spiker": "sahaGorunum/ses/uzak/spiker", "yorumcu": "sahaGorunum/ses/uzak/yorumcu",
-		"anons": "sahaGorunum/anonsSes", "taraftar": "sahaGorunum/taraftarSes"}
+		"anons": "sahaGorunum/anonsSes", "taraftar": "sahaGorunum/taraftarSes", "isim": "sahaGorunum/isimSes"}
 	var onekler := ["", "test/"] if Ortak.TEST else [""]          # sonraki öncekinin üzerine yazar (testte test kaydı geçer)
 	var yeni := {}; var basarili := false
 	for k in yollar:
@@ -108,7 +130,13 @@ func dizin_yukle() -> void:
 			basarili = true
 			if r.veri is Dictionary:
 				for id in r.veri:
-					if k == "taraftar" and r.veri[id] is Dictionary:
+					if k == "isim" and r.veri[id] is Dictionary:          # isimSes/<rol>/<anahtar>/<ton> → düz anahtar
+						for an in r.veri[id]:
+							if not (r.veri[id][an] is Dictionary): continue
+							for ton in r.veri[id][an]:
+								var x = r.veri[id][an][ton]
+								if x is Dictionary and str(x.get("url", "")) != "": yeni[k]["%s/%s/%s" % [id, an, ton]] = x
+					elif k == "taraftar" and r.veri[id] is Dictionary:
 						var eski: Dictionary = yeni[k].get(id, {})
 						eski.merge(r.veri[id], true); yeni[k][id] = eski
 					elif r.veri[id] is Dictionary and str(r.veri[id].get("url", "")) != "": yeni[k][id] = r.veri[id]
@@ -147,7 +175,7 @@ func _etiketle():
 func kayit_sayisi() -> Dictionary:
 	var t := 0
 	for k in dizin.taraftar: t += (dizin.taraftar[k] as Dictionary).size()
-	return {"spiker": dizin.spiker.size(), "yorumcu": dizin.yorumcu.size(), "anons": dizin.anons.size(), "taraftar": t}
+	return {"spiker": dizin.spiker.size(), "yorumcu": dizin.yorumcu.size(), "anons": dizin.anons.size(), "taraftar": t, "isim": dizin.get("isim", {}).size()}
 
 # Eski (webm/mp4) kayıtlar çalınamaz; uzantısı bilinmeyen adres indirilip baytlarından denenir
 static func _calinabilir(url: String) -> bool:
@@ -401,12 +429,14 @@ func _anons_calistir() -> void:
 	_anons_suruyor = true
 	while not _anons_kuyruk.is_empty() and mac_acik:
 		var l: Array = _anons_kuyruk.pop_front()
+		var nesil := _anons_nesil
 		# parçaların inmesini en çok 4 sn bekle
 		var bekle := 0.0
 		while bekle < 4.0 and l.any(func(a): return not _hazir_mi(str(dizin.anons[a].url))):
 			await get_tree().create_timer(0.25).timeout; bekle += 0.25
 		_tribun_kis(true)
 		for a in l:
+			if nesil != _anons_nesil: break
 			var url := str(dizin.anons[a].url)
 			var s := _akis(url)
 			if s == null: continue
@@ -417,6 +447,10 @@ func _anons_calistir() -> void:
 		_tribun_kis(false)
 		await get_tree().create_timer(0.6).timeout
 	_anons_suruyor = false
+
+var _anons_nesil := 0
+func anons_iptal():
+	_anons_nesil += 1; _anons_kuyruk.clear(); _anons.stop()
 
 func _tribun_kis(kis: bool):
 	var tw := create_tween(); tw.set_parallel(true)

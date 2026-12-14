@@ -25,6 +25,9 @@ func _initialize():
 		var u := "https://test.invalid/anons/%s.wav" % k; dz.anons[k] = {"url": u}; koy.call(u, wav)
 	for n in range(1, 31):
 		var u := "https://test.invalid/anons/n_%d.wav" % n; dz.anons["n_%d" % n] = {"url": u}; koy.call(u, wav)
+	for k in ["_ilk11"]:
+		var u := "https://test.invalid/anons/%s.wav" % k; dz.anons[k] = {"url": u}; koy.call(u, wav)
+	dz["isim"] = {}
 	dz.anons["_eski"] = {"url": "https://test.invalid/anons/eski.webm"}       # çalınamaz: atlanmalı
 	an.dizin = dz; an._etiketle()
 	print("etiket sayısı: spiker %d yorumcu %d diyalog %d" % [an._etiket.spiker.size(), an._etiket.yorumcu.size(), an._diyalog.size()])
@@ -40,13 +43,20 @@ func _initialize():
 		var u := "https://test.invalid/taraftar/%s/%s.%s" % [sl, t, "mp3" if t == "golMuzik" else "wav"]
 		dz.taraftar[sl][t] = {"tur": t, "url": u}; koy.call(u, mp3 if t == "golMuzik" else wav)
 	an.ev_takim = sl
+	# ilk 11 anonsu ve isim sesleri: ev takımı adı, ilk 4 oyuncunun adı (anons + spiker isim kaydı)
+	var tu := "https://test.invalid/anons/t_%s.wav" % sl; dz.anons["t_" + sl] = {"url": tu}; koy.call(tu, wav)
+	for o in ana.mac.takim[1].slice(0, 11):
+		var an_: String = "o_" + an.slug("%s %s" % [o.bilgi.ad, o.bilgi.soyad])
+		var u2 := "https://test.invalid/anons/%s.wav" % an_; dz.anons[an_] = {"url": u2}; koy.call(u2, wav)
+		for ton in ["normal", "heyecan", "bagir"]:
+			var u3 := "https://test.invalid/isim/%s_%s.wav" % [an_, ton]; dz.isim["spiker/%s/%s" % [an_, ton]] = {"url": u3}; koy.call(u3, wav)
 	var mac = ana.mac
 	var olaylar := {}
 	mac.olay.connect(func(t, _v): olaylar[t] = olaylar.get(t, 0) + 1)
 	mac.anlatim.connect(func(t, _v): olaylar["~" + t] = olaylar.get("~" + t, 0) + 1)
 	var bas := Time.get_ticks_msec()
 	print("döngü başlıyor")
-	while Time.get_ticks_msec() - bas < 230000 and mac.durum != "bitti": await physics_frame
+	while Time.get_ticks_msec() - bas < 150000 and mac.durum != "bitti": await physics_frame
 	print("dakika: ", mac.dakika(), "  skor: ", mac.skor[1], "-", mac.skor[-1])
 	print("olaylar: ", olaylar)
 	var say := {}

@@ -27,12 +27,67 @@ func kur(a):
 			if o.bilgi and o.bilgi.has("no"): numaralar.append(int(o.bilgi.no))
 	Anlatim.mac_basla(ana.takim_adi(ev), numaralar)
 	mac.olay.connect(_olay)
+	mac.anlatim.connect(_isim_olayi)          # ad önce ("Arda…"), sonra olay cümlesi ("…vurdu!")
 	mac.anlatim.connect(_anlatim)
 	ana.top.direge_carpti.connect(_direk)
 	tree_exiting.connect(Anlatim.mac_bitti)
-	# açılış: stat anonsu ve taraftar marşı; bağlam cümlesi santradan sonra söylenir
-	Anlatim.anons(["_bas"])
+	var adlar := []
+	for t in [1, -1]:
+		for o in mac.takim[t]: if o.bilgi: adlar.append("%s %s" % [o.bilgi.get("ad", ""), o.bilgi.get("soyad", "")])
+	Anlatim.isim_indir(adlar)
+	_mac_onu()
+
+# MAÇ ÖNÜ (istem §7.7): kayıt varsa santradan önce maç durur; stat spikeri ilk 11'leri okur ("Takımların ilk on birlerini
+# açıklıyoruz", takım adı, forma numaraları ve kayıtlıysa adlar), spiker–yorumcu maç önü diyaloğu ya da bekleme cümlesi
+# çalar, taraftar marşı söyler. Ekrana dokunulunca ya da sesler bitince (en çok 40 sn) maç başlar.
+var _on_suruyor := false
+func _mac_onu() -> void:
+	var anons_var: bool = Anlatim.dizin.anons.has("_ilk11") or Anlatim.dizin.anons.has("_bas")
+	var anlatim_var: bool = Anlatim._etiket.spiker.has("izBekle") or Anlatim._diyalog.has("macOnu") or Anlatim._diyalog.has("izBekleDlg")
 	Anlatim.taraftar("mars", 0.75)
+	if not (anons_var or anlatim_var) or not Ayar.ses.get("tum", true) or ana.ag != null:
+		Anlatim.anons(["_bas"]); return
+	_on_suruyor = true; mac.bekle = true
+	if ana.dokunmatik: ana.dokunmatik.bilgi("MAÇ ÖNÜ · başlamak için dokun", 40.0)
+	await get_tree().create_timer(1.5, false).timeout             # ilk indirmeler
+	if not _on_suruyor: return
+	var ilk := ["_ilk11"]
+	for t in [ev, -ev]:
+		ilk.append("t_" + Anlatim.slug(ana.takim_adi(t)))
+		for o in mac.takim[t]:
+			if not o.bilgi: continue
+			ilk.append("n_%d" % int(o.bilgi.get("no", 0)))
+			ilk.append("o_" + Anlatim.slug("%s %s" % [o.bilgi.get("ad", ""), o.bilgi.get("soyad", "")]))
+	if Anlatim.dizin.anons.has("_ilk11"): Anlatim.anons(ilk)
+	var et := "izBekle_" + str(Ayar.mac.get("saat", "aksam"))
+	if not Anlatim.diyalog("macOnu", 0.7, 8) and not Anlatim.diyalog("izBekleDlg", 0.5, 8):
+		Anlatim.soyle(et, ["izBekle"], 0.8, 8)
+	var gecen := 0.0
+	while _on_suruyor and gecen < 40.0:
+		await get_tree().create_timer(0.5, false).timeout; gecen += 0.5
+		if gecen > 3.0 and not Anlatim.konusuyor_mu() and not Anlatim._anons_suruyor: break
+	_on_bitir()
+
+func _on_bitir():
+	if not _on_suruyor: return
+	_on_suruyor = false; mac.bekle = false
+	Anlatim.anons_iptal(); Anlatim.anons(["_bas"])
+	if ana.dokunmatik: ana.dokunmatik.bilgi("", 0.0)
+
+func _input(e: InputEvent):
+	if _on_suruyor and ((e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed)):
+		_on_bitir(); get_viewport().set_input_as_handled()
+
+# Oyuncu adı: topu alan / şut atan oyuncunun adı kayıtlıysa söylenir (ton: normal, ceza sahası yakınında heyecan, şutta bağır)
+func _isim_olayi(tur: String, v: Dictionary):
+	var o = v.get("oyuncu")
+	if o == null or not o.bilgi: return
+	var ad := "%s %s" % [o.bilgi.get("ad", ""), o.bilgi.get("soyad", "")]
+	match tur:
+		"dokunus":
+			var yakin: bool = absf(o.position.x - mac._kale(mac._takim(o)).x) < 25.0
+			Anlatim.isim_soyle(ad, "heyecan" if yakin else "normal")
+		"sut": Anlatim.isim_soyle(ad, "bagir")
 
 func _direk(_g):
 	if mac.durum != "oyun": return

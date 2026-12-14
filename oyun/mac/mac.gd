@@ -50,7 +50,23 @@ signal olay(tur: String, veri: Dictionary)
 signal anlatim(tur: String, veri: Dictionary)
 var _son_sut := {"t": -99.0, "takim": 0}
 var _oyun_t := 0.0
+# Oyuncu puanı (istem §7.8): olay katkılarının toplamı; maç sonunda 6,0 tabanına eklenir (3–10)
+func _puan(o, d: float):
+	if o: o.set_meta("puan", float(o.get_meta("puan", 0.0)) + d)
+
+func oyuncu_puani(o: Futbolcu) -> float:
+	var t := _takim(o)
+	var p := 6.0 + float(o.get_meta("puan", 0.0))
+	var yenen: int = skor[-t]
+	if _kaleci(o): p += -0.3 * yenen + (0.4 if yenen == 0 else 0.0)
+	elif str(o.bilgi.get("mevki", "")) in ["STP", "SĞB", "SLB"]: p += -0.12 * yenen + (0.2 if yenen == 0 else 0.0)
+	if skor[t] > skor[-t]: p += 0.3
+	elif skor[t] < skor[-t]: p -= 0.2
+	return clampf(snappedf(p, 0.1), 3.0, 10.0)
+
 func _anlat(tur: String, o = null, veri := {}):
+	if tur == "kurtaris": _puan(o, 0.35)
+	elif tur == "sut": _puan(o, 0.1)
 	if yapay_ev: return
 	veri["oyuncu"] = o; veri["takim"] = _takim(o) if o else 0; veri["dakika"] = dakika()
 	anlatim.emit(tur, veri)
@@ -84,7 +100,8 @@ func kadro_olaylari() -> Array:
 	var l := []
 	for o in takim[1]:
 		if not o.bilgi: continue
-		l.append({"no": int(o.bilgi.get("no", -1)), "sari": int(o.get_meta("sari", 0)), "kirmizi": o.get_meta("kirmizi", false), "sakat": o.get_meta("sakatlandi", false)})
+		l.append({"no": int(o.bilgi.get("no", -1)), "sari": int(o.get_meta("sari", 0)), "kirmizi": o.get_meta("kirmizi", false), "sakat": o.get_meta("sakatlandi", false),
+			"puan": oyuncu_puani(o)})
 	return l
 
 func _takim(o) -> int: return o.get_meta("takim")
@@ -214,6 +231,10 @@ func _sure_kontrol():
 			_yaz("MAÇ SONU", 99.0); _olay("mac_sonu", null, {})
 
 func _olay(tur: String, o, veri: Dictionary):
+	match tur:
+		"gol": _puan(o, -1.0 if veri.get("kendi_kalesine", false) else 1.0)
+		"sari": _puan(o, -0.3)
+		"kirmizi", "ikinci_sari": _puan(o, -1.5)
 	var t: int = _takim(o) if o else 0
 	olaylar.append([dakika(), tur, t, (o.bilgi.get("soyad", o.name) if o.bilgi else o.name) if o else ""])
 	veri["dakika"] = dakika(); veri["takim"] = t; veri["oyuncu"] = o
@@ -373,6 +394,12 @@ func _al(o: Futbolcu):
 	var onceki := _son_dokunan
 	var _yolda_idi := _pas_yolda; _pas_yolda = false
 	surucu = o; _son_dokunan = o; _son_dokunus = 1.0
+	if onceki and onceki != o and durum == "oyun":
+		if _takim(onceki) == _takim(o): _puan(onceki, 0.05 if _yolda_idi else 0.0)      # isabetli pas
+		else:
+			_puan(onceki, -0.08)                                                    # top kaybı / isabetsiz pas
+			if not _yolda_idi: _puan(o, 0.15)                                       # top kapma
+	if onceki != o and durum == "oyun": _anlat("dokunus", o)
 	if onceki and _takim(onceki) != _takim(o) and durum == "oyun" and not _kaleci(o) and not _yolda_idi:
 		_anlat("kayma" if float(o.get_meta("kayiyor", 0.0)) > 0.0 else "kapma", o)
 	if _ofsayt_aday == o and onceki and _takim(onceki) == _takim(o):
