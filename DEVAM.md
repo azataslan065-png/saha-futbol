@@ -99,3 +99,26 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
       yana/çapraz harekette kilit 12 cm'de bırakılır (dokumanlar/ayak_kaymasi_yonlu.csv).
 - [x] Sürme: çubuk bırakınca durdurma 1,2 m; açılan topa yavaş çubukta da yetişme.
 - Açık: push bildirim aktarıcısı (uygulama-merkezi) — kullanıcı kararı bekliyor.
+
+## 2026-12-14 (gece) — "Prompt'taki eksikleri yap; kolaydan zora, kullanıcının yapacakları en sonda"
+- [x] 1. Temas gölgesi (oyuncu + top) — dunya/temas_golgesi.gd
+- [x] 2. Kart/sakatlık cezaları sonraki maça (Kadro.mac_sirasi / mac_sonu_isle; kadro rozetleri; değişiklik listesi)
+- [ ] 3. Yarım maça devam + bırakınca hükmen
+- [ ] 4. İlk 11 anonsu, maç önü bekleme + diyalog, isim sesleri (isimSes) dokunuşta
+- [ ] 5. Maç sonu: oyuncu puanları, sonucu görsel kaydet, paylaş, rövanş (arkadaş maçı)
+- [ ] 6. Forma: Lig renklerine dön, Renk Arama Motoru
+- [ ] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
+- [ ] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
+- [ ] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim
+- [ ] 10. Antrenman modları (eksik 9 mod)
+- [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu
+- [ ] 12. Güvenli alan (çentik)
+- [ ] 13. Fotoğrafçılar, koşu bandı
+- [ ] 14. Oyuncu görünüm farkları + panel editörü
+- [ ] 15. Rakibi incele, sezon ödülleri, takım stadyumları
+- [ ] 16. Arkadaş listesi/istek/durum, oda kodu, duraklattı yansıması, turnuva
+- [ ] 17. Animasyon: yerinde dönüş, topla koşu, root motion, şut fazı
+- [ ] 18. İki parmak çalım, maç sonu performans özeti
+- [ ] 19. Canlı izleme
+- [ ] 20. Puan Tablosu canlı akış (admin canlı işaretleme)
+- [ ] Kullanıcı: FCM (google-services), Google girişi (OAuth istemcisi)

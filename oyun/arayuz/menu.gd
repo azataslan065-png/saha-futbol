@@ -442,6 +442,9 @@ func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 		var mv := Tema.rozet(o.mevki, Tema.mevki_rengi(o.mevki), 17); mv.custom_minimum_size = Vector2(66, 0); mv.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(mv)
 		var ad := Tema.etiket("%s %s%s" % [o.ad, o.soyad, "  (K)" if o.get("kaptan", false) else ""], 23, Tema.YAZI, false, "Bold" if o.get("ozel", false) else "")
 		ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ad.clip_text = true; h.add_child(ad)
+		var dy := Kadro.durum_yazisi(o)
+		if dy != "": h.add_child(Tema.rozet(dy, Tema.KIRMIZI, 15, false))
+		elif int(o.get("sari_birikim", 0)) > 0: h.add_child(Tema.rozet("%d SARI" % int(o.sari_birikim), Color(1, 0.85, 0.1), 15))
 		var gr := Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 20); gr.custom_minimum_size = Vector2(60, 0); gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(gr)
 		for k in ["hiz", "sut", "pas"]:
 			var l := Tema.etiket(str(o[k]), 22, Tema.guc_rengi(int(o[k])).lerp(Tema.YAZI, 0.45)); l.custom_minimum_size = Vector2(50, 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(l)

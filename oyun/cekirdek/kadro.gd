@@ -28,6 +28,63 @@ static func kullanici() -> Array:
 	k = olustur(7); ayar.profil["kadro"] = k; ayar.kaydet()
 	return k
 
+# ── Ceza ve sakatlık (istem §6.3, §7.5): sonraki maçlara taşınır ──
+# Oyuncu kaydında: "ceza" (kalan cezalı maç), "sakat" (kalan sakat maç), "sari_birikim" (3 sarı = 1 maç ceza).
+static func musait(o: Dictionary) -> bool: return int(o.get("ceza", 0)) <= 0 and int(o.get("sakat", 0)) <= 0
+
+static func durum_yazisi(o: Dictionary) -> String:
+	if int(o.get("sakat", 0)) > 0: return "SAKAT %d" % int(o.sakat)
+	if int(o.get("ceza", 0)) > 0: return "CEZALI %d" % int(o.ceza)
+	return ""
+
+static func _grup(m: String) -> String:
+	if m == "K": return "K"
+	if m in ["STP", "SĞB", "SLB"]: return "D"
+	if m == "MO": return "O"
+	return "F"
+
+# Maçta oynayacak sıra: ilk 11'deki müsait olmayan oyuncunun yerine aynı mevki grubundan (yoksa herhangi) müsait yedek
+# geçer; müsait olmayanlar listenin sonuna (yedeklerin de dışına) itilir. Kayıtların kendisi değişmez.
+static func mac_sirasi(kadro: Array) -> Array:
+	var ilk := kadro.slice(0, 11); var yedek := kadro.slice(11)
+	var dis := []
+	for i in ilk.size():
+		if musait(ilk[i]): continue
+		var g := _grup(str(ilk[i].get("mevki", "")))
+		var aday := -1
+		for j in yedek.size():
+			if musait(yedek[j]) and _grup(str(yedek[j].get("mevki", ""))) == g: aday = j; break
+		if aday < 0:
+			for j in yedek.size():
+				if musait(yedek[j]) and (g != "K") == (_grup(str(yedek[j].get("mevki", ""))) != "K"): aday = j; break
+		if aday < 0: continue                      # yedek kalmadı: cezalı/sakat oyuncu mecburen oynar
+		dis.append(ilk[i]); ilk[i] = yedek[aday]; yedek.remove_at(aday)
+	var kalan := yedek.filter(func(o): return musait(o))
+	return ilk + kalan + dis + yedek.filter(func(o): return not musait(o))
+
+# Maç sonu: bu maçta cezası/sakatlığı süren oyuncuların sayacı düşer, yeni kart ve sakatlıklar yazılır.
+# olaylar: [{no, sari: int, kirmizi: bool, sakat: bool}]
+static func mac_sonu_isle(olaylar: Array) -> Array:
+	var ayar = Engine.get_main_loop().root.get_node("Ayar")
+	var k: Array = kullanici()
+	var notlar := []
+	for o in k:
+		if int(o.get("ceza", 0)) > 0: o["ceza"] = int(o.ceza) - 1
+		if int(o.get("sakat", 0)) > 0: o["sakat"] = int(o.sakat) - 1
+	for e in olaylar:
+		for o in k:
+			if int(o.get("no", -1)) != int(e.no): continue
+			var ad := "%s %s" % [o.get("ad", ""), o.get("soyad", "")]
+			if e.get("kirmizi", false):
+				o["ceza"] = 1; o["sari_birikim"] = 0; notlar.append("%s kırmızı kart: 1 maç cezalı" % ad)
+			elif int(e.get("sari", 0)) > 0:
+				o["sari_birikim"] = int(o.get("sari_birikim", 0)) + 1
+				if int(o.sari_birikim) >= 3: o["ceza"] = 1; o["sari_birikim"] = 0; notlar.append("%s 3. sarı kart: 1 maç cezalı" % ad)
+			if e.get("sakat", false):
+				o["sakat"] = randi_range(1, 3); notlar.append("%s sakatlandı: %d maç yok" % [ad, int(o.sakat)])
+	ayar.profil["kadro"] = k; ayar.kaydet()
+	return notlar
+
 # Transfer piyasası: güçlü oyuncular (gün değişince yenilenir). Fiyat = güç² × 4 SL.
 static func piyasa() -> Array:
 	var l := []

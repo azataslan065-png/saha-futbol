@@ -34,6 +34,7 @@ func _ready():
 	var m := ShaderMaterial.new(); m.shader = load("res://dunya/top.gdshader")
 	_gorsel.material_override = m
 	add_child(_gorsel)
+	add_child(TemasGolgesi.yeni(0.16, 0.45, true))      # her zaman görünen temas gölgesi (istem §2)
 	position.y = R
 
 func vur(v: Vector3, falso := Vector3.ZERO):

@@ -68,8 +68,9 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 		var cevrimici_mac: bool = Ayar.mac.has("ag_rol")
 		var tk: Dictionary = Takimlar.bul(ana.takim_adi(tt))
 		var guc: int = int(tk.get("guc", 72)) - 15 if not tk.is_empty() else 57          # panel gücü 40–99 → kadro ortalaması
-		var kadro: Array = Kadro.kullanici() if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19, guc)
-		_yedek[tt] = kadro.slice(11)
+		var kadro: Array = Kadro.mac_sirasi(Kadro.kullanici()) if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19, guc)
+		if tt == 1: kullanici_kadrosu = tt == 1 and not yapay_ev and not cevrimici_mac
+		_yedek[tt] = kadro.slice(11).filter(func(x): return Kadro.musait(x))
 		ist[tt]["kadro"] = kadro
 		for i in takim[tt].size():
 			var yr := Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1)
@@ -77,6 +78,14 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
 			takim[tt][i].kimlik(kadro[i], yr)
 	baslama_vurusu(1)
+
+# Kullanıcı kadrosunun maç olayları (Kadro.mac_sonu_isle için)
+func kadro_olaylari() -> Array:
+	var l := []
+	for o in takim[1]:
+		if not o.bilgi: continue
+		l.append({"no": int(o.bilgi.get("no", -1)), "sari": int(o.get_meta("sari", 0)), "kirmizi": o.get_meta("kirmizi", false), "sakat": o.get_meta("sakatlandi", false)})
+	return l
 
 func _takim(o) -> int: return o.get_meta("takim")
 func _kaleci(o) -> bool: return takim[_takim(o)][0] == o
@@ -270,6 +279,7 @@ var _onceki_cubuk := Vector3.ZERO
 var _cubuk_f := {}
 var _calim_bekleme := 0.0
 var _sersem := {}
+var kullanici_kadrosu := false       # ev takımı kullanıcının kayıtlı kadrosu (cezalar maç sonunda işlenir)
 var _yedek := {}                      # takım → kalan yedek kayıtları                     # çalım yiyen oyuncu → kalan süre (müdahale edemez, yavaşlar)
 
 # Çalım: "kes" ani yön değiştirme · "it" topu ileri itip depar · "kaldir" topu havaya kaldırma
@@ -697,7 +707,7 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 
 # Sakatlık: oyuncu topallar (hızı %55); yapay zekâ takımı hemen değiştirir, kullanıcıya duyurulur.
 func _sakatlik(o: Futbolcu):
-	o.set_meta("sakat", true)
+	o.set_meta("sakat", true); o.set_meta("sakatlandi", true)
 	var t := _takim(o)
 	_yaz("SAKATLIK: %s" % o.bilgi.get("soyad", ""), 2.5)
 	_olay("sakatlik", o, {})
@@ -719,11 +729,12 @@ func _kart(o: Futbolcu, tur: String):
 		o.set_meta("sari", o.get_meta("sari") + 1)
 		ist[t]["sari"] += 1
 		if o.get_meta("sari") >= 2:
+			o.set_meta("kirmizi", true)
 			_yaz("İKİNCİ SARIDAN KIRMIZI", 2.2); _olay("ikinci_sari", o, {}); _oyundan_cik(o); ist[t]["kirmizi"] += 1
 			return
 		_yaz("SARI KART", 1.8); _olay("sari", o, {})
 	else:
-		ist[t]["kirmizi"] += 1
+		ist[t]["kirmizi"] += 1; o.set_meta("kirmizi", true)
 		_yaz("KIRMIZI KART", 2.2); _olay("kirmizi", o, {}); _oyundan_cik(o)
 
 func _oyundan_cik(o: Futbolcu):

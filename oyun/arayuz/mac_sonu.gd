@@ -67,6 +67,10 @@ func goster(a: Node3D):
 	var odul := _odul(m)
 	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
+	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
+	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
+		for n in Kadro.mac_sonu_isle(m.kadro_olaylari()):
+			v.add_child(Tema.etiket(n, 20, Tema.KIRMIZI))
 	# düğmeler
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); v.add_child(d)
 	for b in [["Golleri izle", _golleri_izle, false], ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false],

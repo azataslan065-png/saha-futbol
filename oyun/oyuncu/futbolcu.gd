@@ -55,6 +55,7 @@ func kur():
 		_olcum = JSON.parse_string(FileAccess.get_file_as_string(OLCUM))
 	model = load(MODEL).instantiate()
 	add_child(model)
+	add_child(TemasGolgesi.yeni(0.42, 0.28))
 	iskelet = model.find_children("*", "Skeleton3D", true, false)[0]
 	for ap in model.find_children("*", "AnimationPlayer", true, false): ap.queue_free()   # modelin kendi "Take 001"i
 	if _kutuphane == null:

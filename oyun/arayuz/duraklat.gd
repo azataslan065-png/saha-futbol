@@ -107,7 +107,7 @@ var _kullanilan: Array = []
 func _yedekler() -> Array:
 	var kadro: Array = ana.mac.ist[1]["kadro"]
 	var sahada: Array = ana.mac.takim[1].map(func(o): return o.bilgi.get("no", -1))
-	return kadro.slice(11).filter(func(k): return not sahada.has(k.no) and not _kullanilan.has(k.no))
+	return kadro.slice(11).filter(func(k): return not sahada.has(k.no) and not _kullanilan.has(k.no) and Kadro.musait(k))
 
 # ───────── taktikler ─────────
 func _taktik_menu():
