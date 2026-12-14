@@ -106,13 +106,23 @@ func antrenman_sonu(ad: String, sonuc: String, en_iyi: String, rekor: bool):
 var _mac_sonu: MacSonu
 
 # Duran top uzmanı (Takım → Duran top uzmanları)
-func duran_top_uzmani(t: int, tur: String, _nokta: Vector3):
-	if t != 1 or mac.yapay_ev: return null
-	var no: int = int(Ayar.profil.get("uzman", {}).get(tur, -1))
-	if no < 0: return null
-	for o in mac.takim[1]:
-		if int(o.bilgi.get("no", -2)) == no: return o
-	return null
+# Duran top uzmanı (istem §6.3): penaltı; serbest vuruş ve korner için sağ/sol ayrı (hücum yönüne bakan oyuncunun sağı).
+# Birinci uzman sahada değilse yedek uzman; ikisi de yoksa sahadaki en yüksek şut (korner için pas) değerli oyuncu.
+func duran_top_uzmani(t: int, tur: String, nokta: Vector3):
+	if t != 1 or mac.yapay_ev or not (tur in ["serbest", "korner", "penalti"]): return null
+	var uz: Dictionary = Ayar.profil.get("uzman", {})
+	var anahtar := tur
+	if tur != "penalti": anahtar = tur + ("_sag" if signf(nokta.z) == float(mac.hy(1)) else "_sol")
+	var sahada := mac._aktif(1).filter(func(o): return not mac._kaleci(o))
+	for k in [anahtar, anahtar + "_2", tur]:                  # eski tek seçim (tur) de geçerli
+		var no: int = int(uz.get(k, -1))
+		if no < 0: continue
+		for o in sahada: if int(o.bilgi.get("no", -2)) == no: return o
+	var en = null; var ed := -1
+	for o in sahada:
+		var d: int = int(o.bilgi.get("pas" if tur == "korner" else "sut", 0))
+		if d > ed: ed = d; en = o
+	return en
 
 var _renkler := {1: Color(0.82, 0.08, 0.1), -1: Color(0.1, 0.25, 0.8)}
 func takim_rengi(t: int) -> Color: return _renkler.get(t, Color.WHITE)
@@ -156,7 +166,7 @@ func _takimlar():
 		if not tk.is_empty():
 			var f: Color = tk.forma; var s: Color = tk.sort
 			renk[t] = [f, s, f, s.lerp(Color.WHITE, 0.3)]
-	var pf = Ayar.profil.get("forma") if ag_rol() == "" else null
+	var pf = (Ayar.profil.get("forma_dep") if not Ayar.mac.get("ev_sahibi", true) and Ayar.profil.has("forma_dep") else Ayar.profil.get("forma")) if ag_rol() == "" else null
 	if pf is Array and pf.size() >= 4: renk[1] = [Color(pf[0]), Color(pf[1]), Color(pf[2]), Color(pf[3])]
 	# iki forma birbirine çok benziyorsa deplasman ikinci rengini (şort rengini) giyer
 	var a: Color = renk[1][0]; var b: Color = renk[-1][0]

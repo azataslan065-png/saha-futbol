@@ -27,4 +27,6 @@ func _initialize():
 		await _kaydet(k, "menu_" + s)
 	m._transfer(); await _kaydet(k, "menu_transfer")
 	m._sponsorlar(); await _kaydet(k, "menu_sponsor")
+	m._forma_duzenle(); await _kaydet(k, "menu_forma")
+	m._uzmanlar(); await _kaydet(k, "menu_uzman")
 	quit()

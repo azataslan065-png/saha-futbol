@@ -28,4 +28,7 @@ func _initialize():
 	await create_timer(3.2).timeout
 	for i in 20: await process_frame
 	await _kaydet(k, "mac_sonu")
+	var kay = ana._mac_sonu.find_children("*", "ScrollContainer", true, false)[0]
+	kay.scroll_vertical = 100000
+	await _kaydet(k, "mac_sonu_alt")
 	quit()

@@ -90,7 +90,7 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 		ist[tt]["kadro"] = kadro
 		for i in takim[tt].size():
 			var yr := Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1)
-			var pf = Ayar.profil.get("forma")
+			var pf = Ayar.profil.get("forma_dep") if not Ayar.mac.get("ev_sahibi", true) and Ayar.profil.has("forma_dep") else Ayar.profil.get("forma")
 			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
 			takim[tt][i].kimlik(kadro[i], yr)
 	baslama_vurusu(1)

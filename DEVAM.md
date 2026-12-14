@@ -106,7 +106,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 3. Yarım maça devam + bırakınca hükmen
 - [x] 4. İlk 11 anonsu, maç önü bekleme + diyalog, isim sesleri (isimSes) dokunuşta
 - [x] 5. Maç sonu: oyuncu puanları, sonucu görsel kaydet, paylaş, rövanş (arkadaş maçı)
-- [ ] 6. Forma: Lig renklerine dön, Renk Arama Motoru
+- [x] 6. Forma: Lig renklerine dön, Renk Arama Motoru
 - [ ] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
 - [ ] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
 - [ ] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim

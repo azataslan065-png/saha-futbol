@@ -516,41 +516,117 @@ func _satin_al(o: Dictionary, anahtar: String):
 	_transfer()
 
 const RENKLER := ["c8141a", "f07f0f", "f5c518", "1f9e4a", "0e5c2f", "1a3fcc", "0b1f4d", "6fb4ff", "7a1fa0", "ffffff", "1a1a1e", "8a8f98"]
+# Renk Arama Motoru: Türkçe ad (ya da #kod) → tonlar
+const RENK_ADLARI := {
+	"kırmızı": ["c8141a", "e02020", "a50f16", "ff3b30"], "bordo": ["6d0f1f", "7d1128", "5a0b18"], "turuncu": ["f07f0f", "ff8c1a", "e8650c"],
+	"sarı": ["f5c518", "ffd60a", "e8b30c"], "altın": ["d4a514", "c9a227", "e0b84a"], "yeşil": ["1f9e4a", "2ebd59", "138a3c"],
+	"koyu yeşil": ["0e5c2f", "0b4a26", "145a32"], "açık yeşil": ["7ed957", "8fe36b", "6cc24a"], "turkuaz": ["13b5c4", "1ec8c8", "0fa3a3"],
+	"mavi": ["1a3fcc", "1f5fe0", "2463eb"], "açık mavi": ["6fb4ff", "8cc8ff", "4da3ff"], "lacivert": ["0b1f4d", "0a1a3f", "13275e"],
+	"mor": ["7a1fa0", "6a1b9a", "8e24aa"], "pembe": ["e84a8a", "ff6fae", "d63a7a"], "beyaz": ["ffffff", "f4f4f4", "fafaf5"],
+	"krem": ["f3e9d2", "efe4c8"], "bej": ["d9c7a3", "cbb894"], "siyah": ["1a1a1e", "0d0d0f", "202024"], "gri": ["8a8f98", "6b7079", "a7acb5"],
+	"gümüş": ["c0c4cc", "b3b8c2"], "kahverengi": ["6b4226", "7b4b2a", "5a3820"]}
+const FORMA_PARCA := ["Forma", "İkinci renk", "Şort", "Tozluk", "Numara/isim"]
+var _forma_parca := 0
+var _forma_tur := "forma"                         # forma (iç saha) · forma_dep (deplasman)
+
+func _forma_varsayilan(tur: String) -> Array:
+	var tk := Takimlar.bul(str(Ayar.profil.get("takim", "")))
+	if tk.is_empty(): return ["c8141a", "ffffff", "ffffff", "c8141a", "ffffff"]
+	var f: Color = tk.forma; var so: Color = tk.sort
+	var yazi := "ffffff" if f.get_luminance() < 0.6 else "111111"
+	if tur == "forma_dep": return [so.to_html(false), f.to_html(false), f.to_html(false), so.to_html(false), f.to_html(false)]
+	return [f.to_html(false), so.to_html(false), so.to_html(false), f.to_html(false), yazi]
 
 func _forma_duzenle():
 	_temizle()
 	_baslik("Forma düzenle")
-	var f: Array = Ayar.profil.get("forma", ["c8141a", "ffffff", "ffffff", "c8141a", "ffffff"])
-	var onizleme := HBoxContainer.new(); onizleme.add_theme_constant_override("separation", 10)
-	var kutular := []
+	var f: Array = Ayar.profil.get(_forma_tur, _forma_varsayilan(_forma_tur)).duplicate()
+	var kaydet := func(): Ayar.profil[_forma_tur] = f; Ayar.kaydet()
+	# iç saha / deplasman
+	var sek := HBoxContainer.new(); sek.add_theme_constant_override("separation", 10); icerik.add_child(sek)
+	for t in [["forma", "İç saha"], ["forma_dep", "Deplasman"]]:
+		var b := Tema.dugme(t[1], func(): _forma_tur = t[0]; _forma_duzenle(), _forma_tur == t[0], 22); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sek.add_child(b)
+	# önizleme (forma simgesi parçaların renkleriyle) + parça seçimi
+	var kv := _kart(); var oh := HBoxContainer.new(); oh.add_theme_constant_override("separation", 24); kv.add_child(oh)
+	var ust := Simge.yeni("forma", 120, Color(f[0])); ust.kalinlik = 9.0; oh.add_child(ust)
+	var pv := VBoxContainer.new(); pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; oh.add_child(pv)
+	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 8); pv.add_child(ph)
 	for i in 5:
-		var r := ColorRect.new(); r.custom_minimum_size = Vector2(90, 90); r.color = Color(f[i]); onizleme.add_child(r); kutular.append(r)
-	_not("Önizleme: forma · ikinci renk · şort · tozluk · sırt yazısı")
-	icerik.add_child(onizleme)
-	for i in 5:
-		var ad: String = ["Forma", "İkinci renk (kol, yaka)", "Şort", "Tozluk", "Numara ve isim"][i]
-		icerik.add_child(Tema.etiket(ad, 22))
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
-		for c in RENKLER:
-			var b := Button.new(); b.custom_minimum_size = Vector2(56, 48)
-			var st := Tema.kutu_stil(Color(c), 8, Tema.VURGU if f[i] == c else Color(0, 0, 0, 0))
-			for d in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(d, st)
-			b.pressed.connect(func(): f[i] = c; kutular[i].color = Color(c); Ayar.profil["forma"] = f; Ayar.kaydet(); _forma_duzenle())
-			h.add_child(b)
-		icerik.add_child(h)
+		var b := Button.new(); b.text = FORMA_PARCA[i]; b.custom_minimum_size = Vector2(0, 58); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var st := Tema.kutu_stil(Color(f[i]), 10, Tema.VURGU if i == _forma_parca else Color(1, 1, 1, 0.2))
+		if i == _forma_parca: st.border_width_bottom = 5
+		for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
+		var yz := Color.WHITE if Color(f[i]).get_luminance() < 0.6 else Color(0.05, 0.05, 0.06)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, yz)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(func(): _forma_parca = i; _forma_duzenle())
+		ph.add_child(b)
+	pv.add_child(Tema.etiket("Seçili parça: %s · renk #%s" % [FORMA_PARCA[_forma_parca], f[_forma_parca]], 18, Tema.SOLUK))
+	var uygula := func(c: String): f[_forma_parca] = c; kaydet.call(); _forma_duzenle()
+	# hazır renkler
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); icerik.add_child(h)
+	for c in RENKLER: h.add_child(_renk_kutu(c, f[_forma_parca] == c, uygula))
+	# Renk Arama Motoru
+	var av := _kart(); av.add_child(Tema.ust_yazi("Renk Arama Motoru", Tema.VURGU))
+	var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 10); av.add_child(ah)
+	var ara := LineEdit.new(); ara.placeholder_text = "Renk adı (ör. bordo, lacivert) ya da #kod"; ara.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ara.custom_minimum_size = Vector2(0, 56); ah.add_child(ara)
+	var sonuc := HBoxContainer.new(); sonuc.add_theme_constant_override("separation", 8); av.add_child(sonuc)
+	var ara_f := func(t: String):
+		for c in sonuc.get_children(): c.queue_free()
+		t = t.strip_edges().to_lower()
+		if t == "": return
+		var bul := []
+		var kod := t.trim_prefix("#")
+		if (kod.length() == 6 or kod.length() == 3) and Color.html_is_valid(kod): bul.append(Color.html(kod).to_html(false))
+		for ad in RENK_ADLARI:
+			if ad.begins_with(t) or ad.contains(t) or t.contains(ad): bul += RENK_ADLARI[ad]
+		if bul.is_empty(): sonuc.add_child(Tema.etiket("Bulunamadı", 18, Tema.SOLUK))
+		for c in bul.slice(0, 12): sonuc.add_child(_renk_kutu(c, false, uygula))
+	ara.text_changed.connect(ara_f)
+	# lig renkleri ve tasarım kayıtları
+	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 10); icerik.add_child(g)
+	var lb := Tema.dugme("Lig renklerine dön", func(): Ayar.profil.erase(_forma_tur); Ayar.kaydet(); _forma_duzenle(), false, 22)
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(lb)
+	var kayitlar: Array = Ayar.profil.get("forma_kayit", [null, null, null])
+	var kh := HBoxContainer.new(); kh.add_theme_constant_override("separation", 10); icerik.add_child(kh)
+	for i in 3:
+		var x = kayitlar[i] if i < kayitlar.size() else null
+		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kh.add_child(v)
+		v.add_child(Tema.etiket("Tasarım %d%s" % [i + 1, "" if x else " (boş)"], 18, Tema.SOLUK))
+		var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 6); v.add_child(bh)
+		var bk := Tema.dugme("Kaydet", func():
+			while kayitlar.size() < 3: kayitlar.append(null)
+			kayitlar[i] = f.duplicate(); Ayar.profil["forma_kayit"] = kayitlar; Ayar.kaydet(); _forma_duzenle(), false, 20)
+		bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bh.add_child(bk)
+		var by := Tema.dugme("Yükle", func(): Ayar.profil[_forma_tur] = (x as Array).duplicate(); Ayar.kaydet(); _forma_duzenle(), x != null, 20)
+		by.size_flags_horizontal = Control.SIZE_EXPAND_FILL; by.disabled = x == null; bh.add_child(by)
+	_not("İç saha forması kendi stadındaki maçlarda, deplasman forması rakip stadında giyilir. Renkler yalnız senin ekranında değil, maçta da kullanılır.")
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+
+func _renk_kutu(c: String, secili: bool, f: Callable) -> Button:
+	var b := Button.new(); b.custom_minimum_size = Vector2(56, 48)
+	var st := Tema.kutu_stil(Color(c), 8, Tema.VURGU if secili else Color(1, 1, 1, 0.15))
+	for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
+	b.pressed.connect(func(): f.call(c))
+	return b
 
 func _uzmanlar():
 	_temizle()
 	_baslik("Duran top uzmanları")
-	_not("Seçilen oyuncu sahadaysa bu duran topları o kullanır; seçilmezse topa en yakın oyuncu gelir.")
-	var kadro := Kadro.kullanici().slice(0, 11)
+	_not("Sağ/sol, hücum yönüne bakan oyuncuya göredir. Uzman sahada değilse yedek uzman kullanır; ikisi de yoksa sahadaki en iyi şutçu (kornerde en iyi pasör) gelir.")
+	var kadro := Kadro.kullanici()
 	var uz: Dictionary = Ayar.profil.get("uzman", {})
 	var adlar := ["Otomatik"]; var nolar := [-1]
-	for o in kadro: adlar.append("%d  %s %s  (şut %d)" % [o.no, o.ad, o.soyad, o.sut]); nolar.append(o.no)
-	for tur in [["serbest", "Serbest vuruş"], ["korner", "Korner"], ["penalti", "Penaltı"]]:
-		icerik.add_child(Tema.secenek(tur[1], adlar, nolar.find(uz.get(tur[0], -1)), func(i):
-			uz[tur[0]] = nolar[i]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
+	for o in kadro: adlar.append("%d  %s %s  (şut %d · pas %d)" % [o.no, o.ad, o.soyad, o.sut, o.pas]); nolar.append(o.no)
+	var kv := _kart(); kv.add_theme_constant_override("separation", 6)
+	for tur in [["penalti", "Penaltı"], ["serbest_sag", "Serbest vuruş · sağ"], ["serbest_sol", "Serbest vuruş · sol"], ["korner_sag", "Korner · sağ"], ["korner_sol", "Korner · sol"]]:
+		kv.add_child(Tema.ust_yazi(tur[1], Tema.VURGU))
+		for i in 2:
+			var k: String = tur[0] + ("" if i == 0 else "_2")
+			var eski := int(uz.get(k, uz.get(tur[0].get_slice("_", 0), -1) if i == 0 else -1))
+			kv.add_child(Tema.secenek("Uzman" if i == 0 else "Yedek uzman", adlar, nolar.find(eski), func(j):
+				uz[k] = nolar[j]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
 # Sponsor teklifleri Admin Paneli → Sponsorlar listesinden gelir (herkese ya da adıyla bir oyuncuya). Kabul edilen
