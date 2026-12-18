@@ -128,5 +128,5 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 17. Topla koşu: top_sur (Dribble) döngüsü 1,3–4,8 m/s arası top sürülürken karışır (kalça izi dinlenme konumuna çekildi; klip 2,4 m önde başlıyordu). Sürme testi öncesi/sonrası aynı (kayıp 0). Yapılmadı: yerinde dönüş klipleri (don_sag_90/sol_90/180) kalça açısı verisi tutarsız (180°lik klipte başla=bitir) → yeniden aktarım gerekir; root motion ve şut fazı mevcut zamanlamayla kaldı.
 - [x] 18. İki parmak beceri (sağ yarıda iki parmakla kaydır = kesme çalımı o yöne, iki parmakla dokun = topu kaldırma; araclar/beceri_testi.gd) + maç sonu performans (ortalama FPS, en kötü %1)
 - [x] 19. Canlı izleme: ev sahibi canli/<id> (adlar, skor, dakika; 20 sn) yazar; Arkadaş → Canlı maçlar → İzle (girdi yok, düğmeler gizli, maç sonunda sonuç yazısı ve menü). Kural: canli. CI: ag_testi 3. süreç (izle).
-- [ ] 20. Puan Tablosu canlı akış (admin canlı işaretleme)
+- [ ] 20. Puan Tablosu canlı akış — KARAR BEKLİYOR: eski SAHA protokolü (activeDisplayLeague → leagues/<lig>/teams+matches, yönetici onaylı takım seçimi, sahaOnayli maç, canlı yazım isLive/sahaCanliTs/homeGoals/awayGoals/minute/events/sahaStats/tabela, sonunda played) ile oyunun iç ligi Puan Tablosu ligine mi bağlansın?
 - [ ] Kullanıcı: FCM (google-services), Google girişi (OAuth istemcisi)
