@@ -65,6 +65,21 @@ func _auth(uc: String, eposta: String, sifre: String) -> Dictionary:
 	Ayar.profil["yenileme"] = j.get("refreshToken", "")       # şifre cihazda tutulmaz
 	return {"kod": "tamam"}
 
+# Açık oturumun şifresini değiştir (oyun anahtarına geçiş); yeni belirteçler saklanır
+func sifre_guncelle(yeni: String) -> bool:
+	if kimlik_belirteci == "": return false
+	var url: String = "https://identitytoolkit.googleapis.com/v1/accounts:update?key=" + str(yapilandirma.apiKey)
+	var h := HTTPRequest.new(); add_child(h); h.timeout = 10.0
+	if h.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"idToken": kimlik_belirteci, "password": yeni, "returnSecureToken": true})) != OK:
+		h.queue_free(); return false
+	var sonuc: Array = await h.request_completed
+	h.queue_free()
+	if sonuc[0] != HTTPRequest.RESULT_SUCCESS or sonuc[1] >= 400: return false
+	var j = JSON.parse_string((sonuc[3] as PackedByteArray).get_string_from_utf8())
+	if j is Dictionary and j.has("idToken"):
+		kimlik_belirteci = j.idToken; Ayar.profil["yenileme"] = j.get("refreshToken", Ayar.profil.get("yenileme", ""))
+	return true
+
 # Açılışta yenileme belirteciyle sessiz oturum
 func oturum_yenile() -> void:
 	var y: String = Ayar.profil.get("yenileme", "")

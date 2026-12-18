@@ -212,10 +212,120 @@ func _girdi(uid: String, misafir_mi: bool, e0: String, pw: String) -> String:
 	Ayar.profil["ortak"] = {"yenileme": _yenileme, "uid": uid, "ad": oyuncu.ad, "profil": oyuncu.profil, "misafir": misafir_mi, "eposta": e0}
 	if not misafir_mi:
 		Ayar.profil.ad = oyuncu.ad
-		await Sunucu.ortak_giris(e0, sifre(pw))           # oyunun kendi verisi için aynı hesap
+		await _oyun_db_giris(uid, e0, pw)                 # oyunun kendi verisi için aynı e-postalı hesap (oyun anahtarıyla)
+		if _google_bek != "": await _google_bagla_belge(_google_bek); _google_bek = ""
 	Ayar.kaydet()
 	await _basla()
 	return "tamam"
+
+# ════════════ OYUN VERİTABANI: OYUN ANAHTARI ════════════
+# Oyunun kendi veritabanına (saha-futbol[-test]) ortak hesabın e-postasıyla girilir. Önceden şifre "SAHA·<şifre>" idi; Google ile
+# girişte şifre olmadığından artık her oyuncu için rastgele bir oyun anahtarı kullanılır (oyunAnahtar/<uid>/saha-futbol, ortak
+# veritabanında). İlk şifreli girişte eski hesabın şifresi bu anahtara çevrilir (bir kerelik geçiş).
+static func _rastgele(n: int) -> String:
+	var h := "abcdefghijklmnopqrstuvwxyz0123456789"; var s := ""
+	var c := Crypto.new(); var b := c.generate_random_bytes(n)
+	for x in b: s += h[x % h.length()]
+	return s
+
+var oyun_db_durum := ""          # "" tamam · "sifre_gerek" (Google ile girildi, eski oyun hesabı şifreli: bir kez şifreyle giriş gerek)
+func _oyun_db_giris(uid: String, e0: String, pw: String) -> bool:
+	oyun_db_durum = ""
+	if not Sunucu.cevrimici or e0 == "": return false
+	var yol := "oyunAnahtar/%s/%s" % [uid, UYG]
+	var K = await oku(yol)
+	var kayitli: bool = K is String and str(K).length() >= 24
+	if kayitli:
+		var r: Dictionary = await Sunucu._auth("signInWithPassword", e0, str(K))
+		if r.kod == "tamam": return true
+		if r.kod == "EMAIL_NOT_FOUND": return (await Sunucu._auth("signUp", e0, str(K))).kod == "tamam"
+	else:
+		K = _rastgele(32)
+		if not await yaz(yol, K): return await Sunucu.ortak_giris(e0, sifre(pw)) if pw != "" else false
+		kayitli = true
+	if pw != "":
+		var r2: Dictionary = await Sunucu._auth("signInWithPassword", e0, sifre(pw))
+		if r2.kod == "tamam":
+			await Sunucu.sifre_guncelle(str(K))
+			return true
+		if r2.kod != "EMAIL_NOT_FOUND": return false
+	var r3: Dictionary = await Sunucu._auth("signUp", e0, str(K))
+	if r3.kod == "EMAIL_EXISTS": oyun_db_durum = "sifre_gerek"
+	return r3.kod == "tamam"
+
+# ════════════ GOOGLE İLE GİRİŞ (ekosistemle aynı model: Google, oyuncunun hesabına ikinci giriş yolu olarak bağlanır) ════════════
+# Giriş telefonun tarayıcısında futbol-ligi google-giris.html sayfasında yapılır; sayfa Google belgesini oturum koduyla
+# [test/]googleDonus/<kod> altına bırakır, oyun oradan alıp siler. Bağlı olmayan Google hesabında açılan geçici hesap silinir,
+# oyuncu bir kez adını ve şifresini girer, Google o an bağlanır.
+const GOOGLE_SAYFA := "https://azataslan065-png.github.io/futbol-ligi/test/google-giris.html"
+var _google_bek := ""            # bağlanmayı bekleyen Google belgesi (ad + şifre girişinden sonra bağlanır)
+var google_iptal := false
+func _paket() -> String: return "com.azat.sahafutbol.test" if TEST else "com.azat.sahafutbol"
+
+# Tarayıcıda Google'ı aç, belgeyi bekle. Dönüş: belge ya da "" (iptal/zaman aşımı/ağ)
+func _google_belgesi(mod: String) -> String:
+	google_iptal = false
+	if _token == "":
+		var a := await _auth("signUp", {"returnSecureToken": true})          # okumak için anonim oturum
+		if a.has("hata"): return ""
+	var kod := _rastgele(32)
+	OS.shell_open("%s?d=%s&m=%s&s=%s" % [GOOGLE_SAYFA, _paket(), mod, kod])
+	var bas := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - bas < 300000 and not google_iptal:
+		await get_tree().create_timer(1.5).timeout
+		var v = await oku("googleDonus/" + kod)
+		if v is Dictionary:
+			sil("googleDonus/" + kod)
+			return str(v.get("t", ""))
+	return ""
+
+# Dönüş: "tamam" · "bagli_degil" (bir kez ad+şifre gerek; Google bekletilir) · "iptal" · "yonetici" · "cevrimdisi" · hata
+func google_giris() -> String:
+	var t := await _google_belgesi("giris")
+	if t == "": return "iptal" if google_iptal else "cevrimdisi"
+	var j := await _auth("signInWithIdp", {"postBody": "id_token=%s&providerId=google.com" % t, "requestUri": "http://localhost",
+		"returnSecureToken": true, "returnIdpCredential": true})
+	if j.has("hata"): return _hata_cevir(j.hata)
+	if j.get("isNewUser", false):                         # bağlı değil: geçici hesabı sil, belgeyi bekle
+		await _auth_sil(str(j.get("idToken", "")))
+		_token = ""; _google_bek = t
+		return "bagli_degil"
+	var e0 := str(j.get("email", ""))
+	if not e0.ends_with("@saha-lig.app"): _token = ""; return "yonetici"
+	var k = await oku("kimlik/" + str(j.localId))
+	var p := str(k.get("p", "")) if k is Dictionary else ""
+	if p == "": _google_bek = t; _token = ""; return "bagli_degil"
+	var pr = await oku("userProfiles/" + p)
+	_bekleyen = {"ad": str(pr.get("name", p)) if pr is Dictionary else p, "profil": p, "kayit": pr}
+	guncelle("userProfiles/" + p, {"googleSon": SUNUCU_SAATI})
+	return await _girdi(str(j.localId), false, e0, "")
+
+func _auth_sil(id_token: String) -> void:
+	if id_token == "": return
+	var h := HTTPRequest.new(); add_child(h); h.timeout = 12.0
+	h.request("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + API, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"idToken": id_token}))
+	await h.request_completed
+	h.queue_free()
+
+# Belgeyi açık oturumdaki hesaba bağla. Dönüş: "tamam" · "baska" (Google başka hesaba bağlı) · hata
+func _google_bagla_belge(t: String) -> String:
+	if _token == "" or not oyuncu.has("profil") or str(oyuncu.get("profil", "")) == "": return "oturum_yok"
+	var j := await _auth("signInWithIdp", {"postBody": "id_token=%s&providerId=google.com" % t, "requestUri": "http://localhost",
+		"idToken": _token, "returnSecureToken": true})
+	if j.has("hata"):
+		if str(j.hata) in ["FEDERATED_USER_ID_ALREADY_LINKED", "EMAIL_EXISTS"]: return "baska"
+		return str(j.hata)
+	await guncelle("userProfiles/" + str(oyuncu.profil), {"googleBagli": SUNUCU_SAATI})
+	Ayar.profil["ortak"]["yenileme"] = _yenileme; Ayar.profil["google"] = true; Ayar.kaydet()
+	return "tamam"
+
+# Ayarlar → Google hesabını bağla (oturum açıkken)
+func google_bagla() -> String:
+	var t := await _google_belgesi("bagla")
+	if t == "": return "iptal" if google_iptal else "cevrimdisi"
+	return await _google_bagla_belge(t)
+
+func google_bekliyor() -> bool: return _google_bek != ""
 
 # Kayıtlı oturum: ekran göstermeden devam
 func oturum_ac() -> bool:

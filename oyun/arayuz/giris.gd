@@ -205,6 +205,8 @@ func _isim_sor() -> void:
 			if d == "cevrimdisi": hata.text = "İnternete bağlanılamadı. Çevrim dışı devam edebilirsin."; adim[0] = "cevrimdisi_sor"; return
 			if d == "hata": hata.text = "Bir sorun oldu, tekrar dene."; return
 			adim[0] = d, true))
+		var gd := Tema.dugme("Google ile giriş", func(): adim[0] = "google"); v.add_child(gd)
+		if Ortak.google_bekliyor(): hata.add_theme_color_override("font_color", Tema.VURGU); hata.text = "Google hesabın bu girişten sonra hesabına bağlanacak."
 		if Ortak.ayar("misafirKapali", false) != true:
 			v.add_child(Tema.dugme("Misafir olarak devam et", func(): adim[0] = "misafir"))
 		var cd := Tema.dugme("Çevrim dışı devam et", func(): adim[0] = "cevrimdisi"); cd.visible = false; v.add_child(cd)
@@ -213,6 +215,21 @@ func _isim_sor() -> void:
 			await get_tree().process_frame
 		_katman.queue_free()
 		match adim[0]:
+			"google":
+				var _bk := _bilgi_katmani("Google ile giriş", "Tarayıcıda Google hesabını seç, sonra oyuna dön. Giriş kendiliğinden tamamlanır.",
+					[["Vazgeç", func(): Ortak.google_iptal = true]])
+				var g: String = await Ortak.google_giris()
+				if is_instance_valid(_katman): _katman.queue_free()
+				match g:
+					"tamam":
+						sonuc[0] = "tamam"
+						if Ortak.oyun_db_durum == "sifre_gerek":
+							await _uyari("Bir kez şifre gerekiyor", "Oyun verilerin (lig, arkadaşlar) eski şifrenle korunuyor. Bir sonraki girişte bir kez adın ve şifrenle gir; sonra Google yeter.")
+					"bagli_degil": await _uyari("Google hesabın henüz bağlı değil", "Bir kez adını ve şifreni gir; Google hesabın o hesaba bağlanır. Sonra yalnızca Google ile girebilirsin.")
+					"yonetici": await _uyari("Bu Google hesabı kullanılamaz", "Bu Google hesabı bir yönetici hesabına ait; oyuncu girişinde kullanılamaz. Başka bir Google hesabı seç.")
+					"iptal": pass
+					"cevrimdisi": await _uyari("Bağlanılamadı", "Google girişi tamamlanamadı. İnternetini kontrol edip tekrar dene.")
+					_: await _uyari("Google ile giriş olmadı", "Sebep: " + g)
 			"misafir":
 				var m: String = await Ortak.misafir()
 				sonuc[0] = "tamam" if m == "tamam" else ""
@@ -323,6 +340,21 @@ func _gunluk_odul() -> void:
 func _hesap_menusu():
 	if is_instance_valid(_katman): return
 	_bilgi_katmani("Hesap", "Giriş yapılan ad: %s" % (Ayar.profil.ad if Ayar.profil.ad != "" else "—"), [
+		["Google hesabını bağla" + (" (bağlı)" if Ayar.profil.get("google", false) else ""), _google_bagla],
 		["Başka hesapla gir", func(): _katman.queue_free(); Ortak.cikis(); get_tree().reload_current_scene()],
 		["Çıkış", func(): Ortak.cikis(); get_tree().reload_current_scene()],
 		["Kapat", func(): _katman.queue_free()]])
+
+# Açık hesaba Google bağla (sonraki girişlerde yalnızca "Google ile giriş")
+func _google_bagla() -> void:
+	if is_instance_valid(_katman): _katman.queue_free()
+	if Ortak.oyuncu.get("misafir", true) or str(Ortak.oyuncu.get("profil", "")) == "":
+		await _uyari("Önce giriş yap", "Google hesabı, adınla ve şifrenle açtığın hesaba bağlanır. Misafir hesabına bağlanamaz."); return
+	var _bk := _bilgi_katmani("Google hesabını bağla", "Tarayıcıda Google hesabını seç, sonra oyuna dön.", [["Vazgeç", func(): Ortak.google_iptal = true]])
+	var r: String = await Ortak.google_bagla()
+	if is_instance_valid(_katman): _katman.queue_free()
+	match r:
+		"tamam": await _uyari("Bağlandı", "Google hesabın bağlandı. Artık \"Google ile giriş\" ile girebilirsin.")
+		"baska": await _uyari("Bağlanamadı", "Bu Google hesabı başka bir hesaba bağlı.")
+		"iptal": pass
+		_: await _uyari("Bağlanamadı", "Sebep: " + r)
