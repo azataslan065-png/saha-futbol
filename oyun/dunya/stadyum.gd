@@ -198,39 +198,95 @@ func _kutu_st(st: SurfaceTool, c: Vector3, s: Vector3, renk: Color):
 func _led(t: Transform3D, L: float):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
-		var spl: Array = Sponsorluk.hepsi()
-		var yazilar := []
-		for y in str(Ortak.ayar("led_yazilari", "")).split(","):           # Admin Paneli → Stadyum LED reklamları
-			if y.strip_edges() != "": yazilar.append(y.strip_edges().to_upper())
-		if yazilar.is_empty(): yazilar = ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
-		var renk := Color(1, 0.82, 0.1)
-		if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda
-			var st := spl.filter(func(x): return x.get("tur", "forma") == "stadyum")
-			var sira: Array = st + spl.filter(func(x): return x.get("tur", "forma") != "stadyum")
-			yazilar = ["SAHA FUTBOL"]
-			for x in sira: yazilar.append(str(x.get("led", x.ad)))
-			while yazilar.size() < 4: yazilar.append(str(sira[0].get("led", sira[0].ad)))
-			if Color.html_is_valid(str(sira[0].get("renk", ""))): renk = Color.html(str(sira[0].renk))
-		led_mat.set_shader_parameter("yazi", _yazi_dokusu(yazilar, renk))
+		_led_seridi_kur()
+		_led_medya_bekci()
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(L, 0.9, 0.2); m.mesh = b
 	m.transform = t; m.material_override = led_mat
 	m.set_instance_shader_parameter("uzunluk", L)
 	add_child(m)
 
-func _yazi_dokusu(yazilar: Array, ana_renk := Color(1, 0.85, 0.1)) -> ImageTexture:
-	# SubViewport olmadan: yazılar küçük bir görüntüye Font ile çizilir (bir kez)
-	var w := 2048; var h := 64
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8); img.fill(Color(0.02, 0.05, 0.12))
-	var f := ThemeDB.fallback_font
+# Şerit: yazılar (panel LED yazıları ya da sponsorlar) + stadyum sponsorlarının logoları + panelden gelen fotoğraflar
+func _led_seridi_kur():
+	var spl: Array = Sponsorluk.hepsi()
+	var yazilar := []
+	for y in str(Ortak.ayar("led_yazilari", "")).split(","):           # Admin Paneli → Stadyum LED reklamları
+		if y.strip_edges() != "": yazilar.append(y.strip_edges().to_upper())
+	if yazilar.is_empty(): yazilar = ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
+	var renk := Color(1, 0.82, 0.1)
+	var resimler := []
+	if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda
+		var st := spl.filter(func(x): return x.get("tur", "forma") == "stadyum")
+		var sira: Array = st + spl.filter(func(x): return x.get("tur", "forma") != "stadyum")
+		yazilar = ["SAHA FUTBOL"]
+		for x in sira: yazilar.append(str(x.get("led", x.ad)))
+		while yazilar.size() < 4: yazilar.append(str(sira[0].get("led", sira[0].ad)))
+		if Color.html_is_valid(str(sira[0].get("renk", ""))): renk = Color.html(str(sira[0].renk))
+		for x in st:
+			var lg := Sponsorluk.logo_doku(x)
+			if lg: resimler.append(lg.get_image())
+	for p in LedMedya.liste():
+		if p.video: continue
+		var im := LedMedya.resim(p.url)
+		if im: resimler.append(im)
+	var tx := _yazi_dokusu(yazilar, renk, resimler)
+	led_mat.set_shader_parameter("yazi", tx)
+	led_mat.set_shader_parameter("oran", 2048.0 / float(tx.get_width()))
+
+# Medya: eksikler indirilir (inince şerit yenilenir); videolar 25 sn'de bir sırayla bütün panolarda oynar
+func _led_medya_bekci() -> void:
+	if LedMedya.liste().is_empty(): return
+	if await LedMedya.indir(self) and is_inside_tree(): _led_seridi_kur()
+	var sira := 0
+	while is_inside_tree():
+		await get_tree().create_timer(25.0, false).timeout
+		if not is_inside_tree(): return
+		var vl := LedMedya.liste().filter(func(p): return p.video and FileAccess.file_exists(LedMedya.yol(p.url)))
+		if vl.is_empty(): continue
+		var p: Dictionary = vl[sira % vl.size()]; sira += 1
+		var tx := LedMedya.doku(p.url)
+		if tx == null: continue
+		var sut := float(p.get("sutun", 1)); var kare := float(p.get("kare", 1))
+		led_mat.set_shader_parameter("video", tx)
+		led_mat.set_shader_parameter("video_kare", kare); led_mat.set_shader_parameter("video_sutun", sut)
+		led_mat.set_shader_parameter("video_satir", ceilf(kare / sut)); led_mat.set_shader_parameter("video_fps", float(p.get("fps", 8)))
+		led_mat.set_shader_parameter("video_en_boy", float(p.get("en", 16)) / maxf(float(p.get("boy", 9)), 1.0))
+		led_mat.set_shader_parameter("video_bas", Time.get_ticks_msec() / 1000.0)
+		var tw := create_tween(); tw.tween_method(func(x): led_mat.set_shader_parameter("video_karisim", x), 0.0, 1.0, 0.6)
+		await get_tree().create_timer(float(p.sure), false).timeout
+		if not is_inside_tree(): return
+		var tw2 := create_tween(); tw2.tween_method(func(x): led_mat.set_shader_parameter("video_karisim", x), 1.0, 0.0, 0.6)
+
+func _yazi_dokusu(yazilar: Array, ana_renk := Color(1, 0.85, 0.1), resimler := []) -> ImageTexture:
+	# SubViewport olmadan: yazılar küçük bir görüntüye blok harfle çizilir (bir kez); fotoğraflar 64 px yüksekliğe
+	# indirilip yazıların arasına eklenir (şerit en çok 4096 px)
+	var h := 64
+	var genis := 2048
+	var ek := 0
+	for im in resimler: ek += mini(320, int(64.0 * im.get_width() / maxf(im.get_height(), 1.0))) + 80
+	if ek > 0: genis = clampi(2048 + ek, 2048, 4096)
+	var img := Image.create(genis, h, false, Image.FORMAT_RGBA8); img.fill(Color(0.02, 0.05, 0.12))
 	var x := 20.0
 	var renkler := [ana_renk, Color(1, 1, 1), ana_renk, Color(0.3, 0.8, 1.0)]
-	var i := 0
-	# Font'u görüntüye çizmek için TextLine + RenderingServer gerekir; sade yaklaşım: büyük harf blok yazı
+	var i := 0; var r := 0
 	for y in yazilar:
 		var c: Color = renkler[i % renkler.size()]
 		x = BlokYazi.yaz(img, y, x, 6, c, 7) + 80.0
 		i += 1
+		if r < resimler.size():                 # her yazıdan sonra bir fotoğraf
+			x = _resim_ekle(img, resimler[r], x); r += 1
+	while r < resimler.size() and x < genis - 40:
+		x = _resim_ekle(img, resimler[r], x); r += 1
 	return ImageTexture.create_from_image(img)
+
+func _resim_ekle(img: Image, im: Image, x: float) -> float:
+	var k: Image = im.duplicate()
+	if k.is_compressed(): k.decompress()
+	k.convert(Image.FORMAT_RGBA8)
+	var w := mini(320, int(64.0 * k.get_width() / maxf(k.get_height(), 1.0)))
+	if x + w > img.get_width() - 4: return x
+	k.resize(maxi(w, 1), 64, Image.INTERPOLATE_BILINEAR)
+	img.blend_rect(k, Rect2i(0, 0, k.get_width(), 64), Vector2i(int(x), 0))
+	return x + w + 80.0
 
 # ───────── kulübeler, teknik alan, kameralar ─────────
 func _kulubeler():

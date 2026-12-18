@@ -1,5 +1,5 @@
 {
- "surum": 6,
+ "surum": 7,
  "bolumler": [
   {
    "baslik": "Lig",
@@ -445,6 +445,36 @@
      "ad": "Stadyum LED reklamları",
      "tur": "uzunMetin",
      "aciklama": "Virgülle ayır. Sponsoru olmayan maçlarda LED panolarda bunlar döner. Boşsa: SAHA FUTBOL, İYİ MAÇLAR…"
+    },
+    {
+     "anahtar": "led_medya",
+     "ad": "Stadyum LED medyası (fotoğraf / video)",
+     "tur": "liste",
+     "ekle": "Medya ekle",
+     "en_cok": 12,
+     "aciklama": "Fotoğraflar kayan LED şeridinde yazıların arasında görünür. Videolar (ilk 12 sn) 25 sn'de bir bütün panolarda oynar. Video yüklenirken tarayıcıda karelere çevrilir; birkaç saniye sürebilir.",
+     "alt": [
+      {
+       "anahtar": "medya",
+       "ad": "Fotoğraf ya da video",
+       "tur": "medya",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "sure",
+       "ad": "Videonun panoda kalma süresi (sn)",
+       "tur": "sayi",
+       "min": 2,
+       "max": 60,
+       "varsayilan": 8
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Gösterilsin",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
     }
    ]
   },
