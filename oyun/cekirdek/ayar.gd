@@ -32,6 +32,7 @@ var kontrol_yardimi := "yari"           # otomatik · yari · manuel
 var dinamik_zorluk := true
 var beraberlikte_penalti := true
 var kos_cubukla := true
+var dugme_yerlesim := {}                 # ad → [sağ alttan uzaklık x, y, ölçek] (Ayarlar → Düğme yerleşimi)
 # ── ses ──
 var ses := {"tum": true, "efekt": true, "spiker": true, "yorumcu": true, "anons": true, "tus": true, "muzik": true}
 var muzik_duzey := 0.6
@@ -93,7 +94,7 @@ func yukle():
 func _anahtarlar() -> Array:
 	return ["kalite", "fps_goster", "radar", "tekrarlar", "var_acik", "zorluk", "kamera", "kamera_yukseklik", "kamera_yakinlik",
 		"hava", "saat", "kontrol_yardimi", "dinamik_zorluk", "beraberlikte_penalti", "kos_cubukla", "ses", "muzik_duzey",
-		"spiker_hiz", "spiker_siklik", "bildirim", "sessiz_saat", "profil"]
+		"spiker_hiz", "spiker_siklik", "bildirim", "sessiz_saat", "profil", "dugme_yerlesim"]
 
 # Zayıf cihaz tahmini: Adreno 5xx/6xx alt seri, Mali-G5x/G7x eski, ya da 4 çekirdek altı
 func zayif_cihaz() -> bool:

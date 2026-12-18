@@ -1,6 +1,7 @@
 # Ana menü (istem §6): alt sekmeler Lig · Arkadaş maçı · Takım · Antrenman · Ayarlar; Lig sekmesinde açılır.
 # Arkada canlı 3D stadyum (hafif dönen kamera). Üst çubukta kullanıcı adı, SL bakiyesi, bildirim zili.
 extends Node3D
+const Dokunmatik = preload("res://arayuz/dokunmatik.gd")
 
 const Isik = preload("res://dunya/isik.gd")
 const Saha = preload("res://dunya/saha.gd")
@@ -912,6 +913,31 @@ func _rastgele_mac():
 	var hv: Array = ["gunesli", "bulutlu", "yagmur", "kar"]; var sa: Array = ["gunduz", "aksam", "gece"]
 	mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim), "hava": hv[randi() % hv.size()], "saat": sa[randi() % sa.size()], "rastgele": true})
 
+# Dokunmatik düğme yerleşimi: düğmeleri sürükle, seçili düğmenin boyunu ayarla; Kaydet / Varsayılan / Vazgeç
+func _yerlesim_duzenle():
+	var eski: Dictionary = Ayar.dugme_yerlesim.duplicate(true)
+	var cl := CanvasLayer.new(); cl.layer = 20; add_child(cl)
+	var arka := ColorRect.new(); arka.color = Color(0.02, 0.04, 0.08, 0.82); cl.add_child(arka); arka.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dk := Dokunmatik.new(); dk.duzen_modu = true; dk.duzen_secili = "sut"; cl.add_child(dk)
+	var p := Tema.panel(); cl.add_child(p); p.position = Vector2(40, 120); p.custom_minimum_size = Vector2(520, 0)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); p.add_child(v)
+	v.add_child(Tema.etiket("Düğme yerleşimi", 30, Tema.VURGU, false, "Bold"))
+	v.add_child(Tema.etiket("Düğmeleri parmağınla sürükle. Seçili düğmenin (beyaz halka) boyunu aşağıdan ayarla.", 20, Tema.SOLUK, true))
+	var ol := Tema.kaydirici("Boy", 1.0, 0.7, 1.4, func(x): dk.duzen_olcek(dk.duzen_secili, x))
+	v.add_child(ol)
+	var sl: HSlider = ol.get_child(1)
+	var son := [""]
+	var t := Timer.new(); t.wait_time = 0.15; t.autostart = true; cl.add_child(t)
+	t.timeout.connect(func():            # seçim değişince kaydırıcı o düğmenin boyunu gösterir
+		if son[0] != dk.duzen_secili:
+			son[0] = dk.duzen_secili
+			var d: Array = Dokunmatik.DUGMELER.filter(func(x): return x[0] == dk.duzen_secili)[0]
+			sl.set_value_no_signal(float(dk._yer(d)[1])))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
+	h.add_child(Tema.dugme("Varsayılan", func(): Ayar.dugme_yerlesim = {}; son[0] = ""; dk.queue_redraw(), false, 20))
+	h.add_child(Tema.dugme("Vazgeç", func(): Ayar.dugme_yerlesim = eski; cl.queue_free(), false, 20))
+	h.add_child(Tema.dugme("Kaydet", func(): Ayar.kaydet(); cl.queue_free(); _mesaj("Kaydedildi", "Düğmeler yeni yerlerinde."), true, 20))
+
 # ───────── AYARLAR ─────────
 var _ayar_kart: VBoxContainer
 func _bolum(ad: String):
@@ -941,6 +967,8 @@ func _ayarlar():
 	var sa := ["gunduz", "aksam", "gece"]
 	_ek(Tema.secenek("Saat", ["Gündüz", "Akşam", "Gece"], sa.find(Ayar.saat), func(i): Ayar.saat = sa[i]; Ayar.kaydet()))
 	_ek(Tema.anahtar("Çubuğu sonuna itince koş", Ayar.kos_cubukla, func(v): Ayar.kos_cubukla = v; Ayar.kaydet()))
+	_ek(Tema.dugme("Düğme yerleşimini düzenle", _yerlesim_duzenle, false, 22))
+	_ek(Tema.etiket("Oyun kolu: sol çubuk hareket · A pas · X şut · B/Y orta · RB/RT koş · Start duraklat", 18, Tema.SOLUK, true))
 	_ek(Tema.anahtar("Kupa maçında berabere biterse penaltı", Ayar.beraberlikte_penalti, func(v): Ayar.beraberlikte_penalti = v; Ayar.kaydet()))
 	_bolum("Ses")
 	for s in [["tum", "Bütün sesler"], ["efekt", "Efektler ve taraftar"], ["spiker", "Spiker"], ["yorumcu", "Yorumcu"], ["anons", "Stat anonsu"], ["tus", "Tuş sesi"], ["muzik", "Menü müziği"]]:

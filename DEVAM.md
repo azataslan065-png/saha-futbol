@@ -117,7 +117,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
       Yan düzeltmeler: ani dönüş çalımı hiç tetiklenmiyordu (çubuk süzgeci) → son 0,25 sn geçmişi; havadaki topa ŞUT = kafa
       (düğmede KAFA), kafa kaleye yönlü; kaleci uzanma modeli (penaltı ~%90 kurtarılıyordu); isabetli şut yerçekimini sayar;
       top dışarıdayken antrenman bekleme döngüsü (önceden _bekle her karede sıfırlanıp takılıyordu); üst yazı–rüzgâr çakışması.
-- [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu
+- [x] 11. Ayarlar → Düğme yerleşimi (sürükle, boy %70–140, Varsayılan/Vazgeç/Kaydet; Ayar.dugme_yerlesim) + oyun kolu (sol çubuk, A pas, X şut, B/Y orta, RB/RT koş, Start duraklat)
 - [x] 12. Güvenli alan (çentik): Tema.guvenli_kenar() (DisplayServer safe area → görünüm birimi, 1 sn'de bir; ters yatay),
       maç HUD'u (skorbord, rüzgâr, duraklat, düğmeler) ve menü kökü içeri çekilir. Ek: Radar (Ayarlar'da vardı, oyunda yoktu)
       → alt ortada mini saha (antrenmanda gizli, misafirde ters).

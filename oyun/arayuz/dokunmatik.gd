@@ -48,18 +48,53 @@ func _ready():
 
 var kenar := Vector4.ZERO         # güvenli alan payları (Tema.guvenli_kenar)
 var _kenar_t := 0.0
+# Düğme yeri/boyu: Ayarlar → Düğme yerleşimi (Ayar.dugme_yerlesim) yoksa varsayılan
+var duzen_modu := false           # yerleşim düzenleyicisi: dokunuş düğmeyi taşır, oyuna girdi gitmez
+var duzen_secili := ""
+var _suruklenen := {}             # parmak → [düğme adı, ilk dokunuş − merkez]
+func _yer(d: Array) -> Array:
+	var y = Ayar.dugme_yerlesim.get(d[0])
+	if y is Array and y.size() >= 3: return [Vector2(float(y[0]), float(y[1])), float(y[2])]
+	return [d[3] as Vector2, 1.0]
+func _yaricap(d: Array) -> float: return float(d[4]) * float(_yer(d)[1])
 func _merkez(d: Array) -> Vector2:
 	var s := get_viewport_rect().size
-	return s - (d[3] as Vector2) - Vector2(kenar.z, kenar.w)
+	return s - (_yer(d)[0] as Vector2) - Vector2(kenar.z, kenar.w)
 func _duraklat_yeri() -> Vector2: return Vector2(get_viewport_rect().size.x - 44 - kenar.z, 40 + kenar.y)
 
+func _duzen_girdi(e: InputEvent):
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			for d in DUGMELER:
+				if e.position.distance_to(_merkez(d)) < _yaricap(d) * 1.1:
+					_suruklenen[e.index] = [d[0], e.position - _merkez(d)]; duzen_secili = d[0]; queue_redraw(); return
+		else: _suruklenen.erase(e.index)
+	elif e is InputEventScreenDrag and _suruklenen.has(e.index):
+		var ad: String = _suruklenen[e.index][0]
+		var d: Array = DUGMELER.filter(func(x): return x[0] == ad)[0]
+		var s := get_viewport_rect().size
+		var m: Vector2 = e.position - (_suruklenen[e.index][1] as Vector2)
+		var r := _yaricap(d)
+		m = Vector2(clampf(m.x, s.x * 0.5 + r, s.x - r - kenar.z), clampf(m.y, 90.0 + r, s.y - r - kenar.w))
+		var uz := s - m - Vector2(kenar.z, kenar.w)
+		Ayar.dugme_yerlesim[ad] = [uz.x, uz.y, _yer(d)[1]]
+		queue_redraw()
+
+func duzen_olcek(ad: String, olcek: float):
+	var d: Array = DUGMELER.filter(func(x): return x[0] == ad)[0]
+	var y: Array = _yer(d)
+	Ayar.dugme_yerlesim[ad] = [(y[0] as Vector2).x, (y[0] as Vector2).y, clampf(olcek, 0.7, 1.4)]
+	queue_redraw()
+
 func _input(e: InputEvent):
+	if duzen_modu: _duzen_girdi(e); return
+	_kol_girdi(e)
 	if e is InputEventScreenTouch:
 		if e.pressed and e.position.distance_to(_duraklat_yeri()) < 36:
 			duraklat_istendi.emit(); return
 		if e.pressed:
 			for d in DUGMELER:
-				if e.position.distance_to(_merkez(d)) < d[4] * 1.15:
+				if e.position.distance_to(_merkez(d)) < _yaricap(d) * 1.15:
 					_parmak[e.index] = d[0]; _bas(d[0]); queue_redraw(); return
 			if e.position.x < get_viewport_rect().size.x * 0.5 and _cubuk_parmak < 0:
 				_cubuk_parmak = e.index; _cubuk_merkez = e.position; _cubuk_uc = e.position
@@ -77,6 +112,16 @@ func _input(e: InputEvent):
 		if harita.has(e.keycode):
 			if e.pressed: _bas(harita[e.keycode])
 			else: _birak(harita[e.keycode])
+
+# Oyun kolu: sol çubuk = hareket; A = PAS, X = ŞUT, B = ORTA, Y = ORTA, RB / RT = KOŞ, Start = duraklat
+const KOL := {JOY_BUTTON_A: "pas", JOY_BUTTON_X: "sut", JOY_BUTTON_B: "orta", JOY_BUTTON_Y: "orta", JOY_BUTTON_RIGHT_SHOULDER: "kos"}
+var _rt_onceki := false
+func _kol_girdi(e: InputEvent):
+	if e is InputEventJoypadButton:
+		if e.button_index == JOY_BUTTON_START and e.pressed: duraklat_istendi.emit(); return
+		if KOL.has(e.button_index):
+			if e.pressed: _bas(KOL[e.button_index])
+			else: _birak(KOL[e.button_index])
 
 func _bas(ad: String):
 	var simdi := Time.get_ticks_msec()
@@ -98,6 +143,14 @@ func _process(dt):
 		var k := Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 			float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 		yon = k.normalized()
+		if yon == Vector2.ZERO and not Input.get_connected_joypads().is_empty():
+			var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+			if j.length() > 0.2: yon = j.limit_length(1.0)
+		var rt := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.5 if not Input.get_connected_joypads().is_empty() else false
+		if rt != _rt_onceki:
+			_rt_onceki = rt
+			if rt: _bas("kos")
+			else: _birak("kos")
 	bilgi_sure = maxf(bilgi_sure - dt, 0.0)
 	_kenar_t -= dt
 	if _kenar_t <= 0.0: _kenar_t = 1.0; kenar = Tema.guvenli_kenar()
@@ -126,7 +179,8 @@ func _draw():
 		draw_circle(_cubuk_uc, 34.0, Color(0.95, 0.96, 0.98, 0.9))
 		draw_arc(_cubuk_uc, 34.0, 0, TAU, 40, Color(Tema.VURGU, 0.9), 3.0, true)
 	for d in (DUGMELER if not gizli_dugmeler else []):
-		var m := _merkez(d); var c: Color = d[5]; var r: float = d[4]
+		var m := _merkez(d); var c: Color = d[5]; var r: float = _yaricap(d)
+		if duzen_modu and d[0] == duzen_secili: draw_arc(m, r + 10, 0, TAU, 56, Color(1, 1, 1, 0.9), 3.0, true)
 		var b: bool = basili[d[0]]
 		draw_circle(m + Vector2(0, 4), r + 3, Color(0, 0, 0, 0.22))
 		draw_circle(m, r, Color(c.darkened(0.35), 0.72) if b else Color(0.03, 0.05, 0.09, 0.5))
@@ -144,6 +198,7 @@ func _draw():
 			var guc := clampf(sure["sut"] / 0.9, 0.0, 1.0)
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU, 64, Color(0, 0, 0, 0.45), 10.0, true)
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU * guc, 64, Color(1, 0.85 - guc * 0.65, 0.1), 10.0, true)
+	if duzen_modu: return
 	# skorbord (sol üst, güvenli alan kadar içeride)
 	draw_set_transform(Vector2(kenar.x, kenar.y))
 	var yazi_g := 300.0               # üst yazı kutusunun genişliği (uzun antrenman yazısında büyür)
