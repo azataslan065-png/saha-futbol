@@ -519,6 +519,8 @@ var dokunus_say := 0             # test/teşhis
 
 func _surme(dt: float):
 	_dokunus_t += dt
+	for t in [1, -1]:
+		for o in takim[t]: o.topla = o == surucu and kaleci_elde != o
 	if surucu == null or surucu == kaleci_elde or durum != "oyun" or top.position.y > 0.4: return
 	if _bekleyen_vurus.has(surucu) or surucu.eylem_suresi > 0.2: return
 	var o := surucu

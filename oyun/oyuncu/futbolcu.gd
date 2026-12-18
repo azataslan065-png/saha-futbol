@@ -15,6 +15,11 @@ const P := "mixamorig5_"
 # hız ekseni (bekleme hariç): yürüme · hafif koşu · koşu · depar
 const DONGU := [["yuru", "yuru"], ["jog", "jog"], ["kos", "kos"], ["depar", "depar"]]
 const BEKLE := "bekle"
+# Topla hafif koşu (Mixamo "Dribble"): top sürülürken 1,3–4,8 m/s arasında koşu döngüsüne karışır. Klibin yer hızı 2,5 m/s.
+const SURME := "top_sur"
+const SURME_HIZ := 2.5
+var topla := false               # maç her karede yazar: top bu oyuncuda mı
+var _topla_agirlik := 0.0
 # Yönlü hareket (yüz bir yöne bakarken başka yöne gitmek: geri geri koşma, yana kayma). Yerel hız düzleminde
 # (x: sol +, z: ileri +) her klip ölçülen doğal hızında bir nokta olur.
 const YONLU := ["yuru", "jog", "geri_yuru", "geri_jog", "yan_sol_yuru", "yan_sag_yuru", "yan_sol_jog", "yan_sag_jog"]
@@ -60,9 +65,10 @@ func kur():
 	for ap in model.find_children("*", "AnimationPlayer", true, false): ap.queue_free()   # modelin kendi "Take 001"i
 	if _kutuphane == null:
 		_kutuphane = load(ANIM)
-		for d in [[BEKLE]] + DONGU + YONLU.map(func(x): return [x]):
+		for d in [[BEKLE], [SURME]] + DONGU + YONLU.map(func(x): return [x]):
 			var a := _kutuphane.get_animation(d[0])
 			Yerinde.yap(a, iskelet, [P + "Hips"])
+			if d[0] == SURME: _kalca_ortala(a)
 			a.loop_mode = Animation.LOOP_LINEAR
 	oynatici = AnimationPlayer.new(); oynatici.name = "Oynatici"
 	model.add_child(oynatici)
@@ -81,6 +87,17 @@ func kur():
 		float(_olcum[BEKLE]["bilek_min"]), float(_olcum[BEKLE]["parmak_min"]))
 
 # Forma, şort ve tozluk beyaz dokulu → renk, dokunun parlaklığıyla çarpılır (kıvrım ve dikiş gölgeleri korunur).
+# top_sur klibinde kalça 2,4 m ileride başlıyor: yerinde yapılınca model gövdenin önünde koşuyordu → yatay iz
+# iskeletin dinlenme konumuna çekilir (dikey iz korunur)
+func _kalca_ortala(a: Animation):
+	var b := iskelet.find_bone(P + "Hips")
+	var i := a.find_track(NodePath("Skeleton3D:" + P + "Hips"), Animation.TYPE_POSITION_3D)
+	if b < 0 or i < 0 or a.track_get_key_count(i) == 0: return
+	var dinlenme: Vector3 = iskelet.get_bone_rest(b).origin
+	var ilk: Vector3 = a.track_get_key_value(i, 0)
+	var kay := Vector3(dinlenme.x - ilk.x, 0.0, dinlenme.z - ilk.z)
+	for k in a.track_get_key_count(i): a.track_set_key_value(i, k, (a.track_get_key_value(i, k) as Vector3) + kay)
+
 func _kumas_kur():
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var ad := String(m.name)
@@ -284,7 +301,17 @@ func _agac_kur():
 	kok.add_node("tempo2", tempo2, Vector2(200, 400))
 	kok.add_node("yonlu", yonlu, Vector2(300, 300))
 	kok.connect_node("tempo2", 0, "yon2d")
-	kok.connect_node("yonlu", 0, "tempo")
+	# topla koşu katmanı: tempo (normal koşu) ↔ top_sur döngüsü
+	var surme_anim := AnimationNodeAnimation.new(); surme_anim.animation = SURME
+	var tempo3 := AnimationNodeTimeScale.new()
+	var surme := AnimationNodeBlend2.new(); surme.sync = true
+	kok.add_node("surme_anim", surme_anim, Vector2(0, 600))
+	kok.add_node("tempo3", tempo3, Vector2(200, 600))
+	kok.add_node("surme", surme, Vector2(250, 250))
+	kok.connect_node("tempo3", 0, "surme_anim")
+	kok.connect_node("surme", 0, "tempo")
+	kok.connect_node("surme", 1, "tempo3")
+	kok.connect_node("yonlu", 0, "surme")
 	kok.connect_node("yonlu", 1, "tempo2")
 	kok.connect_node("karis", 0, "bekle")
 	kok.connect_node("karis", 1, "yonlu")
@@ -371,6 +398,11 @@ func sur(hedef: Vector3, dt: float):
 	agac.set("parameters/hareket/blend_position", e.x)
 	agac.set("parameters/tempo/scale", e.y)
 	agac.set("parameters/karis/blend_amount", smoothstep(0.0, KALKIS_HIZ, v))
+	var surme_ist := 1.0 if topla and eylem_suresi <= 0.0 else 0.0
+	surme_ist *= smoothstep(1.3, 2.0, v) * (1.0 - smoothstep(4.2, 4.8, v))
+	_topla_agirlik = move_toward(_topla_agirlik, surme_ist, dt * 3.0)
+	agac.set("parameters/surme/blend_amount", _topla_agirlik)
+	agac.set("parameters/tempo3/scale", clampf(v / SURME_HIZ, 0.5, 1.9))
 	if onceki_v < KALKIS_HIZ and v >= KALKIS_HIZ and kilit: kilit.birak()
 
 var _onceki_hiz := Vector3.ZERO
