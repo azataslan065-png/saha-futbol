@@ -337,6 +337,7 @@ var kaleci_elle: Futbolcu = null     # antrenman (penaltı kurtarma): bu kaleciy
 var son_sut_tur := ""                # son şutun türü (normal/plase/asirt/penalti/kafa) — antrenman adımları için
 var _kafa_istek := 0.0               # >0: kullanıcı havadaki topa ŞUT'a bastı → gelen topa kaleye kafa
 var _baraj_list: Array = []          # serbest vuruşta barajdakiler (şut çekilince zıplarlar)
+var _tac_atan: Futbolcu = null       # taçı atan; başka oyuncu dokunana kadar dolu (taçtan doğrudan gol olmaz)
 var kullanici_kadrosu := false       # ev takımı kullanıcının kayıtlı kadrosu (cezalar maç sonunda işlenir)
 var _yedek := {}                      # takım → kalan yedek kayıtları                     # çalım yiyen oyuncu → kalan süre (müdahale edemez, yavaşlar)
 
@@ -443,6 +444,8 @@ func _al(o: Futbolcu):
 		_ofsayt_aday = null
 		_ofsayt(o); return
 	_ofsayt_aday = null
+	var geri_pas: bool = onceki != null and onceki != o and _takim(onceki) == _takim(o) and (_yolda_idi or _tac_atan == onceki)
+	if o != _tac_atan: _tac_atan = null
 	if onceki and _takim(onceki) == _takim(o) and onceki != o: ist[_takim(o)]["pas_isabet"] += 1
 	if _pas_teshis.size() > 0 and onceki and onceki != o:
 		var neden := "isabet" if _takim(onceki) == _takim(o) else ("kesildi_yakin" if o.position.distance_to(onceki.position) < 12.0 else "kesildi_uzak")
@@ -456,7 +459,8 @@ func _al(o: Futbolcu):
 	elif _takim(o) == -1 and uzak_giris and not _kaleci(o): kontrol_dep = o
 	# ilk dokunuş (istem §7.3): gelen topun hızı ve yüksekliğine göre karşılama
 	var gelen := top.hiz.length(); var yuk := top.position.y
-	if _kaleci(o) and absf(top.position.x) > Ayar.SAHA_X - 16.5 and absf(top.position.z) < 20.16 and _kendi_yari(o):
+	# kaleci ceza sahasında elle tutar; takım arkadaşının bilerek attığı pası / taçı elle alamaz (geri pas kuralı) → ayakla oynar
+	if _kaleci(o) and absf(top.position.x) > Ayar.SAHA_X - 16.5 and absf(top.position.z) < 20.16 and _kendi_yari(o) and not geri_pas:
 		top.vur(Vector3.ZERO); o.eylem("kl_tut_2", 1.4)       # kaleci elle tutar
 		kaleci_elde = o
 		ist[_takim(o)]["kurtaris"] += 1 if gelen > 10.0 else 0
@@ -888,7 +892,7 @@ func _kurallar():
 			ana.antrenman.top_cikti(gol)
 		return
 	if absf(p.x) > Ayar.SAHA_X + Top.R:
-		if absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK:
+		if absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK and _tac_atan == null:     # taçtan doğrudan gol olmaz → aşağıda kale vuruşu / korner
 			_gol_atan = 1 if signf(p.x) == hy(1) else -1
 			# VAR: atak kaçırılmış bir ofsayttan geldiyse (son 12 sn) gol iptal
 			if not _kacan_ofsayt.is_empty() and _kacan_ofsayt.takim == _gol_atan and sure - float(_kacan_ofsayt.zaman) < 12.0:
@@ -987,6 +991,8 @@ func _duran_top(dt: float, g):
 	duran.sure += dt
 	var v: Futbolcu = duran.vurucu
 	top.position = Vector3(duran.nokta.x, top.position.y, top.position.z) if duran.tur != "tac" else top.position
+	if duran.tur == "tac" and is_instance_valid(v):      # taç: top atanın ellerinde, baş üstünde (düşmez)
+		top.position = v.position + Vector3(0, 2.05, 0) + v.global_transform.basis.z * 0.05; top.vur(Vector3.ZERO)
 	var insan: bool = not yapay_ev and (v == kontrol or (v == kontrol_dep and uzak_giris != null))
 	if insan and duran.sure > 12.0: insan = false                # oyuncu duran topu kullanmazsa yapay zekâ kullanır
 	if duran.tur == "baslama" and duran.sure > 0.9 and not insan:
@@ -999,28 +1005,47 @@ func _duran_top(dt: float, g):
 		"penalti":
 			_duran_bitir(); _sut(v, randf_range(0.55, 0.9), Vector3(0, 0, randf_range(-1, 1)), "penalti")
 		"korner":
-			_duran_bitir(); _pas(v, (_kale(t) - v.position).normalized(), "hava")
+			_duran_bitir(); _pas(v, (_kale(t) - v.position).normalized(), "hava"); _ofsayt_aday = null
 		"serbest":
 			_duran_bitir()
 			if v.position.distance_to(_kale(t)) < 28.0: _sut(v, 0.75, Vector3(randf_range(-0.6, 0.6), 0, randf_range(-1, 1)))
 			else: _pas(v, Vector3(hy(t), 0, randf_range(-0.7, 0.7)), "yer")
 		"tac":
-			_duran_bitir(); v.eylem("tac", 1.2); _pas(v, Vector3(hy(t), 0, -signf(v.position.z)), "yer")
+			_duran_bitir(); _tac_at(v, Vector3(hy(t), 0, -signf(v.position.z)), "hava" if randf() < 0.35 else "yer")
 		"kale":
-			_duran_bitir(); _pas(v, Vector3(hy(t), 0, randf_range(-0.5, 0.5)), "hava" if randf() < 0.6 else "yer")
+			_duran_bitir(); _pas(v, Vector3(hy(t), 0, randf_range(-0.5, 0.5)), "hava" if randf() < 0.6 else "yer"); _ofsayt_aday = null
 
 func _duran_kullanici(g, istek: Vector3):
 	var v: Futbolcu = duran.vurucu
 	var yon := istek if istek.length() > 0.2 else (_kale(duran.takim) - v.position).normalized()
 	if duran.tur == "tac" and istek.length() <= 0.2: yon = Vector3(hy(duran.takim), 0, -signf(v.position.z))
+	if duran.tur == "tac":                 # taç elle atılır: PAS kısa (yere), ORTA / ŞUT uzun (havadan); ayakla vuruş yok
+		if g.birak.has("pas"): _duran_bitir(); _tac_at(v, yon, "yer")
+		elif g.birak.has("orta") or g.birak.has("sut"): _duran_bitir(); _tac_at(v, yon, "hava")
+		return
 	if g.birak.has("sut"):
 		_duran_bitir(); _sut(v, clampf(g.birak["sut"] / 0.9, 0.15, 1.0), istek, "penalti" if duran.tur == "penalti" else "normal")
 	elif g.birak.has("pas"):
-		_duran_bitir()
-		if duran.tur == "tac": v.eylem("tac", 1.2)
-		_pas(v, yon, "yer")
+		_duran_bitir(); _pas(v, yon, "yer")
+		if duran.tur in ["korner", "kale"]: _ofsayt_aday = null      # kornerden / kale vuruşundan ofsayt olmaz
 	elif g.birak.has("orta"):
 		_duran_bitir(); _pas(v, yon, "hava")
+		if duran.tur in ["korner", "kale"]: _ofsayt_aday = null
+
+# Taç atışı: iki elle, baş üstünden. Pas hesabı kullanılır ama atış en fazla ~14 m/sn (elle atılan top), taçtan ofsayt olmaz,
+# atan oyuncu başkası dokunmadan topa tekrar dokunamaz / doğrudan gol olmaz.
+func _tac_at(v: Futbolcu, yon: Vector3, tur: String):
+	_pas(v, yon, tur)
+	v.eylem("tac", 1.2)
+	_ofsayt_aday = null
+	if _bekleyen_vurus.has(v):
+		var hv: Vector3 = _bekleyen_vurus[v][1]
+		var yatay := Vector3(hv.x, 0, hv.z)
+		if yatay.length() > 14.0: yatay = yatay.normalized() * 14.0
+		var dik := maxf(hv.y, 2.0 if tur == "yer" else 4.5)
+		_bekleyen_vurus[v][1] = Vector3(yatay.x, dik, yatay.z)
+		_bekleyen_vurus[v][3] = "tac"
+	_tac_atan = v
 
 func _duran_bitir():
 	durum = "oyun"
