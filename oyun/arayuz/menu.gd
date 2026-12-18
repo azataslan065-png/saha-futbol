@@ -309,6 +309,7 @@ func _lig():
 	if takim != "":
 		var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
 		if m.is_empty():
+			_sezon_odulu(kv, tablo, takim)
 			kv.add_child(Tema.ust_yazi("Fikstür tamamlandı", Tema.VURGU))
 			kv.add_child(Tema.etiket("Oynanacak lig maçın kalmadı. Yeni sezonu yönetim başlatır; bu arada hazırlık maçı oynayabilirsin (sonuç tabloya işlenmez).", 21, Tema.SOLUK, true))
 			kv.add_child(Tema.dugme("Hazırlık maçı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}), true))
@@ -319,6 +320,10 @@ func _lig():
 			var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 0); h.add_child(v)
 			v.add_child(Tema.ust_yazi("%d. hafta · %s" % [int(m.get("hafta", 1)), "iç saha" if m.ev == takim else "deplasman"], Tema.VURGU))
 			v.add_child(Tema.etiket("%s – %s" % [m.ev, m.dep], 28, Tema.YAZI, false, "Bold"))
+			var ev_tk := Takimlar.bul(m.ev)
+			if not ev_tk.is_empty(): v.add_child(Tema.etiket(ev_tk.stadyum, 19, Tema.SOLUK))
+			var ri := Tema.dugme("Rakibi incele", func(): _rakibi_incele(rakip), false, 20)
+			ri.custom_minimum_size = Vector2(190, 60); ri.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ri)
 			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
 			b.custom_minimum_size = Vector2(180, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	_baslik("Puan durumu · Sezon %d" % Lig.sezon())
@@ -346,6 +351,71 @@ func _lig():
 				else:
 					h.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
+
+# Sezon ödülü (istem §6.1): fikstür bitince takımın sırasına göre bir kez SL. Tutarlar Admin Paneli → Lig → Sezon
+# ödülleri (virgülle, 1.'den başlayarak); yoksa 10000, 6000, 3000, 1000.
+func _sezon_odulu(kv: Control, tablo: Array, takim: String):
+	var sira := -1
+	for i in tablo.size(): if tablo[i][0] == takim: sira = i
+	if sira < 0 or int(tablo[sira][1]) == 0: return
+	var tutar := []
+	for x in str(Ortak.ayar("sezon_odulleri", "10000,6000,3000,1000")).split(","):
+		if x.strip_edges().is_valid_int(): tutar.append(int(x))
+	var odul: int = tutar[sira] if sira < tutar.size() else (tutar[-1] if not tutar.is_empty() else 0)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); kv.add_child(h)
+	h.add_child(Simge.yeni("kupa", 54, Tema.VURGU if sira == 0 else Tema.YAZI))
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+	v.add_child(Tema.etiket(("ŞAMPİYON! " if sira == 0 else "") + "Sezon %d · %d. sıra · %d puan" % [Lig.sezon(), sira + 1, int(tablo[sira][4])], 26, Tema.VURGU if sira == 0 else Tema.YAZI, false, "Bold"))
+	var alindi: bool = int(Ayar.profil.get("sezon_odul", 0)) == Lig.sezon()
+	v.add_child(Tema.etiket("Sezon ödülü: %s SL%s" % [_sayi(odul), " · alındı" if alindi else ""], 21, Tema.SOLUK))
+	if not alindi and odul > 0:
+		var b := Tema.dugme("Ödülü al", func():
+			Ayar.profil["sezon_odul"] = Lig.sezon(); Ayar.profil.sl = int(Ayar.profil.sl) + odul; Ayar.kaydet()
+			_mesaj("Sezon ödülü", "%s SL hesabına eklendi." % _sayi(odul)); sec("lig"), true, 22)
+		b.custom_minimum_size = Vector2(200, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
+	kv.add_child(Tema.ayirici())
+
+# Rakibi incele: güç, tablo sırası, son 5 maç, ilk 11 (maçta karşına çıkacak kadro)
+func _rakibi_incele(rakip: String):
+	_temizle()
+	_baslik("Rakibi incele · " + rakip)
+	var tk := Takimlar.bul(rakip)
+	var guc: int = int(tk.get("guc", 72)) - 15 if not tk.is_empty() else 57
+	var kv := _kart()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18); kv.add_child(h)
+	h.add_child(Simge.Arma.yeni(tk, 72))
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+	var tablo := Lig.tablo(); var sira := 0; var satir := []
+	for i in tablo.size(): if tablo[i][0] == rakip: sira = i + 1; satir = tablo[i]
+	v.add_child(Tema.etiket(rakip, 30, Tema.YAZI, false, "Bold"))
+	v.add_child(Tema.etiket("Takım gücü %d · %s" % [int(tk.get("guc", 72)), ("%d. sıra · %d puan · averaj %+d" % [sira, int(satir[4]), int(satir[3])]) if sira > 0 else "ligde değil"], 21, Tema.SOLUK))
+	if not tk.is_empty(): v.add_child(Tema.etiket("Stadyum: " + str(tk.stadyum), 20, Tema.SOLUK))
+	# son 5 maç
+	var s := Lig.sonuclar(); var form := []
+	for f in Lig.fikstur():
+		if (f.ev == rakip or f.dep == rakip) and s.has(f.id):
+			var sk = s[f.id].get("skor", [0, 0])
+			var a: int = int(sk[0]) if f.ev == rakip else int(sk[1]); var b: int = int(sk[1]) if f.ev == rakip else int(sk[0])
+			form.append(["G" if a > b else ("B" if a == b else "M"), "%s %d–%d" % [f.dep if f.ev == rakip else f.ev, a, b]])
+	var fh := HBoxContainer.new(); fh.add_theme_constant_override("separation", 8); kv.add_child(fh)
+	fh.add_child(Tema.etiket("Son maçlar:", 21, Tema.SOLUK))
+	if form.is_empty(): fh.add_child(Tema.etiket("henüz maç yok", 21, Tema.SOLUK))
+	for x in form.slice(maxi(0, form.size() - 5)):
+		fh.add_child(Tema.rozet(x[0], Tema.YESIL if x[0] == "G" else (Tema.VURGU if x[0] == "B" else Tema.KIRMIZI), 20))
+	# ilk 11
+	_baslik("Muhtemel ilk 11")
+	var kadro := Kadro.olustur(Takimlar.kadro_tohumu(rakip), guc).slice(0, 11)
+	var en: Dictionary = kadro[0]
+	for o in kadro: if int(o.get("guc", 0)) > int(en.get("guc", 0)): en = o
+	var lv := _kart(); lv.add_theme_constant_override("separation", 2)
+	for o in kadro:
+		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); lv.add_child(r)
+		r.add_child(Tema.rozet(str(o.get("no", "")), Tema.KUTU, 18, false))
+		var l := Tema.etiket("%s %s" % [o.get("ad", ""), o.get("soyad", "")], 22); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l)
+		r.add_child(Tema.etiket(str(o.get("mevki", "")), 19, Tema.SOLUK))
+		r.add_child(Tema.rozet(str(o.get("guc", "")), Tema.VURGU if o == en else Tema.YAZI, 18))
+	_not("En güçlü oyuncusu: %s %s (%s). Onu yakından takip et." % [en.get("ad", ""), en.get("soyad", ""), en.get("mevki", "")])
+	icerik.add_child(Tema.dugme("← Lig", func(): sec("lig")))
 
 # ───────── ARKADAŞ MAÇI ─────────
 # Çevrimiçi: davet gönderen ev sahibi olur (maçı onun telefonu çalıştırır), kabul eden misafirdir.

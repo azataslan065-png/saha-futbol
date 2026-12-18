@@ -54,7 +54,13 @@ func _ready():
 	saha = Saha.new(); saha.name = "Saha"; add_child(saha); saha.kur()
 	isik.zemin_mat = saha.zemin_mat
 	stadyum = Stadyum.new(); stadyum.name = "Stadyum"; add_child(stadyum)
-	stadyum.kur(Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8))
+	var st_renk := [Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8)]
+	if not test_modu:
+		# takım stadyumları: maç ev sahibinin stadında; tribün koltukları ve taraftar çoğunluğu onun renginde
+		var ev_tk := Takimlar.bul(ev_sahibi_adi()); var dep_tk := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
+		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
+		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
+	stadyum.kur(st_renk[0], st_renk[1])
 	isik.cati_golgesi_hesapla(14.9, 39.5, 58.0)
 	if saat == "gece":
 		stadyum.gece(true)
@@ -67,6 +73,7 @@ func _ready():
 	var cl := CanvasLayer.new(); add_child(cl)
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
+	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5)
 	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
 	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
@@ -130,6 +137,11 @@ func takim_rengi(t: int) -> Color: return _renkler.get(t, Color.WHITE)
 func kisa_ad(t: int) -> String:
 	var tk := Takimlar.bul(takim_adi(t))
 	return tk.kisa if not tk.is_empty() else takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
+
+func ev_sahibi_adi() -> String: return takim_adi(1) if Ayar.mac.get("ev_sahibi", true) else takim_adi(-1)
+func stadyum_adi() -> String:
+	var tk := Takimlar.bul(ev_sahibi_adi())
+	return tk.stadyum if not tk.is_empty() else ""
 
 func takim_adi(t: int) -> String:
 	if ag_rol() != "": return str(Ayar.mac.get("ev_ad" if t == 1 else "dep_ad", "EV" if t == 1 else "DEP"))

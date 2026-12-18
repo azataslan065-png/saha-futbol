@@ -1,4 +1,5 @@
-# Takımlar (Admin Paneli → SAHA FUTBOL → Oyun ayarları → Lig → Takımlar). Liste alanı: ad, kısa, forma, şort, güç, ligde.
+# Takımlar (Admin Paneli → SAHA FUTBOL → Oyun ayarları → Lig → Takımlar). Liste alanı: ad, kısa, forma, şort, güç, ligde,
+# stadyum adı, koltuk rengi (boşsa forma rengi).
 # Panelde liste boşsa eski düz metin (lig_takimlar) ya da varsayılan dört takım kullanılır.
 class_name Takimlar
 extends RefCounted
@@ -40,7 +41,12 @@ static func _duzelt(x: Dictionary) -> Dictionary:
 	if kisa == "": kisa = ad.substr(0, 3).to_upper().replace("i", "İ")
 	return {"ad": ad, "kisa": kisa.substr(0, 4), "forma": _renk(x.get("forma"), Color(0.82, 0.1, 0.1)),
 		"sort": _renk(x.get("sort"), Color(0.95, 0.95, 0.95)), "guc": clampi(int(x.get("guc", 70)), 40, 99),
-		"ligde": x.get("ligde", true) != false}
+		"ligde": x.get("ligde", true) != false,
+		"stadyum": str(x.get("stadyum", "")).strip_edges() if str(x.get("stadyum", "")).strip_edges() != "" else ad.replace(" FK", "").replace(" SK", "") + " Stadı",
+		"koltuk": _renk(x.get("koltuk"), _renk(x.get("forma"), Color(0.82, 0.1, 0.1)))}
+
+# Takımın kadrosu (yapay zekâ): her takımın kendi adından türeyen kalıcı kadrosu (önceden bütün rakipler aynıydı)
+static func kadro_tohumu(ad: String) -> int: return 19 + absi(ad.hash()) % 100000
 
 static func _renk(v, yedek: Color) -> Color:
 	var s := str(v) if v != null else ""

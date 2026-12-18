@@ -84,7 +84,7 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 		var cevrimici_mac: bool = Ayar.mac.has("ag_rol")
 		var tk: Dictionary = Takimlar.bul(ana.takim_adi(tt))
 		var guc: int = int(tk.get("guc", 72)) - 15 if not tk.is_empty() else 57          # panel gücü 40–99 → kadro ortalaması
-		var kadro: Array = Kadro.mac_sirasi(Kadro.kullanici()) if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else 19, guc)
+		var kadro: Array = Kadro.mac_sirasi(Kadro.kullanici()) if tt == 1 and not yapay_ev and not cevrimici_mac else Kadro.olustur(7 if tt == 1 else Takimlar.kadro_tohumu(ana.takim_adi(tt)), guc)
 		if tt == 1: kullanici_kadrosu = tt == 1 and not yapay_ev and not cevrimici_mac
 		_yedek[tt] = kadro.slice(11).filter(func(x): return Kadro.musait(x))
 		ist[tt]["kadro"] = kadro
