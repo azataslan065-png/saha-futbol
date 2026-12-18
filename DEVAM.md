@@ -131,3 +131,18 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 20. İPTAL (kullanıcı 18.12): oyun ayrı, lig akışı oyunda kalır, Puan Tablosu'na işlemez. ÖNCEKİ NOT: eski SAHA protokolü (activeDisplayLeague → leagues/<lig>/teams+matches, yönetici onaylı takım seçimi, sahaOnayli maç, canlı yazım isLive/sahaCanliTs/homeGoals/awayGoals/minute/events/sahaStats/tabela, sonunda played) ile oyunun iç ligi Puan Tablosu ligine mi bağlansın?
 - [x] Ek (18.12): LED yazıları sağa kayar; LED medyası (panel: fotoğraf + video→kare şeridi; oyunda şeritte foto, panolarda video); rüzgâr göstergesi kaldırıldı, duraklat sağ köşe
 - [ ] Kullanıcı: FCM (google-services), Google girişi (OAuth istemcisi)
+
+# Yeni iş listesi (AZAT, 2026-12-18 22:37) — Google girişinden sonra, sırayla
+- [ ] G. Google ile giriş (ekosistem google-giris.html + oturum kodu ile dönüş; oyun anahtarı ile oyun veritabanı). FCM İPTAL.
+- [ ] Y1. Maç öncesi seremoni (detaylı), devre arası soyunma odasına gidiş / dönüş, maç sonu skora göre tepkiler
+- [ ] Y2. Pozisyon tekrarına geçiş efekti
+- [ ] Y3. Koşarken top kontrolden çıkıp uzaklaşıyor
+- [ ] Y4. Oyuncular koşarken takılıyor / donuyor; kalede gerçek kaleci
+- [ ] Y5. Şut anında kalecinin yanlış tepkisi; kaleci/oyuncu davranışının bozulduğu durumlar
+- [ ] Y6. Orta hakem + yan hakemler (koşan)
+- [ ] Y7. Lig maçından sonra diğer fikstür maçları izlenebilir ya da elle simüle edilebilir
+- [ ] Y8. Kullanıcı kendi takımını kurar/özelleştirir (logo, forma, renk); hazır takımlar kaldırılır, admin takım ekleyemez
+- [ ] Y9. Taç elle atılır; futbol kuralları gözden geçirilir
+- [ ] Y10. Bütün simge/logolar özgün çizim (hazır emoji yok)
+- [ ] Y11. Topa vuruş sesi ve ilgili sesler yeniden (uyumlu)
+- [ ] Y12. Yöneticiden gelen bazı değişiklikler uygulanmıyor (sponsor vb.) — kök neden
