@@ -1,0 +1,22 @@
+# İmza parmak izleri (SHA-1 / SHA-256): Firebase / Google Cloud'a uygulama eklerken gerekir. Yalnız elle çalıştırılır;
+# derleme ya da yayın yapmaz, anahtarlar yalnız bu çalışmanın geçici klasöründe açılır ve silinir. Parmak izi gizli değildir.
+name: İmza parmak izleri
+on: workflow_dispatch
+jobs:
+  iz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Parmak izleri
+        env:
+          IMZA: ${{ secrets.IMZA_PAROLASI }}
+        run: |
+          if [ -f imza/test.jks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in imza/test.jks.enc -out "$RUNNER_TEMP/t.jks" -pass env:IMZA
+            echo "TEST (com.azat.sahafutbol.test):"; keytool -list -v -keystore "$RUNNER_TEMP/t.jks" -storepass android | grep -E "SHA1:|SHA256:"
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in imza/kok.jks.enc -out "$RUNNER_TEMP/k.jks" -pass env:IMZA
+          echo "KÖK (com.azat.sahafutbol):"; keytool -list -v -keystore "$RUNNER_TEMP/k.jks" -storepass "$IMZA" | grep -E "SHA1:|SHA256:"
+          rm -f "$RUNNER_TEMP/t.jks" "$RUNNER_TEMP/k.jks"

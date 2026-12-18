@@ -37,10 +37,26 @@ jobs:
           curl -sSL -o t.tpz "https://github.com/godotengine/godot/releases/download/$GODOT_SURUM/Godot_v${GODOT_SURUM}_export_templates.tpz"
           mkdir -p "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
           unzip -q -j t.tpz 'templates/android_*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
-      - name: İmza ve SDK ayarı
+      - name: İmza (sabit test anahtarı) ve SDK ayarı
+        env:
+          IMZA: ${{ secrets.IMZA_PAROLASI }}
         run: |
-          keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          # Test anahtarı sabit olmalı: her derlemede yeni anahtar üretilince yeni test sürümü eskisinin üzerine kurulamıyordu.
+          # Anahtar depoda yalnız şifreli durur (imza/test.jks.enc, şifre IMZA_PAROLASI gizlisi); ilk çalışmada oluşturulur.
+          if [ -n "$IMZA" ] && [ -f imza/test.jks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in imza/test.jks.enc -out "$HOME/debug.keystore" -pass env:IMZA
+          else
+            keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SAHA FUTBOL Test,O=AZAT,C=TR" >/dev/null 2>&1
+            if [ -n "$IMZA" ]; then
+              mkdir -p imza
+              openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -in "$HOME/debug.keystore" -out imza/test.jks.enc -pass env:IMZA
+              git config user.name "github-actions"; git config user.email "actions@github.com"
+              git add imza/test.jks.enc && git commit -m "Test imza anahtarı (şifreli, sabit)" && git pull --rebase && git push
+            else echo "::warning::IMZA_PAROLASI yok: test anahtarı geçici"; fi
+          fi
+          echo "Test imzası parmak izleri (gizli değildir):"
+          keytool -list -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA256:"
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.6.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
