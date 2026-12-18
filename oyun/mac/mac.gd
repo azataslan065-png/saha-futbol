@@ -992,7 +992,8 @@ func _duran_top(dt: float, g):
 	var v: Futbolcu = duran.vurucu
 	top.position = Vector3(duran.nokta.x, top.position.y, top.position.z) if duran.tur != "tac" else top.position
 	if duran.tur == "tac" and is_instance_valid(v):      # taç: top atanın ellerinde, baş üstünde (düşmez)
-		top.position = v.position + Vector3(0, 2.05, 0) + v.global_transform.basis.z * 0.05; top.vur(Vector3.ZERO)
+		# atan çizginin dışında durur; top çizginin hemen içinde tutulur (dışında kalırsa atıldığı an yeniden taç olur → sonsuz döngü)
+		top.position = Vector3(v.position.x, 2.05, signf(v.position.z) * (Ayar.SAHA_Z - 0.2)); top.vur(Vector3.ZERO)
 	var insan: bool = not yapay_ev and (v == kontrol or (v == kontrol_dep and uzak_giris != null))
 	if insan and duran.sure > 12.0: insan = false                # oyuncu duran topu kullanmazsa yapay zekâ kullanır
 	if duran.tur == "baslama" and duran.sure > 0.9 and not insan:
