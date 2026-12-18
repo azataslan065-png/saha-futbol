@@ -72,6 +72,7 @@ func _ready():
 	_takimlar()
 	var cl := CanvasLayer.new(); add_child(cl)
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
+	if ag_rol() == "izle": dokunmatik.gizli_dugmeler = true          # izleyici: oyun düğmeleri yok
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
 	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5)
 	_durum_bekci()

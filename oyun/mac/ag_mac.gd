@@ -68,7 +68,7 @@ func kur(a: Node3D, r: String, id: String):
 	else:
 		ana.mac.bekle = true                 # misafirde maç çalışmaz, ev sahibinden gelen durum oynatılır
 		ana.ag_ayna = rol == "dep"           # misafir sahayı karşı taraftan görür (kendi kalesi solda); izleyici normal
-		if rol == "izle": ana.dokunmatik.gizli_dugmeler = true
+		if rol == "izle" and ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = true      # (dokunmatik sonra kurulursa ana.gd ayarlar)
 	if rol == "ev": _canli_yaz()
 
 # Canlı maç listesi (izleyiciler için): ev sahibi maç başında ve 20 sn'de bir skorla yazar, bitince siler
