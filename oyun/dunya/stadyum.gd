@@ -214,11 +214,13 @@ func _led_seridi_kur():
 	if yazilar.is_empty(): yazilar = ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
 	var renk := Color(1, 0.82, 0.1)
 	var resimler := []
-	if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda
+	if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda; yöneticinin LED yazıları da
 		var st := spl.filter(func(x): return x.get("tur", "forma") == "stadyum")
 		var sira: Array = st + spl.filter(func(x): return x.get("tur", "forma") != "stadyum")
+		var panel_yazi: Array = yazilar if str(Ortak.ayar("led_yazilari", "")).strip_edges() != "" else []
 		yazilar = ["SAHA FUTBOL"]
 		for x in sira: yazilar.append(str(x.get("led", x.ad)))
+		yazilar.append_array(panel_yazi)
 		while yazilar.size() < 4: yazilar.append(str(sira[0].get("led", sira[0].ad)))
 		if Color.html_is_valid(str(sira[0].get("renk", ""))): renk = Color.html(str(sira[0].renk))
 		for x in st:

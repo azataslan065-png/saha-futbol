@@ -18,7 +18,50 @@ static func aktif() -> Dictionary:
 	if not (a.get("stadyum") is Array): a["stadyum"] = []
 	if not a.forma.is_empty(): a.forma = _tam(a.forma)
 	a.stadyum = (a.stadyum as Array).filter(func(x): return x is Dictionary).map(func(x): return _tam(x))
+	_panelle_esitle(a)
 	return a
+
+# Yöneticinin değişiklikleri aktif sözleşmelere de geçer (önceden sözleşme kabul anındaki kopyası olarak donuyordu: LED yazısı,
+# logo, ücret, hedef değişse ya da sponsor kapatılıp silinse bile eski haliyle sürüyordu). Kalan maç ve hedef ilerlemesi korunur.
+# Panel listesi yüklenmemişse (çevrim dışı, ilk açılış) dokunulmaz.
+static func _panelle_esitle(a: Dictionary):
+	if not Ortak.ayarlar.has("t"): return
+	var ham = Ortak.ayarlar.get("sponsorlar", [])
+	if ham is Dictionary: ham = ham.values()
+	if not (ham is Array): ham = []
+	var ben := str(Ayar.profil.get("ad", "")).strip_edges().to_lower()
+	var bul := func(s: Dictionary):
+		for x in ham:
+			if x is Dictionary and str(x.get("ad", "")).strip_edges().to_lower() == str(s.ad).strip_edges().to_lower(): return x
+		return null
+	var guncel := func(s: Dictionary):        # null = sözleşme biter
+		var x = bul.call(s)
+		if x == null or x.get("acik", true) == false: return null
+		var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
+		if hedef != "" and hedef != ben: return null
+		var n := _panel_kaydi(x, hedef != "")
+		if n.tur != s.tur: return null                  # türü değişti (forma ↔ stadyum): yeni teklif olarak gelir
+		for k in ["led", "ucret", "renk", "logo", "hedef", "hedef_sayi", "prim"]: s[k] = n[k]
+		if int(n.sure) != int(s.sure): s.kalan = mini(int(s.kalan), int(n.sure)); s.sure = n.sure
+		return s
+	var degisti := false
+	if not a.forma.is_empty():
+		var f = guncel.call(a.forma.duplicate())
+		if f == null: a.forma = {}; degisti = true
+		elif f != a.forma: a.forma = f; degisti = true
+	var st := []
+	for s in a.stadyum:
+		var g = guncel.call(s.duplicate())
+		if g != null: st.append(g)
+		if g != s: degisti = true
+	a.stadyum = st
+	if degisti: Ayar.profil["sponsorluk"] = a; Ayar.kaydet()
+
+static func _panel_kaydi(x: Dictionary, ozel: bool) -> Dictionary:
+	return {"ad": str(x.ad), "led": str(x.get("led", x.ad)).to_upper(), "ucret": int(x.get("ucret", 100)),
+		"sure": maxi(1, int(x.get("sure", 10))), "renk": str(x.get("renk", "#ffd21a")), "ozel": ozel,
+		"tur": "stadyum" if str(x.get("tur", "forma")) == "stadyum" else "forma", "logo": str(x.get("logo", "")).strip_edges(),
+		"hedef": str(x.get("hedef", "")), "hedef_sayi": maxi(0, int(x.get("hedef_sayi", 0))), "prim": maxi(0, int(x.get("prim", 0)))}
 
 # Kayıtta eksik alan kalmasın (eski sürüm / bozuk veri): her sözleşme aynı anahtarları taşır
 static func _tam(s: Dictionary) -> Dictionary:
@@ -45,10 +88,7 @@ static func teklifler() -> Array:
 		var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
 		if hedef != "" and hedef != ben: continue
 		if str(x.ad) in var_olan: continue
-		l.append({"ad": str(x.ad), "led": str(x.get("led", x.ad)).to_upper(), "ucret": int(x.get("ucret", 100)),
-			"sure": maxi(1, int(x.get("sure", 10))), "renk": str(x.get("renk", "#ffd21a")), "ozel": hedef != "",
-			"tur": "stadyum" if str(x.get("tur", "forma")) == "stadyum" else "forma", "logo": str(x.get("logo", "")).strip_edges(),
-			"hedef": str(x.get("hedef", "")), "hedef_sayi": maxi(0, int(x.get("hedef_sayi", 0))), "prim": maxi(0, int(x.get("prim", 0)))})
+		l.append(_panel_kaydi(x, hedef != ""))
 	return l
 
 static func kabul(t: Dictionary) -> String:

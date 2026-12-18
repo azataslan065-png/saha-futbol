@@ -133,7 +133,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [ ] Kullanıcı: FCM (google-services), Google girişi (OAuth istemcisi)
 
 # Yeni iş listesi (AZAT, 2026-12-18 22:37) — Google girişinden sonra, sırayla
-- [ ] G. Google ile giriş (ekosistem google-giris.html + oturum kodu ile dönüş; oyun anahtarı ile oyun veritabanı). FCM İPTAL.
+- [x] G. Google ile giriş (CI: oyun anahtarı geçişi + şifresiz giriş geçti; kök için kural: oyunAnahtar/$uid yalnız sahibi okur, googleDonus — köke geçişte eklenecek) (ekosistem google-giris.html + oturum kodu ile dönüş; oyun anahtarı ile oyun veritabanı). FCM İPTAL.
 - [ ] Y1. Maç öncesi seremoni (detaylı), devre arası soyunma odasına gidiş / dönüş, maç sonu skora göre tepkiler
 - [ ] Y2. Pozisyon tekrarına geçiş efekti
 - [ ] Y3. Koşarken top kontrolden çıkıp uzaklaşıyor
@@ -145,4 +145,4 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [ ] Y9. Taç elle atılır; futbol kuralları gözden geçirilir
 - [ ] Y10. Bütün simge/logolar özgün çizim (hazır emoji yok)
 - [ ] Y11. Topa vuruş sesi ve ilgili sesler yeniden (uyumlu)
-- [ ] Y12. Yöneticiden gelen bazı değişiklikler uygulanmıyor (sponsor vb.) — kök neden
+- [x] Y12. Kök neden: kabul edilen sponsor sözleşmesi kopya olarak donuyordu → her okumada panel listesiyle eşitlenir (kapatılan/silinen biter); sponsor varken yöneticinin LED yazıları gösterilmiyordu → birlikte
