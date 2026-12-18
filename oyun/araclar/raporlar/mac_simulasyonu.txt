@@ -1,33 +1,44 @@
-Tam maç simülasyonu (1 oyun dakikası = 1.5 sn, 9695 kare)
-Skor: EV 2 - 0 DEP
-Pas teşhisi: { "_": 0, "alici_mevki_2": 19, "ofsayt_aday": 0, "isabet": 35, "ornek": 266, "alici_mevki_3": 10, "surme_kayip": 7, "alici_mevki_1": 5, "alici_mevki_8": 3, "forvet_ofsaytta": 2, "alici_mevki_7": 3, "surme_kayip_alici_yaninda": 4, "kes_hiz0_mes8_sure0": 1, "alici_mevki_10": 2, "kes_hiz10_mes0_sure0": 2 }
-pas         EV  12   DEP  28
-pas_isabet  EV  12   DEP  23
-sut         EV   5   DEP   2
-isabetli    EV   3   DEP   2
-kurtaris    EV   3   DEP   1
-gol         EV   2   DEP   0
+Tam maç simülasyonu (1 oyun dakikası = 3.0 sn, 18499 kare)
+Skor: EV 1 - 4 DEP
+Pas teşhisi: { "_": 0, "alici_mevki_2": 36, "ofsayt_aday": 0, "isabet": 76, "ornek": 546, "alici_mevki_3": 30, "surme_kayip": 20, "alici_mevki_10": 1, "alici_mevki_6": 4, "alici_mevki_1": 9, "alici_mevki_0": 3, "kes_hiz10_mes0_sure0": 3, "kes_hiz15_mes0_sure0": 1, "forvet_ofsaytta": 1, "alici_mevki_7": 4, "kes_hiz5_mes0_sure0": 3, "kes_hiz5_mes0_sure0_alici_yaninda": 1, "alici_mevki_9": 2, "surme_ayni": 1 }
+pas         EV  35   DEP  49
+pas_isabet  EV  31   DEP  46
+sut         EV   6   DEP   8
+isabetli    EV   6   DEP   8
+kurtaris    EV   7   DEP   3
+gol         EV   1   DEP   4
 faul        EV   1   DEP   1
 sari        EV   0   DEP   0
 kirmizi     EV   0   DEP   0
 ofsayt      EV   0   DEP   0
-korner      EV   1   DEP   1
-hakimiyet   EV  62%  DEP  37%
-1. devre sahiplik EV/DEP kare: [1510, 724] · 2. devre: [983, 746]
+korner      EV   1   DEP   0
+hakimiyet   EV  46%  DEP  53%
+1. devre sahiplik EV/DEP kare: [2116, 2222] · 2. devre: [1675, 2192]
 Olaylar:
-  2' calim EV Ateş
-  2' calim EV Ateş
-  9' gol EV Özdemir
-  11' calim DEP Erdem
-  19' faul DEP Öztürk
-  20' calim EV Özdemir
-  29' calim EV Ateş
-  30' calim EV Ateş
-  32' calim EV Arslan
-  32' calim EV Arslan
-  38' calim EV Ateş
-  48' devre_arasi  
-  50' faul EV Ateş
-  60' gol EV Ateş
-  82' calim DEP Polat
-  92' mac_sonu  
+  1' calim EV Ateş
+  8' calim DEP Kurt
+  18' calim DEP Polat
+  19' calim DEP Erdem
+  25' gol EV Ateş
+  27' gol DEP Erdem
+  35' calim DEP Polat
+  35' gol DEP Polat
+  37' faul EV Şahin
+  37' calim DEP Erdem
+  39' gol DEP Polat
+  39' calim EV Ateş
+  46' calim DEP Polat
+  47' devre_arasi  
+  52' calim EV Özdemir
+  54' calim EV Şahin
+  55' calim EV Özdemir
+  60' gol DEP Polat
+  63' faul DEP Tekin
+  64' calim EV Tekin
+  66' calim DEP Polat
+  66' calim DEP Polat
+  68' calim EV Güneş
+  71' calim EV Tekin
+  76' calim DEP Yıldız
+  86' calim EV Özdemir
+  91' mac_sonu  

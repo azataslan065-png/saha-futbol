@@ -1248,11 +1248,19 @@ func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 	var v := top.hiz
 	if surucu == null and top.position.y > 1.5 and absf(top.tahmin(0.8).x - kale.x) < 6.0 and absf(top.tahmin(0.8).z) < 9.0:
 		hedef = top.tahmin(0.8); hedef.y = 0
-	if surucu == null and signf(v.x) == signf(kale.x) and absf(v.x) > 9.0 and o.eylem_suresi <= 0.0:
+	# Yalnız rakibin şutuna / vuruşuna tepki (önceden kendi oyuncusunun geri pasına, uzaklaştırmasına da dalıyordu).
+	# Varış noktası topun gerçek fiziğiyle (falso, hava direnci, yerçekimi) tahmin edilir; kalenin üstünden ya da 1 m+
+	# dışından geçecek topa dalınmaz (önceden düz çizgi: falsolu şutta yanlış köşe, auta giden topa dalış).
+	var rakip_vurdu: bool = _son_dokunan != null and _takim(_son_dokunan) != t
+	if surucu == null and rakip_vurdu and signf(v.x) == signf(kale.x) and absf(v.x) > 9.0 and o.eylem_suresi <= 0.0:
 		var tt := (kale.x - top.position.x) / v.x
+		var varis := top.tahmin(maxf(tt, 0.0))
+		for _i in 2:                                   # yavaşlayan top geç varır: süreyi tahmine göre düzelt
+			var kalan := kale.x - varis.x
+			if absf(v.x) > 0.1: tt += kalan / v.x
+			varis = top.tahmin(maxf(tt, 0.0))
 		if tt > 0.0 and tt < 1.0:
-			var varis := top.position + v * tt
-			if absf(varis.z) < Ayar.KALE_YARI + 1.0:
+			if absf(varis.z) < Ayar.KALE_YARI + 1.0 and varis.y < Ayar.KALE_YUK + 0.4:
 				var yan := varis.z - o.position.z
 				if absf(yan) > 1.0:
 					o.eylem("kl_dal_1" if yan * hy(t) < 0.0 else "kl_dal_2", 1.4)
@@ -1273,6 +1281,11 @@ func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 					if randf() < 0.6: cel_v = Vector3(signf(kale.x) * 3.0, 2.5, signf(yan + 0.01) * 7.0)   # kornere çeler
 					_bekleyen_vurus[o] = [tt * 0.9, cel_v if celme else Vector3.ZERO, Vector3.ZERO, "kurtaris"]
 	var d := hedef - o.position; d.y = 0
+	if o.eylem_suresi > 0.0 and o._aktif_eylem.begins_with("kl_dal"):
+		# dalış sürerken konumlanma dalışı ezmesin (önceden dalış ortasında geri dönüyordu); uçuş 0,45 sn, sonra yerde durur
+		o.sur(o.hiz if o.eylem_gecen() < 0.45 else Vector3.ZERO, dt)
+		o.position.z = clampf(o.position.z, -Ayar.KALE_YARI - 1.0, Ayar.KALE_YARI + 1.0)
+		return
 	o.sur(d.normalized() * minf(d.length() * 2.0, 5.5) if d.length() > 0.2 else Vector3.ZERO, dt)
 	if d.length() <= 0.2:
 		var b := top.position - o.position

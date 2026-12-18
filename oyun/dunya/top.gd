@@ -117,13 +117,14 @@ func _silindir(p: Vector3, v: Vector3, a: Vector3, e: Vector3, L: float) -> Vect
 
 # Yerde ne kadar gideceği / t saniye sonra nerede olacağı (yapay zekâ ve pas hesabı için, basit tahmin)
 func tahmin(t: float) -> Vector3:
-	var p := position; var v := hiz
+	var p := position; var v := hiz; var w := donus
 	var adim_s := 1.0 / 30.0
 	var g := 0.0
 	while g < t:
-		if p.y > R + 0.01 or v.y > 0.05:
-			v.y -= G * adim_s
-			v -= HAVA * v.length() * v * adim_s
+		if p.y > R + 0.01 or v.y > 0.05:                   # adim() ile aynı: yerçekimi, hava direnci, rüzgâr, falso (Magnus)
+			var bagil := v - ruzgar
+			v += (Vector3(0, -G, 0) - HAVA * bagil.length() * bagil + MAGNUS * w.cross(bagil)) * adim_s
+			w *= exp(-0.25 * adim_s)
 		else:
 			v.y = 0.0
 			var h := Vector2(v.x, v.z).length()
