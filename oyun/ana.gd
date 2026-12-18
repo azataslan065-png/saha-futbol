@@ -349,7 +349,22 @@ func _kamera(dt: float):
 	kamera.fov = lerpf(kamera.fov, fov, 1.0 - exp(-dt * 2.5))
 	golge_odak = Vector3(_k_bak.x, 0, _k_bak.z)
 
+# Performans özeti (maç sonu ekranı): oyun sürerken çizim karelerinin süreleri
+var kare_sureleri := PackedFloat32Array()
+func performans() -> Array:                    # [ortalama FPS, %1 en düşük FPS] (veri azsa [])
+	var n := kare_sureleri.size()
+	if n < 120: return []
+	var top_s := 0.0
+	for x in kare_sureleri: top_s += x
+	var s := kare_sureleri.duplicate(); s.sort()
+	var en_kotu := s.slice(int(n * 0.99))
+	var k := 0.0
+	for x in en_kotu: k += x
+	return [n / top_s, en_kotu.size() / maxf(k, 1e-6)]
+
 func _process(_dt: float):
+	if mac and not test_modu and mac.durum == "oyun" and not mac.bekle and not get_tree().paused and kare_sureleri.size() < 40000:
+		kare_sureleri.append(_dt)
 	if mac and not test_modu and not (tekrar and tekrar.oynuyor): _kamera(_dt)
 	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z); _k_ilk = true
 	if stadyum: stadyum.kamera_ayarla(kamera.global_position)

@@ -82,6 +82,8 @@ func goster(a: Node3D):
 	var odul := _odul(m)
 	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
 	for n in _sponsor_notlari: v.add_child(Tema.etiket(n, 20, Tema.VURGU))
+	var pf: Array = ana.performans()
+	if not pf.is_empty(): v.add_child(Tema.etiket("Performans: ortalama %d FPS · en kötü %%1 dilimde %d FPS" % [roundi(pf[0]), roundi(pf[1])], 18, Tema.SOLUK))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
 	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)

@@ -194,6 +194,7 @@ func adim(dt: float, giris):
 			_kurallar()
 	if giris:
 		giris.toplu = surucu == kontrol or (durum == "duran" and duran.get("vurucu") == kontrol)
+		if giris.get("beceri") is Dictionary: giris.beceri = {}
 		giris.kafa = false
 		if kontrol and not giris.toplu:
 			var th := top.position - kontrol.position; th.y = 0
@@ -303,6 +304,10 @@ func _kullanici(dt: float, g):
 		if ani:
 			_cubuk_gecmis[tk] = []
 			_calim(kontrol, istek.normalized(), "kes")
+		elif g.get("beceri") is Dictionary and not (g.beceri as Dictionary).is_empty() and _calim_bekleme <= 0.0:
+			var bc: Dictionary = g.beceri
+			var by: Vector2 = bc.yon
+			_calim(kontrol, Vector3(by.x, 0, by.y) if by.length() > 0.1 else yon.normalized(), str(bc.tur))
 		elif g.bas.has("kos") and g.cift.get("kos", false) and _calim_bekleme <= 0.0:
 			_calim(kontrol, yon.normalized(), "it")
 		elif g.bas.has("orta") and g.cift.get("orta", false) and _calim_bekleme <= 0.0:

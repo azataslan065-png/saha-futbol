@@ -98,10 +98,15 @@ func _input(e: InputEvent):
 					_parmak[e.index] = d[0]; _bas(d[0]); queue_redraw(); return
 			if e.position.x < get_viewport_rect().size.x * 0.5 and _cubuk_parmak < 0:
 				_cubuk_parmak = e.index; _cubuk_merkez = e.position; _cubuk_uc = e.position
+			elif e.position.x >= get_viewport_rect().size.x * 0.5:
+				_iki[e.index] = [e.position, e.position, Time.get_ticks_msec()]       # sağ yarıda boş alana dokunuş: iki parmak hareketi adayı
 		else:
+			if _iki.has(e.index): _iki_bitti(e.index)
 			if e.index == _cubuk_parmak: _cubuk_parmak = -1; yon = Vector2.ZERO
 			if _parmak.has(e.index): _birak(_parmak[e.index]); _parmak.erase(e.index)
 		queue_redraw()
+	elif e is InputEventScreenDrag and _iki.has(e.index):
+		_iki[e.index][1] = e.position
 	elif e is InputEventScreenDrag and e.index == _cubuk_parmak:
 		var d: Vector2 = e.position - _cubuk_merkez
 		_cubuk_uc = _cubuk_merkez + d.limit_length(CUBUK_R)
@@ -112,6 +117,33 @@ func _input(e: InputEvent):
 		if harita.has(e.keycode):
 			if e.pressed: _bas(harita[e.keycode])
 			else: _birak(harita[e.keycode])
+
+# İki parmak beceri hareketleri (sağ yarıda, düğmelerin dışında, iki parmak birlikte):
+#  · iki parmakla kaydır → topu o yöne çekip ani dönüş (kesme çalımı)
+#  · iki parmakla dokun (kaydırmadan) → topu havaya kaldırma (kayan rakibin üstünden)
+# beceri: {"tur": "kes"|"kaldir", "yon": Vector2 (ekran)} — maç bir sonraki karede kullanır ve temizler
+var beceri := {}
+var _iki := {}                    # parmak → [başlangıç, son, zaman ms]
+func _iki_bitti(i: int):
+	var a: Array = _iki[i]; _iki.erase(i)
+	var simdi := Time.get_ticks_msec()
+	# eşi hâlâ ekranda (birlikte başlamışlar) → çöz, eşi de bırak
+	for j in _iki.keys():
+		if absi(int(_iki[j][2]) - int(a[2])) < 350:
+			var b: Array = _iki[j]; _iki.erase(j); _iki_bekleyen = []
+			_iki_coz(a, b); return
+	# eşi az önce kalktı → çöz
+	if not _iki_bekleyen.is_empty() and simdi - int(_iki_bekleyen[3]) < 400 and absi(int(_iki_bekleyen[2]) - int(a[2])) < 350:
+		var b2: Array = _iki_bekleyen; _iki_bekleyen = []
+		_iki_coz(a, b2); return
+	_iki_bekleyen = a + [simdi]
+func _iki_coz(a: Array, b: Array):
+	var da: Vector2 = a[1] - a[0]; var db: Vector2 = b[1] - b[0]
+	if da.length() > 50.0 and db.length() > 50.0 and da.normalized().dot(db.normalized()) > 0.6:
+		beceri = {"tur": "kes", "yon": (da + db).normalized()}
+	elif da.length() < 25.0 and db.length() < 25.0:
+		beceri = {"tur": "kaldir", "yon": Vector2.ZERO}
+var _iki_bekleyen: Array = []
 
 # Oyun kolu: sol çubuk = hareket; A = PAS, X = ŞUT, B = ORTA, Y = ORTA, RB / RT = KOŞ, Start = duraklat
 const KOL := {JOY_BUTTON_A: "pas", JOY_BUTTON_X: "sut", JOY_BUTTON_B: "orta", JOY_BUTTON_Y: "orta", JOY_BUTTON_RIGHT_SHOULDER: "kos"}
