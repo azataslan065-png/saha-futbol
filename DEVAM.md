@@ -127,6 +127,6 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 16. Arkadaşlar (istek/kabul/ret/geri al/sil, çevrimiçi nokta + menüde/maçta, Davet et), oda kodu (4 hane, WhatsApp paylaş, süre seçimi), duraklatma yansıması ("X maçı duraklattı", iki tarafta maç bekler), çevrimiçi turnuva 4/8 (kur/katıl/başlat/ayrıl(hükmen)/sil, ağaç, beraberlikte penaltı, sonucu ev sahibi yazar), arkadaş maçı nötr stadyum. Test kuralları: cevrimici, arkadaslar, odalar, turnuvalar. CI: araclar/arkadas_testi.gd + ag_testi duraklatma.
 - [x] 17. Topla koşu: top_sur (Dribble) döngüsü 1,3–4,8 m/s arası top sürülürken karışır (kalça izi dinlenme konumuna çekildi; klip 2,4 m önde başlıyordu). Sürme testi öncesi/sonrası aynı (kayıp 0). Yapılmadı: yerinde dönüş klipleri (don_sag_90/sol_90/180) kalça açısı verisi tutarsız (180°lik klipte başla=bitir) → yeniden aktarım gerekir; root motion ve şut fazı mevcut zamanlamayla kaldı.
 - [x] 18. İki parmak beceri (sağ yarıda iki parmakla kaydır = kesme çalımı o yöne, iki parmakla dokun = topu kaldırma; araclar/beceri_testi.gd) + maç sonu performans (ortalama FPS, en kötü %1)
-- [ ] 19. Canlı izleme
+- [x] 19. Canlı izleme: ev sahibi canli/<id> (adlar, skor, dakika; 20 sn) yazar; Arkadaş → Canlı maçlar → İzle (girdi yok, düğmeler gizli, maç sonunda sonuç yazısı ve menü). Kural: canli. CI: ag_testi 3. süreç (izle).
 - [ ] 20. Puan Tablosu canlı akış (admin canlı işaretleme)
 - [ ] Kullanıcı: FCM (google-services), Google girişi (OAuth istemcisi)

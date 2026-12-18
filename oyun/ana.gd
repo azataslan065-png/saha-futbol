@@ -168,7 +168,12 @@ func _gol_tekrari(veri: Dictionary):
 	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  %d'  %s" % [veri.get("dakika", 0), yazi])
 	mac.bekle = false
 
-func ag_bitti(): _mac_bitti()
+func ag_bitti():
+	if ag and ag.rol == "izle":                # izleyici: ödül/kadro işlemi yok, sonuç yazısı ve menüye dönüş
+		dokunmatik.bilgi("MAÇ SONU  %s %d - %d %s" % [kisa_ad(1), mac.skor[1], mac.skor[-1], kisa_ad(-1)], 6.0)
+		await get_tree().create_timer(6.0).timeout
+		ust_menu(); return
+	_mac_bitti()
 
 func _mac_bitti():
 	YarimMac.sil()
@@ -235,7 +240,7 @@ func _takimlar():
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
 	if tekrar.oynuyor: return
-	if ag and ag.rol == "dep":
+	if ag and ag.rol in ["dep", "izle"]:
 		ag.misafir_adim(dt)
 		kontrol = mac.kontrol
 		halka.visible = kontrol != null

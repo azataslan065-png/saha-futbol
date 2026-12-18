@@ -65,6 +65,12 @@
           ".read": "auth != null",
           ".write": "auth != null"
         }
+      },
+      "canli": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null"
+        }
       }
     }
   }

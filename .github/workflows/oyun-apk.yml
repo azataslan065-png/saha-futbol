@@ -79,9 +79,10 @@ jobs:
           ID="test$(date +%s)"
           timeout 110 "$RUNNER_TEMP/godot" --headless -s res://araclar/ag_testi.gd -- --oyna --rol=ev --mac=$ID > /tmp/ev.log 2>&1 &
           sleep 2
+          timeout 110 "$RUNNER_TEMP/godot" --headless -s res://araclar/ag_testi.gd -- --oyna --rol=izle --mac=$ID > /tmp/izle.log 2>&1 &
           timeout 110 "$RUNNER_TEMP/godot" --headless -s res://araclar/ag_testi.gd -- --oyna --rol=dep --mac=$ID > /tmp/dep.log 2>&1
           wait
-          grep -hE "AĞ TESTİ|SCRIPT ERROR" /tmp/ev.log /tmp/dep.log || true
+          grep -hE "AĞ TESTİ|SCRIPT ERROR" /tmp/ev.log /tmp/dep.log /tmp/izle.log || true
       - name: Eski herkese açık test sürümünü kaldır
         env:
           GH_TOKEN: ${{ github.token }}

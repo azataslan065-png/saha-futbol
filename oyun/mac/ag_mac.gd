@@ -45,6 +45,7 @@ var karsi_duraklatti := false
 
 # Duraklatma yansıması: bir taraf duraklatınca maç ikisinde de bekler, öbür ekranda "X maçı duraklattı" yazar
 func duraklat(acik: bool):
+	if rol == "izle": return
 	ben_duraklattim = acik
 	_bekleme_uygula()
 
@@ -66,7 +67,17 @@ func kur(a: Node3D, r: String, id: String):
 		Sunucu.yaz("maclar/%s/durum" % id, "basladi")
 	else:
 		ana.mac.bekle = true                 # misafirde maç çalışmaz, ev sahibinden gelen durum oynatılır
-		ana.ag_ayna = true                   # misafir sahayı karşı taraftan görür (kendi kalesi solda)
+		ana.ag_ayna = rol == "dep"           # misafir sahayı karşı taraftan görür (kendi kalesi solda); izleyici normal
+		if rol == "izle": ana.dokunmatik.gizli_dugmeler = true
+	if rol == "ev": _canli_yaz()
+
+# Canlı maç listesi (izleyiciler için): ev sahibi maç başında ve 20 sn'de bir skorla yazar, bitince siler
+func _canli_yaz():
+	while is_inside_tree() and not bitti:
+		Sunucu.yaz("canli/" + mac_id, {"ev_ad": str(Ayar.mac.get("ev_ad", "EV")), "dep_ad": str(Ayar.mac.get("dep_ad", "DEP")),
+			"skor": [ana.mac.skor[1], ana.mac.skor[-1]], "dk": ana.mac.dakika(), "t": {".sv": "timestamp"}})
+		await get_tree().create_timer(20.0, true, false, true).timeout
+	Sunucu.yaz("canli/" + mac_id, null)
 
 func _simdi() -> float: return Time.get_ticks_msec() / 1000.0
 
@@ -137,6 +148,9 @@ func misafir_adim(dt: float):
 	g.kare_bitti()
 	while _bekleyen_olaylar.size() > 12: _bekleyen_olaylar.pop_front()
 	_gonder_t += dt
+	if rol == "izle":                              # izleyici girdi göndermez
+		if bool(_simdiki.get("du", false)): g.bilgi("Maç duraklatıldı", 0.6)
+		_oynat(dt); return
 	if _gonder_t >= 0.066 and _ucusta < UCUS:
 		_gonder_t = 0.0; _girdi_no += 1
 		var y: Vector2 = -g.yon

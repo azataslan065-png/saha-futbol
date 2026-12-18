@@ -455,6 +455,11 @@ func _arkadas():
 		tk.add_child(Tema.etiket("4 ya da 8 kişilik eleme turnuvası: kur, kodu paylaş, dolunca başlat. Maçlar arkadaş maçı olarak oynanır.", 21, Tema.SOLUK, true))
 		var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 12); tk.add_child(th)
 		var tb := Tema.dugme("Turnuvalarım (%d)" % Turnuva.kayitli().size(), _turnuvalar, true, 22); tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(tb)
+		# canlı maçlar (izle)
+		_baslik("Canlı maçlar")
+		var cv := _kart(); var cl := VBoxContainer.new(); cl.add_theme_constant_override("separation", 6); cv.add_child(cl)
+		cl.add_child(Tema.etiket("Yükleniyor…", 21, Tema.SOLUK))
+		_canli_yukle(cl)
 		# arkadaşlar
 		_baslik("Arkadaşlarım")
 		var ak := _kart()
@@ -687,6 +692,26 @@ func _arkadaslari_yukle(al: VBoxContainer) -> void:
 				var d := Tema.dugme("Davet et", func(): _davet_gonder(ad), true, 20); d.custom_minimum_size = Vector2(140, 50); d.disabled = not acik; h.add_child(d)
 				var r := Tema.dugme("Sil", func(): Tema.onay(self, "Arkadaşlıktan çıkar", "%s listenden silinsin mi?" % ad, "Sil", "Vazgeç", func(): _arkadas_yanit(o, ad, false)), false, 20)
 				r.custom_minimum_size = Vector2(90, 50); h.add_child(r)
+
+# Canlı maçlar: son 2 dakikada güncellenen çevrimiçi maçlar; "İzle" ile maç seyirci olarak izlenir (girdi yok)
+func _canli_yukle(cl: VBoxContainer) -> void:
+	var v = await Sunucu.oku("canli")
+	if not is_instance_valid(cl): return
+	for c in cl.get_children(): c.queue_free()
+	var simdi := Time.get_unix_time_from_system(); var var_mi := false
+	if v is Dictionary:
+		for id in v:
+			var x: Dictionary = v[id]
+			if simdi - float(x.get("t", 0)) / 1000.0 > 120.0: continue
+			var_mi = true
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); cl.add_child(h)
+			h.add_child(Tema.rozet("CANLI", Tema.KIRMIZI, 16))
+			var sk: Array = x.get("skor", [0, 0])
+			var l := Tema.etiket("%s  %d – %d  %s   %d'" % [x.get("ev_ad", "?"), int(sk[0]), int(sk[1]), x.get("dep_ad", "?"), int(x.get("dk", 0))], 22)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+			var b := Tema.dugme("İzle", func(): mac_baslat("izle", {"ag_rol": "izle", "ag_mac": str(id), "ev_ad": str(x.get("ev_ad", "EV")), "dep_ad": str(x.get("dep_ad", "DEP"))}), true, 20)
+			b.custom_minimum_size = Vector2(130, 50); h.add_child(b)
+	if not var_mi: cl.add_child(Tema.etiket("Şu an oynanan çevrimiçi maç yok.", 21, Tema.SOLUK))
 
 # ── Oda kodu: kuran ev sahibi olur; 4 haneli kodu alan arkadaş "Katıl" ile maça girer (10 dk geçerli) ──
 func _oda_kur() -> void:
