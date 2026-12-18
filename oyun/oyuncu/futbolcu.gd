@@ -145,6 +145,28 @@ func kimlik(kayit: Dictionary, yazi_rengi: Color):
 		var x := y.cross(Vector3.FORWARD).normalized()
 		_bant.transform = kol.affine_inverse() * Transform3D(Basis(x, y, x.cross(y)), orta)
 
+# Forma sponsoru (istem §6.3): göğüste logo ya da sponsor adı. Sırt çıkartmasının aynası: göğsün önünde, arkaya yansır.
+var _gogus: Decal
+func gogus(doku: Texture2D):
+	if _gogus == null:
+		var bag := BoneAttachment3D.new(); bag.bone_name = P + "Spine2"
+		iskelet.add_child(bag)
+		_gogus = Decal.new(); _gogus.size = Vector3(0.22, 0.3, 0.16)
+		bag.add_child(_gogus)
+		var d := iskelet.get_bone_global_rest(iskelet.find_bone(P + "Spine2"))
+		var hedef := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, d.origin.y + 0.02, d.origin.z + 0.17))
+		_gogus.transform = d.affine_inverse() * hedef
+		_gogus.upper_fade = 0.0; _gogus.lower_fade = 0.0; _gogus.cull_mask = 1
+	_gogus.texture_albedo = doku
+	_gogus.visible = doku != null
+
+static func yazi_dokusu(yazi: String, renk: Color) -> ImageTexture:
+	var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
+	var y := yazi.to_upper().substr(0, 12)
+	var px := clampi(int(236.0 / maxf(y.length() * 6.0, 1.0)), 3, 8)
+	BlokYazi.yaz(img, y, (256 - BlokYazi.genislik(y, px)) * 0.5, 64 - px * 3.5, renk, px, 0)
+	return ImageTexture.create_from_image(img)
+
 func forma(renk: Color, ikinci: Color, sort: Color, tozluk: Color):
 	# formanın kendi dokusundaki numara gizlenir (ikinci renk = forma rengi); numara ve isim kimlik() ile çizilir
 	for k in [["Shirt", renk, renk], ["Shorts", sort, renk], ["Socks", tozluk, ikinci]]:

@@ -46,8 +46,9 @@ func _yarim_mac_sor():
 	var mac: Dictionary = d.get("mac", {})
 	var s: Array = d.get("skor", [0, 0])
 	var lig := str(mac.get("tur", "")) == "lig"
+	var rk := str(mac.get("rakip_adi", ""))
 	Tema.onay(self, "Yarım kalan maç", "%s maçın %d-%d sürüyordu (%d. yarı). Kaldığın yerden devam edebilirsin.%s" % [
-			str(mac.get("rakip_adi", "Rakip")) + " ile", int(s[0]), int(s[1]), int(d.get("devre", 1)),
+			(rk + " ile") if rk != "" else "Hazırlık", int(s[0]), int(s[1]), int(d.get("devre", 1)),
 			"\nBırakırsan 0-3 hükmen yenik sayılırsın." if lig else ""],
 		"Devam et", "Bırak", func():
 			Ayar.mac = mac.duplicate(); Ayar.mac["devam"] = true
@@ -251,9 +252,9 @@ func _ana_sayfa():
 	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "6 çalışma modu", func(): sec("antrenman"))
 	# bilgi şeridi: sponsor + transfer
 	var g2 := HBoxContainer.new(); g2.add_theme_constant_override("separation", 14); icerik.add_child(g2)
-	var sp: Dictionary = Ayar.profil.get("sponsor", {})
+	var spl := Sponsorluk.hepsi()
 	var tek := sponsor_teklifleri().size()
-	_kutucuk(g2, "sponsor", Tema.VURGU, "Sponsor", (str(sp.ad) + " · %d maç kaldı" % int(sp.kalan)) if not sp.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar)
+	_kutucuk(g2, "sponsor", Tema.VURGU, "Sponsor", ("%d aktif sözleşme" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar)
 	_kutucuk(g2, "transfer", Color(0.75, 0.45, 1.0), "Transfer", "Günlük piyasa", _transfer)
 	_kutucuk(g2, "siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Lig puanı", _siralama)
 
@@ -788,49 +789,69 @@ func _uzmanlar():
 				uz[k] = nolar[j]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
 
-# Sponsor teklifleri Admin Paneli → Sponsorlar listesinden gelir (herkese ya da adıyla bir oyuncuya). Kabul edilen
-# sponsor maç başına SL öder; maçlarda LED panolarda yazısı (kendi renginde) döner.
-static func sponsor_teklifleri() -> Array:
-	var ham = Ortak.ayar("sponsorlar", null)
-	if ham is Dictionary: ham = ham.values()
-	var l := []
-	if ham is Array:
-		var ben := str(Ayar.profil.get("ad", "")).strip_edges().to_lower()
-		for x in ham:
-			if not (x is Dictionary) or str(x.get("ad", "")) == "" or x.get("acik", true) == false: continue
-			var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
-			if hedef != "" and hedef != ben: continue
-			l.append({"ad": str(x.ad), "led": str(x.get("led", x.ad)).to_upper(), "ucret": int(x.get("ucret", 100)),
-				"sure": maxi(1, int(x.get("sure", 10))), "renk": str(x.get("renk", "#ffd21a")), "ozel": hedef != ""})
-	return l
+# Sponsorlar (istem §6.3): 1 forma + 2 stadyum sponsoru; hedef ilerlemesi, prim; teklifler Admin Paneli'nden (cekirdek/sponsorluk.gd)
+static func sponsor_teklifleri() -> Array: return Sponsorluk.teklifler()
+
+func _sponsor_satiri(ebeveyn: Control, x: Dictionary, aktif_mi: bool):
+	var k := Tema.kart(); ebeveyn.add_child(k)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); k.add_child(h)
+	var logo := Sponsorluk.logo_doku(x)
+	if logo:
+		var tr := TextureRect.new(); tr.texture = logo; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(84, 84); h.add_child(tr)
+	else:
+		var serit := ColorRect.new(); serit.color = Color.html(x.renk) if Color.html_is_valid(str(x.renk)) else Tema.VURGU; serit.custom_minimum_size = Vector2(8, 0); h.add_child(serit)
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 2); h.add_child(v)
+	v.add_child(Tema.etiket("%s  · %s%s" % [x.ad, "Forma" if x.get("tur", "forma") == "forma" else "Stadyum", "  · sana özel" if x.get("ozel", false) else ""], 26, Tema.YAZI, false, "Bold"))
+	if aktif_mi: v.add_child(Tema.etiket("%d SL/maç · kalan %d maç · LED: %s" % [int(x.ucret), int(x.kalan), x.led], 19, Tema.SOLUK, true))
+	else: v.add_child(Tema.etiket("%d SL/maç · %d maç · toplam %s SL · LED: %s" % [int(x.ucret), int(x.sure), _sayi(int(x.ucret) * int(x.sure)), x.led], 19, Tema.VURGU, true))
+	if int(x.get("hedef_sayi", 0)) > 0 and str(x.get("hedef", "")) != "":
+		var hd := "Hedef: %d %s → %s SL prim" % [int(x.hedef_sayi), Sponsorluk.HEDEF_ADI.get(str(x.hedef), str(x.hedef)), _sayi(int(x.get("prim", 0)))]
+		v.add_child(Tema.etiket(hd + ("  ✓ tuttu" if x.get("tamam", false) else ""), 19, Tema.YESIL if x.get("tamam", false) else Tema.YAZI))
+		if aktif_mi:
+			var pb := ProgressBar.new(); pb.max_value = int(x.hedef_sayi); pb.value = int(x.get("ilerleme", 0)); pb.custom_minimum_size = Vector2(0, 14)
+			pb.show_percentage = false
+			pb.add_theme_stylebox_override("background", Tema.kutu_stil(Color(1, 1, 1, 0.1), 6)); pb.add_theme_stylebox_override("fill", Tema.kutu_stil(Tema.YESIL, 6))
+			v.add_child(pb)
+			v.add_child(Tema.etiket("%d / %d" % [int(x.get("ilerleme", 0)), int(x.hedef_sayi)], 16, Tema.SOLUK))
+	var b: Button
+	if aktif_mi:
+		b = Tema.dugme("Sözleşmeyi bitir", func():
+			Tema.onay(self, "Sözleşmeyi bitir", "%s sözleşmesi bitirilsin mi? Kalan ödemeler ve prim alınmaz." % x.ad, "Bitir", "Vazgeç", func(): Sponsorluk.bitir(str(x.ad)); _sponsorlar()), false, 20)
+	else:
+		b = Tema.dugme("Kabul et", func():
+			var hata := Sponsorluk.kabul(x)
+			if hata != "": _mesaj("Yer yok", hata)
+			_sponsorlar(), true, 20)
+	b.custom_minimum_size = Vector2(190, 56); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 
 func _sponsorlar():
 	_temizle()
 	_baslik("Sponsorlar")
-	var aktif: Dictionary = Ayar.profil.get("sponsor", {})
-	if not aktif.is_empty():
-		var k := Tema.kart(); icerik.add_child(k)
-		var v := VBoxContainer.new(); k.add_child(v)
-		v.add_child(Tema.etiket("ŞU ANKİ SPONSORUN", 18, Tema.SOLUK))
-		v.add_child(Tema.etiket(str(aktif.ad), 30, Color.html(str(aktif.get("renk", "#ffd21a")))))
-		v.add_child(Tema.etiket("Maç başına %d SL · kalan %d maç · LED: %s" % [aktif.ucret, aktif.kalan, aktif.led], 20, Tema.YAZI, true))
-	var teklifler := sponsor_teklifleri()
-	if teklifler.is_empty():
-		_not("Şu an teklif yok. Yeni teklifler geldiğinde zil simgesinde görünür.")
-	for t in teklifler:
-		if aktif.get("ad", "") == t.ad: continue
-		var k := Tema.kart(); icerik.add_child(k)
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); k.add_child(h)
-		var serit := ColorRect.new(); serit.color = Color.html(t.renk); serit.custom_minimum_size = Vector2(8, 0); h.add_child(serit)
-		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
-		v.add_child(Tema.etiket(t.ad + ("  · sana özel" if t.ozel else ""), 26, Tema.YAZI))
-		v.add_child(Tema.etiket("%d SL/maç · %d maç · toplam %d SL" % [t.ucret, t.sure, t.ucret * t.sure], 20, Tema.VURGU))
-		v.add_child(Tema.etiket("LED: " + t.led, 18, Tema.SOLUK, true))
-		var b := Tema.dugme("Kabul et", func():
-			Ayar.profil["sponsor"] = {"ad": t.ad, "led": t.led, "ucret": t.ucret, "kalan": t.sure, "renk": t.renk}
-			Ayar.kaydet(); _sponsorlar(), true, 22)
-		b.custom_minimum_size = Vector2(190, 56); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
+	var a := Sponsorluk.aktif()
+	_not("Aynı anda 1 forma sponsoru (logosu formanın göğsünde) ve 2 stadyum sponsoru (LED panolarda) taşıyabilirsin.")
+	icerik.add_child(Tema.ust_yazi("Forma sponsoru", Tema.VURGU))
+	if a.forma.is_empty(): _not("Boş")
+	else: _sponsor_satiri(icerik, a.forma, true)
+	icerik.add_child(Tema.ust_yazi("Stadyum sponsorları (%d/2)" % (a.stadyum as Array).size(), Tema.VURGU))
+	if (a.stadyum as Array).is_empty(): _not("Boş")
+	for x in a.stadyum: _sponsor_satiri(icerik, x, true)
+	var tk := Sponsorluk.teklifler()
+	_baslik("Teklifler")
+	if tk.is_empty(): _not("Şu an teklif yok. Yeni teklifler geldiğinde zil simgesinde görünür.")
+	for t in tk: _sponsor_satiri(icerik, t, false)
 	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	_logo_bekle()
+
+var _logo_indiriliyor := false
+func _logo_bekle() -> void:
+	if _logo_indiriliyor: return
+	var eksik := (Sponsorluk.hepsi() + Sponsorluk.teklifler()).any(func(x): return str(x.get("logo", "")) != "" and not FileAccess.file_exists(Sponsorluk.logo_yolu(str(x.logo))))
+	if not eksik: return
+	_logo_indiriliyor = true
+	await Sponsorluk.logolari_indir(self)
+	_logo_indiriliyor = false
+	if is_inside_tree() and (ui.find_child("SayfaBasligi", true, false) as Label).text == "Sponsorlar": _sponsorlar()
 
 # ───────── ANTRENMAN ─────────
 func _antrenman():

@@ -198,15 +198,19 @@ func _kutu_st(st: SurfaceTool, c: Vector3, s: Vector3, renk: Color):
 func _led(t: Transform3D, L: float):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
-		var sp: Dictionary = Ayar.profil.get("sponsor", {})
+		var spl: Array = Sponsorluk.hepsi()
 		var yazilar := []
 		for y in str(Ortak.ayar("led_yazilari", "")).split(","):           # Admin Paneli → Stadyum LED reklamları
 			if y.strip_edges() != "": yazilar.append(y.strip_edges().to_upper())
 		if yazilar.is_empty(): yazilar = ["SAHA FUTBOL", "SPONSOR ALANI", "REKLAM", "İYİ MAÇLAR"]
 		var renk := Color(1, 0.82, 0.1)
-		if not sp.is_empty():
-			yazilar = ["SAHA FUTBOL", String(sp.led), String(sp.ad).to_upper(), String(sp.led)]
-			if Color.html_is_valid(str(sp.get("renk", ""))): renk = Color.html(str(sp.renk))
+		if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda
+			var st := spl.filter(func(x): return x.get("tur", "forma") == "stadyum")
+			var sira: Array = st + spl.filter(func(x): return x.get("tur", "forma") != "stadyum")
+			yazilar = ["SAHA FUTBOL"]
+			for x in sira: yazilar.append(str(x.get("led", x.ad)))
+			while yazilar.size() < 4: yazilar.append(str(sira[0].get("led", sira[0].ad)))
+			if Color.html_is_valid(str(sira[0].get("renk", ""))): renk = Color.html(str(sira[0].renk))
 		led_mat.set_shader_parameter("yazi", _yazi_dokusu(yazilar, renk))
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(L, 0.9, 0.2); m.mesh = b
 	m.transform = t; m.material_override = led_mat

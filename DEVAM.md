@@ -109,7 +109,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 6. Forma: Lig renklerine dön, Renk Arama Motoru
 - [x] 7. Oyuncu kartı (gelişim, maç sayısı, ort. puan, alış, kâr/zarar)
 - [x] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
-- [ ] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim
+- [x] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim
+      Not: test betiklerinde yeni class_name sınıfı doğrudan yazılmaz (autoload derleme anında yok → sınıf bozuk önbelleğe girer); load() ile çalışma anında. Yeni sınıftan sonra --import şart.
 - [ ] 10. Antrenman modları (eksik 9 mod)
 - [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu
 - [ ] 12. Güvenli alan (çentik)

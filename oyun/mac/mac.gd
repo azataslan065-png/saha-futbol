@@ -93,6 +93,12 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			var pf = Ayar.profil.get("forma_dep") if not Ayar.mac.get("ev_sahibi", true) and Ayar.profil.has("forma_dep") else Ayar.profil.get("forma")
 			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
 			takim[tt][i].kimlik(kadro[i], yr)
+			if tt == 1 and kullanici_kadrosu:
+				var fs: Dictionary = Sponsorluk.aktif().forma
+				if not fs.is_empty():
+					if _gogus_dokusu == null: _gogus_dokusu = Sponsorluk.logo_doku(fs)
+					if _gogus_dokusu == null: _gogus_dokusu = Futbolcu.yazi_dokusu(str(fs.ad), yr)
+					takim[tt][i].gogus(_gogus_dokusu)
 	baslama_vurusu(1)
 
 # Kullanıcı kadrosunun maç olayları (Kadro.mac_sonu_isle için)
@@ -300,6 +306,7 @@ var _onceki_cubuk := Vector3.ZERO
 var _cubuk_f := {}
 var _calim_bekleme := 0.0
 var _sersem := {}
+var _gogus_dokusu: Texture2D = null
 var kullanici_kadrosu := false       # ev takımı kullanıcının kayıtlı kadrosu (cezalar maç sonunda işlenir)
 var _yedek := {}                      # takım → kalan yedek kayıtları                     # çalım yiyen oyuncu → kalan süre (müdahale edemez, yavaşlar)
 

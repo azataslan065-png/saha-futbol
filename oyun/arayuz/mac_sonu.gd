@@ -81,6 +81,7 @@ func goster(a: Node3D):
 			var l := Tema.etiket("%d  %s" % [int(x[1].bilgi.get("no", 0)), x[1].bilgi.get("soyad", "")], 19); h.add_child(l)
 	var odul := _odul(m)
 	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
+	for n in _sponsor_notlari: v.add_child(Tema.etiket(n, 20, Tema.VURGU))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
@@ -136,10 +137,9 @@ func _odul(m: Mac) -> int:
 	elif m.skor[b] < m.skor[-b]: s = int(Ortak.ayar("maglubiyet_sl", 50))
 	s += m.skor[b] * int(Ortak.ayar("gol_sl", 20))
 	s = int(s * Ortak.carpan("sl") * Ortak.carpan("puan"))
-	var sp: Dictionary = Ayar.profil.get("sponsor", {})
-	if not sp.is_empty():
-		s += int(sp.ucret); sp.kalan = int(sp.kalan) - 1
-		if sp.kalan <= 0: Ayar.profil.erase("sponsor")
+	if ana.ag == null:                     # sponsor ödemeleri, hedef ilerlemesi ve primler
+		var sr := Sponsorluk.mac_sonu(m.skor[b], m.skor[-b])
+		s += int(sr[0]); _sponsor_notlari = sr[1]
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
 	return s
 
@@ -166,6 +166,7 @@ func _golleri_izle():
 	visible = true
 
 var _bilgi: Label
+var _sponsor_notlari: Array = []
 
 # Ekran görüntüsü telefonun Resimler/SAHA FUTBOL klasörüne (Android 11+ izin gerekmez; galeride görünür)
 func _gorsel_kaydet():

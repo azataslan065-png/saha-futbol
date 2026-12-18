@@ -1,5 +1,5 @@
 {
- "surum": 3,
+ "surum": 4,
  "bolumler": [
   {
    "baslik": "Lig",
@@ -306,7 +306,7 @@
      "tur": "liste",
      "ekle": "Sponsor gönder",
      "en_cok": 20,
-     "aciklama": "Her satır oyunculara giden bir teklif. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Oyuncu Takım → Sponsorlar'dan kabul eder; kabul edenin maçlarında LED panolarda sponsor yazısı döner ve maç başına SL alır. Kapalı satır teklif olarak görünmez.",
+     "aciklama": "Her satır oyunculara giden bir sözleşme teklifi. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Forma sponsoru (en çok 1) logosuyla formanın göğsünde, stadyum sponsorları (en çok 2) LED panolarda görünür. Maç başına SL öder; hedef tutunca prim bir kez verilir; süre (maç) dolunca sözleşme biter. Kapalı satır teklif olarak görünmez.",
      "alt": [
       {
        "anahtar": "ad",
@@ -320,6 +320,28 @@
        "ad": "LED yazısı",
        "tur": "metin",
        "ipucu": "ASLAN MARKET · HER GÜN TAZE"
+      },
+      {
+       "anahtar": "tur",
+       "ad": "Tür",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "forma",
+         "Forma sponsoru (göğüste logo)"
+        ],
+        [
+         "stadyum",
+         "Stadyum sponsoru (LED pano)"
+        ]
+       ],
+       "varsayilan": "forma"
+      },
+      {
+       "anahtar": "logo",
+       "ad": "Logo adresi (PNG/JPG, boşsa yazı)",
+       "tur": "metin",
+       "ipucu": "https://…/logo.png"
       },
       {
        "anahtar": "ucret",
@@ -336,6 +358,50 @@
        "min": 1,
        "max": 500,
        "varsayilan": 10
+      },
+      {
+       "anahtar": "hedef",
+       "ad": "Hedef",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "",
+         "Hedef yok"
+        ],
+        [
+         "galibiyet",
+         "Galibiyet sayısı"
+        ],
+        [
+         "gol",
+         "Atılan gol"
+        ],
+        [
+         "mac",
+         "Oynanan maç"
+        ],
+        [
+         "gol_yemeden",
+         "Gol yemeden maç"
+        ]
+       ],
+       "varsayilan": ""
+      },
+      {
+       "anahtar": "hedef_sayi",
+       "ad": "Hedef sayısı",
+       "tur": "sayi",
+       "min": 0,
+       "max": 500,
+       "varsayilan": 5
+      },
+      {
+       "anahtar": "prim",
+       "ad": "Hedef primi (SL)",
+       "tur": "sayi",
+       "min": 0,
+       "max": 1000000,
+       "varsayilan": 1000
       },
       {
        "anahtar": "renk",
