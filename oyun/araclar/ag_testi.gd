@@ -28,10 +28,19 @@ func _initialize():
 	for i in 30: await physics_frame
 	var ilk: Vector3 = ana.mac.takim[-1][9].position
 	var t0 := Time.get_ticks_msec()
+	var du_goruldu := false; var bekle_goruldu := false
 	while Time.get_ticks_msec() - t0 < 25000:
+		var gecen := Time.get_ticks_msec() - t0
 		if rol == "dep":
 			ana.dokunmatik.yon = Vector2(1, 0)            # misafir: çubuk sağa (ekran) → dünya -x
+			if ana.ag.karsi_duraklatti: du_goruldu = true
+		else:
+			# duraklatma yansıması: ev sahibi 14.–18. sn arası duraklatır (misafir "duraklattı" görmeli)
+			if gecen > 14000 and gecen < 18000 and not ana.ag.ben_duraklattim: ana.ag.duraklat(true)
+			if gecen >= 18000 and ana.ag.ben_duraklattim: ana.ag.duraklat(false)
+			if ana.mac.bekle: bekle_goruldu = true
 		await physics_frame
+	print("AĞ TESTİ [%s]: duraklatma yansıması — %s" % [rol, ("misafir gördü=" + str(du_goruldu)) if rol == "dep" else ("ev sahibinde maç bekledi=" + str(bekle_goruldu))])
 	if rol == "ev":
 		var g = ana.mac.uzak_giris
 		print("AĞ TESTİ [ev]: misafirden son tuş paketi=%s · misafir oyuncusu %.1f m hareket etti · yön=%s" % [str(ana.ag._son_veri > 0), ilk.distance_to(ana.mac.kontrol_dep.position if ana.mac.kontrol_dep else ilk), str(g.yon if g else "yok")])

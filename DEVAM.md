@@ -124,7 +124,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 13. Koşu bandı zaten vardı (şeritli pist). Fotoğrafçılar: kale arkalarında 20 çömelmiş figür (yelek, tabure, tele objektif, monopod), MultiMesh; antrenmanda gizli
 - [x] 14. Oyuncu görünümü: 5 ten + 5 saç rengi + kel (addan kalıcı, ağırlıklı), saç gölgelendiricisi (oyuncu/sac.gdshader); test paneli → Oyuncu görünümü listesi (ad/soyad → ten, saç). Boy farkı yok (animasyon adım ölçümleri ölçeğe bağlı, ayak kayar).
 - [x] 15. Rakibi incele (güç, sıra, son 5 maç, muhtemel ilk 11, en güçlü oyuncu), sezon ödülü (sıraya göre bir kez; panel: sezon_odulleri), takım stadyumları (ev sahibinin stadı: koltuk rengi + ad; panel Takımlar: stadyum, koltuk). Yan düzeltme: bütün rakipler aynı kadroyla çıkıyordu → takıma özel kadro tohumu.
-- [ ] 16. Arkadaş listesi/istek/durum, oda kodu, duraklattı yansıması, turnuva
+- [x] 16. Arkadaşlar (istek/kabul/ret/geri al/sil, çevrimiçi nokta + menüde/maçta, Davet et), oda kodu (4 hane, WhatsApp paylaş, süre seçimi), duraklatma yansıması ("X maçı duraklattı", iki tarafta maç bekler), çevrimiçi turnuva 4/8 (kur/katıl/başlat/ayrıl(hükmen)/sil, ağaç, beraberlikte penaltı, sonucu ev sahibi yazar), arkadaş maçı nötr stadyum. Test kuralları: cevrimici, arkadaslar, odalar, turnuvalar. CI: araclar/arkadas_testi.gd + ag_testi duraklatma.
 - [ ] 17. Animasyon: yerinde dönüş, topla koşu, root motion, şut fazı
 - [ ] 18. İki parmak çalım, maç sonu performans özeti
 - [ ] 19. Canlı izleme

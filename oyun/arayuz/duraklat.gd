@@ -35,13 +35,16 @@ func _ready():
 func ac(devre := false):
 	devre_arasi = devre
 	visible = true
-	get_tree().paused = true
+	# çevrimiçi maçta oyun ağacı durmaz (bağlantı sürer): maç bekletilir, karşı tarafa "duraklattı" gider
+	if ana.ag: ana.ag.duraklat(true)
+	else: get_tree().paused = true
 	if ana.dokunmatik: ana.dokunmatik.visible = false
 	_ana_menu()
 
 func kapat():
 	visible = false
-	get_tree().paused = false
+	if ana.ag: ana.ag.duraklat(false)
+	else: get_tree().paused = false
 	if ana.dokunmatik: ana.dokunmatik.visible = true
 	kapandi.emit()
 

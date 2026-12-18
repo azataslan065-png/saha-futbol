@@ -67,6 +67,11 @@ jobs:
         run: |
           cd oyun
           timeout 90 "$RUNNER_TEMP/godot" --headless -s res://araclar/sunucu_testi.gd 2>&1 | grep -E "SUNUCU TESTİ|SCRIPT ERROR" || true
+      - name: Arkadaşlık / oda testi
+        continue-on-error: true
+        run: |
+          cd oyun
+          timeout 90 "$RUNNER_TEMP/godot" --headless -s res://araclar/arkadas_testi.gd 2>&1 | grep -E "ARKADAŞ TESTİ|SCRIPT ERROR" || true
       - name: Çevrimiçi maç testi (iki süreç)
         continue-on-error: true
         run: |

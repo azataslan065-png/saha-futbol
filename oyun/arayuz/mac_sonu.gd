@@ -83,6 +83,7 @@ func goster(a: Node3D):
 	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
 	for n in _sponsor_notlari: v.add_child(Tema.etiket(n, 20, Tema.VURGU))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
+	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
 		for n in Kadro.mac_sonu_isle(m.kadro_olaylari()):
@@ -142,6 +143,12 @@ func _odul(m: Mac) -> int:
 		s += int(sr[0]); _sponsor_notlari = sr[1]
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
 	return s
+
+# Turnuva maçı: sonucu maçı yöneten telefon yazar (beraberlikte penaltı atışları)
+func _turnuva_isle(v: VBoxContainer, m: Mac):
+	var l := Tema.etiket("Turnuva sonucu kaydediliyor…", 22, Tema.VURGU); v.add_child(l)
+	var n: String = await Turnuva.sonuc_yaz(str(Ayar.mac.turnuva), str(Ayar.mac.get("eslesme", "")), str(Ayar.mac.get("ev_ad", "")), str(Ayar.mac.get("dep_ad", "")), m.skor[1], m.skor[-1])
+	if is_instance_valid(l): l.text = n if n != "" else "Turnuva sonucu zaten kayıtlı."
 
 func _lig_isle(m: Mac):
 	var id: String = Ayar.mac.get("fikstur_id", "")

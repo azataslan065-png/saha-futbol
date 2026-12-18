@@ -33,6 +33,7 @@ func _ready():
 	_ui_kur()
 	sec(Ayar.mac.get("donus_sekmesi", "ana"))
 	_davet_bekci()
+	_durum_bekci()
 	Ses.muzik(true)
 	Anlatim.dizin_yukle_gerekirse()      # Ses Kaydı kayıtlarının listesi (arka planda)
 	_yarim_mac_sor.call_deferred()
@@ -437,6 +438,33 @@ func _arkadas():
 		var liste := VBoxContainer.new(); liste.name = "Davetler"; dk.add_child(liste)
 		liste.add_child(Tema.etiket("Yükleniyor…", 22, Tema.SOLUK))
 		_davetleri_yukle(liste)
+		# oda kodu: kodu alan arkadaş (adını bilmesen de) odaya katılır
+		_baslik("Oda")
+		var ok_ := _kart()
+		var oh := HBoxContainer.new(); oh.add_theme_constant_override("separation", 12); ok_.add_child(oh)
+		var kur := Tema.dugme("Oda kur", _oda_kur, true, 22); kur.custom_minimum_size = Vector2(170, 60); oh.add_child(kur)
+		var kod := LineEdit.new(); kod.placeholder_text = "Oda kodu (4 hane)"; kod.max_length = 4
+		kod.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER; kod.custom_minimum_size = Vector2(0, 60); kod.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		oh.add_child(kod)
+		var kat := Tema.dugme("Katıl", func(): _odaya_katil(kod.text.strip_edges()), false, 22); kat.custom_minimum_size = Vector2(150, 60); oh.add_child(kat)
+		var sureler := [4, 6, 8, 10]
+		ok_.add_child(Tema.secenek("Maç süresi (oda sahibi belirler)", sureler.map(func(x): return "%d dk" % x), maxi(0, sureler.find(_oda_sure)), func(i): _oda_sure = sureler[i]))
+		# turnuva
+		_baslik("Turnuva")
+		var tk := _kart()
+		tk.add_child(Tema.etiket("4 ya da 8 kişilik eleme turnuvası: kur, kodu paylaş, dolunca başlat. Maçlar arkadaş maçı olarak oynanır.", 21, Tema.SOLUK, true))
+		var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 12); tk.add_child(th)
+		var tb := Tema.dugme("Turnuvalarım (%d)" % Turnuva.kayitli().size(), _turnuvalar, true, 22); tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(tb)
+		# arkadaşlar
+		_baslik("Arkadaşlarım")
+		var ak := _kart()
+		var eh := HBoxContainer.new(); eh.add_theme_constant_override("separation", 12); ak.add_child(eh)
+		var yeni := LineEdit.new(); yeni.placeholder_text = "Arkadaş ekle (oyundaki adı)"; yeni.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		yeni.custom_minimum_size = Vector2(0, 56); eh.add_child(yeni)
+		var ekle := Tema.dugme("İstek gönder", func(): _arkadas_istek(yeni.text.strip_edges()), false, 20); ekle.custom_minimum_size = Vector2(200, 56); eh.add_child(ekle)
+		var al := VBoxContainer.new(); al.add_theme_constant_override("separation", 6); ak.add_child(al)
+		al.add_child(Tema.etiket("Yükleniyor…", 21, Tema.SOLUK))
+		_arkadaslari_yukle(al)
 	_baslik("Bu cihazda")
 	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
 	_kutucuk(g, "top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim)}))
@@ -478,11 +506,13 @@ func _davetleri_yukle(liste: VBoxContainer) -> void:
 	await get_tree().create_timer(4.0).timeout
 	if is_instance_valid(liste) and secili == "arkadas": _davetleri_yukle(liste)
 
-func _davet_gonder(ad: String) -> void:
+func _davet_gonder(ad: String, ek := {}) -> void:
 	if ad.length() < 2: _mesaj("Davet", "Arkadaşının adını yaz."); return
 	var id := "%d%04d" % [Time.get_unix_time_from_system(), randi() % 10000]
 	var benim := Ortak.profil_of(Ayar.profil.ad)
-	var ok: bool = await Sunucu.yaz("maclar/" + id, {"ev": Sunucu.kullanici_id, "ev_ad": Ayar.profil.ad, "durum": "bekliyor", "t": {".sv": "timestamp"}})
+	var kayit := {"ev": Sunucu.kullanici_id, "ev_ad": Ayar.profil.ad, "durum": "bekliyor", "t": {".sv": "timestamp"}, "sure": _oda_sure}
+	for k in ek: kayit[k] = ek[k]
+	var ok: bool = await Sunucu.yaz("maclar/" + id, kayit)
 	ok = ok and await Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(ad), benim], {"ad": Ayar.profil.ad, "mac": id, "t": {".sv": "timestamp"}})
 	if not ok: _mesaj("Davet", "Davet gönderilemedi (internet bağlantısını kontrol et)."); return
 	# bekleme ekranı: kabul edilince maç başlar (en çok 2 dk)
@@ -495,7 +525,9 @@ func _davet_gonder(ad: String) -> void:
 		if iptal[0]: break
 		var m = await Sunucu.oku("maclar/" + id)
 		if m is Dictionary and m.has("dep"):
-			mac_baslat("arkadas", {"ag_rol": "ev", "ag_mac": id, "ev_ad": Ayar.profil.ad, "dep_ad": str(m.get("dep_ad", ad))})
+			var mb := {"ag_rol": "ev", "ag_mac": id, "ev_ad": Ayar.profil.ad, "dep_ad": str(m.get("dep_ad", ad)), "sure_dk": _oda_sure}
+			for k in ek: mb[k] = ek[k]
+			mac_baslat("arkadas", mb)
 			return
 	Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(ad), benim], null)
 	if not iptal[0] and is_instance_valid(_katman): _katman.queue_free(); _mesaj("Davet", "%s daveti kabul etmedi." % ad)
@@ -507,7 +539,186 @@ func _davet_kabul(gonderen: String, d: Dictionary) -> void:
 	await Sunucu.yaz("maclar/%s/dep" % id, Sunucu.kullanici_id)
 	await Sunucu.yaz("maclar/%s/dep_ad" % id, Ayar.profil.ad)
 	Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(Ayar.profil.ad), gonderen], null)
-	mac_baslat("arkadas", {"ag_rol": "dep", "ag_mac": id, "ev_ad": str(m.get("ev_ad", "?")), "dep_ad": Ayar.profil.ad})
+	var mb := {"ag_rol": "dep", "ag_mac": id, "ev_ad": str(m.get("ev_ad", "?")), "dep_ad": Ayar.profil.ad}
+	if m.has("turnuva"): mb["turnuva"] = str(m.turnuva); mb["eslesme"] = str(m.get("eslesme", ""))
+	mac_baslat("arkadas", mb)
+
+var _oda_sure := 6
+
+# ───────── TURNUVA ─────────
+func _turnuvalar():
+	_temizle(); _baslik("Turnuva")
+	var kv := _kart()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+	var ad := LineEdit.new(); ad.placeholder_text = "Turnuva adı"; ad.text = "%s Kupası" % Ayar.profil.ad; ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ad.custom_minimum_size = Vector2(0, 58); h.add_child(ad)
+	var boy := [4]
+	var bs := Tema.secenek("Kişi", ["4", "8"], 0, func(i): boy[0] = [4, 8][i]); h.add_child(bs)
+	var kur := Tema.dugme("Kur", func():
+		var kod: String = await Turnuva.kur(ad.text.strip_edges() if ad.text.strip_edges() != "" else "Turnuva", boy[0])
+		if kod == "": _mesaj("Turnuva", "Kurulamadı (internet bağlantısını kontrol et).")
+		else: _turnuva_ac(kod), true, 22)
+	kur.custom_minimum_size = Vector2(130, 58); h.add_child(kur)
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 12); kv.add_child(h2)
+	var kod_g := LineEdit.new(); kod_g.placeholder_text = "Turnuva kodu (6 hane)"; kod_g.max_length = 6; kod_g.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	kod_g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kod_g.custom_minimum_size = Vector2(0, 58); h2.add_child(kod_g)
+	var kat := Tema.dugme("Katıl", func():
+		var hata: String = await Turnuva.katil(kod_g.text.strip_edges())
+		if hata != "": _mesaj("Turnuva", hata)
+		else: _turnuva_ac(kod_g.text.strip_edges()), false, 22)
+	kat.custom_minimum_size = Vector2(130, 58); h2.add_child(kat)
+	_baslik("Turnuvalarım")
+	var lv := _kart()
+	if Turnuva.kayitli().is_empty(): lv.add_child(Tema.etiket("Henüz bir turnuvada değilsin.", 21, Tema.SOLUK))
+	for kod in Turnuva.kayitli():
+		var b := Tema.dugme("Turnuva " + str(kod), func(): _turnuva_ac(kod), false, 22); lv.add_child(b)
+	icerik.add_child(Tema.dugme("← Arkadaş", func(): sec("arkadas")))
+
+func _turnuva_ac(kod: String):
+	_temizle(); _baslik("Turnuva · " + kod)
+	icerik.add_child(Tema.etiket("Yükleniyor…", 22, Tema.SOLUK))
+	var t = await Sunucu.oku("turnuvalar/" + kod)
+	if not is_inside_tree(): return
+	_temizle()
+	if not (t is Dictionary):
+		Turnuva._kayit_sil(kod); _mesaj("Turnuva", "Turnuva bulunamadı (silinmiş olabilir)."); _turnuvalar(); return
+	await Turnuva.ilerlet(kod, t)
+	var boyut := int(t.get("boyut", 4)); var durum := str(t.get("durum", "kayit"))
+	var kurucu: bool = str(t.get("kurucu", "")) == Turnuva.benim()
+	_baslik("%s · %d kişilik" % [t.get("ad", "Turnuva"), boyut])
+	var kv := _kart()
+	var uy: Dictionary = t.get("uyeler", {})
+	kv.add_child(Tema.etiket("Kod: %s · Durum: %s · Katılımcı: %d/%d" % [kod, {"kayit": "kayıt açık", "basladi": "sürüyor", "bitti": "bitti"}.get(durum, durum), uy.size(), boyut], 22, Tema.YAZI, true))
+	kv.add_child(Tema.etiket(", ".join(uy.values().map(func(x): return str(x.get("ad", "?")) + (" (ayrıldı)" if x.get("ayrildi", false) else ""))), 20, Tema.SOLUK, true))
+	if t.has("sampiyon"): kv.add_child(Tema.etiket("ŞAMPİYON: " + str(t.sampiyon), 30, Tema.VURGU, false, "Bold"))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
+	if durum == "kayit":
+		h.add_child(Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL turnuvasına katıl! Kod: %s (Arkadaş → Turnuva → Katıl)" % kod).uri_encode()), false, 20))
+		if kurucu and uy.size() == boyut:
+			h.add_child(Tema.dugme("Başlat", func():
+				if await Turnuva.baslat(kod, t): _turnuva_ac(kod)
+				else: _mesaj("Turnuva", "Başlatılamadı."), true, 20))
+	var sira := Turnuva.siradaki(t)
+	if durum == "basladi" and not sira.is_empty():
+		h.add_child(Tema.dugme("Maçı oyna: %s" % sira[1], func(): _davet_gonder(str(sira[1]), {"turnuva": kod, "eslesme": str(sira[0])}), true, 20))
+	h.add_child(Tema.dugme("Yenile", func(): _turnuva_ac(kod), false, 20))
+	if kurucu: h.add_child(Tema.dugme("Sil", func(): Tema.onay(self, "Turnuvayı sil", "Turnuva herkes için silinsin mi?", "Sil", "Vazgeç", func(): await Turnuva.sil(kod); _turnuvalar()), false, 20))
+	elif durum != "bitti": h.add_child(Tema.dugme("Ayrıl", func(): Tema.onay(self, "Turnuvadan ayrıl", "Ayrılırsan kalan maçların hükmen kaybedilir.", "Ayrıl", "Vazgeç", func(): await Turnuva.ayril(kod, t); _turnuvalar()), false, 20))
+	# eşleşme ağacı
+	var maclar: Dictionary = t.get("maclar", {})
+	var tur := 1
+	while true:
+		var l := []
+		for i in 8:
+			if maclar.has("%d_%d" % [tur, i]): l.append(maclar["%d_%d" % [tur, i]])
+		if l.is_empty(): break
+		_baslik(Turnuva.tur_adi(tur, boyut))
+		var tv := _kart(); tv.add_theme_constant_override("separation", 4)
+		for m in l:
+			var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); tv.add_child(r)
+			var e := Tema.etiket("%s – %s" % [m.a, m.b], 22); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(e)
+			if m.has("kazanan"):
+				var sk: Array = m.get("skor", [0, 0])
+				r.add_child(Tema.rozet("%d – %d%s%s" % [int(sk[0]), int(sk[1]), (" (pen. %s)" % m.pen) if m.has("pen") else "", " hükmen" if m.get("hukmen", false) else ""], Tema.YAZI, 18))
+				r.add_child(Tema.etiket("→ " + str(m.kazanan), 20, Tema.VURGU))
+			else: r.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
+		tur += 1
+	icerik.add_child(Tema.dugme("← Turnuvalar", _turnuvalar))
+
+# ── Çevrimiçi durum: menüdeyken 30 sn'de bir "cevrimici/<profil>" (ad, zaman, durum) yazılır; 90 sn'den eskisi çevrim dışı ──
+func _durum_bekci() -> void:
+	while is_inside_tree():
+		if Sunucu.kimlik_belirteci != "" and str(Ayar.profil.get("ad", "")) != "":
+			Sunucu.yaz("cevrimici/" + Ortak.profil_of(Ayar.profil.ad), {"ad": Ayar.profil.ad, "d": "menüde", "t": {".sv": "timestamp"}})
+		await get_tree().create_timer(30.0).timeout
+
+func _arkadas_istek(ad: String) -> void:
+	if ad.length() < 2 or Ortak.profil_of(ad) == Ortak.profil_of(Ayar.profil.ad): _mesaj("Arkadaş ekle", "Arkadaşının oyundaki adını yaz."); return
+	var ben := Ortak.profil_of(Ayar.profil.ad); var o := Ortak.profil_of(ad)
+	var var_olan = await Sunucu.oku("arkadaslar/%s/%s" % [ben, o])
+	if var_olan is Dictionary and str(var_olan.get("durum", "")) == "arkadas": _mesaj("Arkadaş ekle", "%s zaten arkadaşın." % ad); return
+	var ok: bool = await Sunucu.yaz("arkadaslar/%s/%s" % [o, ben], {"ad": Ayar.profil.ad, "durum": "istek", "t": {".sv": "timestamp"}})
+	ok = ok and await Sunucu.yaz("arkadaslar/%s/%s" % [ben, o], {"ad": ad, "durum": "gonderildi", "t": {".sv": "timestamp"}})
+	_mesaj("Arkadaş ekle", ("İstek gönderildi. %s kabul edince listende görünür." % ad) if ok else "Gönderilemedi (internet bağlantısını kontrol et).")
+	if ok and secili == "arkadas": sec("arkadas")
+
+func _arkadas_yanit(o: String, ad: String, kabul: bool) -> void:
+	var ben := Ortak.profil_of(Ayar.profil.ad)
+	if kabul:
+		await Sunucu.yaz("arkadaslar/%s/%s" % [ben, o], {"ad": ad, "durum": "arkadas", "t": {".sv": "timestamp"}})
+		await Sunucu.yaz("arkadaslar/%s/%s" % [o, ben], {"ad": Ayar.profil.ad, "durum": "arkadas", "t": {".sv": "timestamp"}})
+	else:
+		await Sunucu.yaz("arkadaslar/%s/%s" % [ben, o], null)
+		await Sunucu.yaz("arkadaslar/%s/%s" % [o, ben], null)
+	if secili == "arkadas": sec("arkadas")
+
+func _arkadaslari_yukle(al: VBoxContainer) -> void:
+	var ben := Ortak.profil_of(Ayar.profil.ad)
+	var v = await Sunucu.oku("arkadaslar/" + ben)
+	if not is_instance_valid(al): return
+	for c in al.get_children(): c.queue_free()
+	if not (v is Dictionary) or v.is_empty():
+		al.add_child(Tema.etiket("Henüz arkadaşın yok. Adını yazıp istek gönder.", 21, Tema.SOLUK, true)); return
+	var simdi := Time.get_unix_time_from_system()
+	var sirali: Array = v.keys()
+	sirali.sort_custom(func(a, b): return int(v[a].get("durum", "") == "istek") > int(v[b].get("durum", "") == "istek"))
+	for o in sirali:
+		var x: Dictionary = v[o]
+		var ad := str(x.get("ad", o)); var du := str(x.get("durum", ""))
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); al.add_child(h)
+		var nokta := ColorRect.new(); nokta.custom_minimum_size = Vector2(14, 14); nokta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nokta.color = Tema.SOLUK; h.add_child(nokta)
+		var l := Tema.etiket(ad, 24); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+		var dl := Tema.etiket("", 19, Tema.SOLUK); h.add_child(dl)
+		match du:
+			"istek":
+				dl.text = "seni arkadaş olarak eklemek istiyor"
+				var k := Tema.dugme("Kabul", func(): _arkadas_yanit(o, ad, true), true, 20); k.custom_minimum_size = Vector2(120, 50); h.add_child(k)
+				var r := Tema.dugme("Reddet", func(): _arkadas_yanit(o, ad, false), false, 20); r.custom_minimum_size = Vector2(120, 50); h.add_child(r)
+			"gonderildi":
+				dl.text = "istek bekliyor"
+				var r := Tema.dugme("Geri al", func(): _arkadas_yanit(o, ad, false), false, 20); r.custom_minimum_size = Vector2(120, 50); h.add_child(r)
+			_:
+				var c = await Sunucu.oku("cevrimici/" + str(o))
+				if not is_instance_valid(al): return
+				var acik: bool = c is Dictionary and simdi - float(c.get("t", 0)) / 1000.0 < 90.0
+				nokta.color = Tema.YESIL if acik else Tema.SOLUK
+				dl.text = (str(c.get("d", "çevrimiçi")) if acik else "çevrim dışı")
+				var d := Tema.dugme("Davet et", func(): _davet_gonder(ad), true, 20); d.custom_minimum_size = Vector2(140, 50); d.disabled = not acik; h.add_child(d)
+				var r := Tema.dugme("Sil", func(): Tema.onay(self, "Arkadaşlıktan çıkar", "%s listenden silinsin mi?" % ad, "Sil", "Vazgeç", func(): _arkadas_yanit(o, ad, false)), false, 20)
+				r.custom_minimum_size = Vector2(90, 50); h.add_child(r)
+
+# ── Oda kodu: kuran ev sahibi olur; 4 haneli kodu alan arkadaş "Katıl" ile maça girer (10 dk geçerli) ──
+func _oda_kur() -> void:
+	var id := "%d%04d" % [Time.get_unix_time_from_system(), randi() % 10000]
+	var kod := "%04d" % (randi() % 10000)
+	var ok: bool = await Sunucu.yaz("maclar/" + id, {"ev": Sunucu.kullanici_id, "ev_ad": Ayar.profil.ad, "durum": "bekliyor", "t": {".sv": "timestamp"}, "sure": _oda_sure})
+	ok = ok and await Sunucu.yaz("odalar/" + kod, {"mac": id, "ev_ad": Ayar.profil.ad, "t": {".sv": "timestamp"}})
+	if not ok: _mesaj("Oda", "Oda kurulamadı (internet bağlantısını kontrol et)."); return
+	_mesaj("Oda kodu: " + kod, "Kodu arkadaşına ver: Arkadaş → Oda → kodu yaz → Katıl. Katılınca maç kendiliğinden başlar.")
+	var iptal := [false]
+	var dugmeler := _katman.find_children("*", "Button", true, false)
+	(dugmeler[0] as Button).text = "İptal"
+	(dugmeler[0] as Button).pressed.connect(func(): iptal[0] = true)
+	var pay := Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL maçına gel! Oda kodu: %s (Arkadaş → Oda → Katıl)" % kod).uri_encode()), false, 20)
+	(dugmeler[0] as Button).get_parent().add_child(pay)
+	for i in 300:
+		await get_tree().create_timer(2.0).timeout
+		if iptal[0]: break
+		var m = await Sunucu.oku("maclar/" + id)
+		if m is Dictionary and m.has("dep"):
+			Sunucu.yaz("odalar/" + kod, null)
+			mac_baslat("arkadas", {"ag_rol": "ev", "ag_mac": id, "ev_ad": Ayar.profil.ad, "dep_ad": str(m.get("dep_ad", "Rakip")), "sure_dk": _oda_sure})
+			return
+	Sunucu.yaz("odalar/" + kod, null)
+	if not iptal[0] and is_instance_valid(_katman): _katman.queue_free(); _mesaj("Oda", "Kimse katılmadı, oda kapandı.")
+
+func _odaya_katil(kod: String) -> void:
+	if not kod.is_valid_int() or kod.length() != 4: _mesaj("Oda", "4 haneli oda kodunu yaz."); return
+	var o = await Sunucu.oku("odalar/" + kod)
+	if not (o is Dictionary) or Time.get_unix_time_from_system() - float(o.get("t", 0)) / 1000.0 > 600.0:
+		_mesaj("Oda", "Bu kodla açık oda yok."); return
+	_davet_kabul("oda", {"mac": str(o.get("mac", ""))})
 
 # ───────── TAKIM ─────────
 func _takim():

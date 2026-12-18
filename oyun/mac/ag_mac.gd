@@ -40,6 +40,18 @@ var _son_n := 0
 var _aralik := 0.1
 var _son_varis := 0.0                  # ev sahibi: işlenen son tuş paketi no
 var bitti := false
+var ben_duraklattim := false
+var karsi_duraklatti := false
+
+# Duraklatma yansıması: bir taraf duraklatınca maç ikisinde de bekler, öbür ekranda "X maçı duraklattı" yazar
+func duraklat(acik: bool):
+	ben_duraklattim = acik
+	_bekleme_uygula()
+
+func _bekleme_uygula():
+	if rol == "ev": ana.mac.bekle = ben_duraklattim or karsi_duraklatti
+
+func _karsi_ad() -> String: return str(Ayar.mac.get("dep_ad" if rol == "ev" else "ev_ad", "Rakip"))
 
 func kur(a: Node3D, r: String, id: String):
 	ana = a; rol = r; mac_id = id
@@ -67,6 +79,8 @@ func _veri(_olay: String, yol: String, veri: Variant):
 		_son_n = int(veri.get("n", 0))
 		var g: AgGiris = ana.mac.uzak_giris
 		if g == null: g = AgGiris.new(); ana.mac.uzak_giris = g; ana.dokunmatik.bilgi("Rakip geri döndü", 1.5)
+		var du := bool(veri.get("du", false))
+		if du != karsi_duraklatti: karsi_duraklatti = du; _bekleme_uygula()
 		var y: Array = veri.get("y", [0, 0])
 		g.yon = Vector2(float(y[0]), float(y[1]))
 		var b: Dictionary = veri.get("b", {})
@@ -87,6 +101,7 @@ func _veri(_olay: String, yol: String, veri: Variant):
 
 func ev_adim(dt: float):
 	var m: Mac = ana.mac
+	if karsi_duraklatti: ana.dokunmatik.bilgi("%s maçı duraklattı" % _karsi_ad(), 0.6)
 	if m.uzak_giris and _simdi() - _son_veri > 15.0:
 		m.uzak_giris = null; ana.dokunmatik.bilgi("Rakibin bağlantısı koptu · yapay zekâ oynuyor", 3.0)
 	_gonder_t += dt
@@ -104,7 +119,7 @@ func ev_adim(dt: float):
 	var anlik := {"k": _kare, "o": Array(o), "g": gor, "b": [snappedf(ana.top.position.x, 0.01), snappedf(ana.top.position.y, 0.01), snappedf(ana.top.position.z, 0.01)],
 		"s": [m.skor[1], m.skor[-1]], "sy": d.skor_yazi, "d": m.durum, "ey": ey, "sb": _sb_yaz(d.skorbord),
 		"yz": d.bilgi_yazi if d.bilgi_sure > 0.3 else "", "tp": m.uzak_giris != null and m.uzak_giris.toplu,
-		"kd": ana.oyuncular.find(m.kontrol_dep) if m.kontrol_dep else -1, "ol": m.olaylar.size()}
+		"kd": ana.oyuncular.find(m.kontrol_dep) if m.kontrol_dep else -1, "ol": m.olaylar.size(), "du": ben_duraklattim}
 	if m.durum == "bitti" and not bitti:
 		bitti = true
 		anlik["son"] = {"ist": {"1": m.ist[1], "-1": m.ist[-1]}, "olaylar": m.olaylar}
@@ -127,9 +142,12 @@ func misafir_adim(dt: float):
 		var y: Vector2 = -g.yon
 		_ucusta += 1
 		await Sunucu.yaz("maclar/%s/girdi" % mac_id, {"n": _girdi_no, "y": [snappedf(y.x, 0.01), snappedf(y.y, 0.01)],
-			"b": {"kos": g.basili["kos"], "pas": g.basili["pas"], "sut": g.basili["sut"], "orta": g.basili["orta"]}, "e": _bekleyen_olaylar.duplicate()})
+			"b": {"kos": g.basili["kos"], "pas": g.basili["pas"], "sut": g.basili["sut"], "orta": g.basili["orta"]}, "e": _bekleyen_olaylar.duplicate(),
+			"du": ben_duraklattim})
 		_ucusta -= 1
-	if _simdi() - _son_veri > 10.0 and not bitti:
+	karsi_duraklatti = bool(_simdiki.get("du", false))
+	if karsi_duraklatti: g.bilgi("%s maçı duraklattı" % _karsi_ad(), 0.6)
+	elif _simdi() - _son_veri > 10.0 and not bitti:
 		g.bilgi("Bağlantı bekleniyor…", 1.0)
 	_oynat(dt)
 

@@ -55,8 +55,8 @@ func _ready():
 	isik.zemin_mat = saha.zemin_mat
 	stadyum = Stadyum.new(); stadyum.name = "Stadyum"; add_child(stadyum)
 	var st_renk := [Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8)]
-	if not test_modu:
-		# takım stadyumları: maç ev sahibinin stadında; tribün koltukları ve taraftar çoğunluğu onun renginde
+	if not test_modu and Ayar.mac.get("tur", "") in ["lig", "serbest"]:
+		# takım stadyumları (arkadaş maçı ve turnuva nötr stadyumda): maç ev sahibinin stadında; tribün koltukları ve taraftar çoğunluğu onun renginde
 		var ev_tk := Takimlar.bul(ev_sahibi_adi()); var dep_tk := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
 		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
@@ -74,6 +74,7 @@ func _ready():
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
 	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5)
+	_durum_bekci()
 	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
 	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
@@ -138,8 +139,17 @@ func kisa_ad(t: int) -> String:
 	var tk := Takimlar.bul(takim_adi(t))
 	return tk.kisa if not tk.is_empty() else takim_adi(t).substr(0, 3).to_upper().replace("i", "İ")
 
+# çevrimiçi durum: maçtayken arkadaş listesinde "maçta" görünür (30 sn'de bir)
+func _durum_bekci() -> void:
+	var d := "antrenmanda" if Ayar.mac.get("tur", "") == "antrenman" else "maçta"
+	while is_inside_tree():
+		if Sunucu.kimlik_belirteci != "" and str(Ayar.profil.get("ad", "")) != "":
+			Sunucu.yaz("cevrimici/" + Ortak.profil_of(Ayar.profil.ad), {"ad": Ayar.profil.ad, "d": d, "t": {".sv": "timestamp"}})
+		await get_tree().create_timer(30.0, true, false, true).timeout
+
 func ev_sahibi_adi() -> String: return takim_adi(1) if Ayar.mac.get("ev_sahibi", true) else takim_adi(-1)
 func stadyum_adi() -> String:
+	if not (Ayar.mac.get("tur", "") in ["lig", "serbest"]): return "Nötr saha"
 	var tk := Takimlar.bul(ev_sahibi_adi())
 	return tk.stadyum if not tk.is_empty() else ""
 
@@ -212,6 +222,7 @@ func _takimlar():
 	mac.yapay_ev = has_meta("yapay_ev")
 	add_child(mac)
 	if not has_meta("yapay_ev"): mac.SURE_DAKIKA_SN = float(Ortak.ayar("mac_suresi", "6")) * 60.0 / 90.0   # Admin Paneli → Oyun ayarları
+	if float(Ayar.mac.get("sure_dk", 0)) > 0.0: mac.SURE_DAKIKA_SN = float(Ayar.mac.sure_dk) * 60.0 / 90.0   # oda sahibinin seçtiği süre
 	mac.kur(self, ev, dep, top)
 	if ag_rol() != "":
 		ag = AgMac.new(); ag.name = "AgMac"; add_child(ag)
