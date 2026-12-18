@@ -103,6 +103,17 @@ func eylem(ad: String, hiz_carpani := 1.0):
 	agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani
 
+# Baraj zıplaması: model kısa süre yukarı kalkar (ayak kilidi kapalı), kafa hareketiyle. Fizik konumu yerde kalır.
+func zipla(yuk := 0.42, sure := 0.62):
+	if model == null or not is_inside_tree(): return
+	eylem("kafa", 1.5)
+	if kilit: kilit.acik = false
+	var tw := create_tween()
+	tw.tween_property(model, "position:y", yuk, sure * 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(model, "position:y", 0.0, sure * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if kilit: kilit.acik = true; kilit.birak())
+
 var bilgi := {}                  # kadro kaydı: no, ad, soyad, mevki, güç…
 var _sirt: Decal
 var _bant: MeshInstance3D

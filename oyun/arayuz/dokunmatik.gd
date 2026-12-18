@@ -7,6 +7,8 @@ extends Control
 const CUBUK_R := 90.0
 var yon := Vector2.ZERO
 var toplu := true                 # duruma göre etiketler
+var kafa := false                 # top havada ve yakında: ŞUT = kafa vuruşu
+var etiket_ezme := {}             # ad → etiket (antrenmanda düğmeye özel ad, ör. penaltı kurtarmada DAL)
 var basili := {}                  # ad → bool
 var bas := {}                     # ad → bu karede basıldı (tek seferlik)
 var birak := {}                   # ad → bu karede bırakıldı + basılı kalma süresi
@@ -123,6 +125,8 @@ func _draw():
 		draw_circle(m, r * 0.78, Color(c, 0.16 if not b else 0.3))
 		draw_arc(m, r - 2.0, 0, TAU, 56, Color(c.lightened(0.25), 0.95), 4.0, true)
 		var et: String = d[1] if toplu else d[2]
+		if d[0] == "sut" and not toplu and kafa: et = "KAFA"
+		if etiket_ezme.has(d[0]): et = etiket_ezme[d[0]]
 		var fs := 30 if r > 70 else 26
 		var g := f.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(f, m + Vector2(-g * 0.5, fs * 0.36), et, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0, 0, 0.35))
@@ -133,14 +137,16 @@ func _draw():
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU, 64, Color(0, 0, 0, 0.45), 10.0, true)
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU * guc, 64, Color(1, 0.85 - guc * 0.65, 0.1), 10.0, true)
 	# skorbord
+	var yazi_g := 300.0               # üst yazı kutusunun genişliği (uzun antrenman yazısında büyür; rüzgâr hapı yanına kayar)
 	if skorbord.is_empty():
-		draw_rect(Rect2(16, 12, 300, 40), Color(0.05, 0.08, 0.12, 0.75))
+		yazi_g = maxf(300.0, f.get_string_size(skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 24.0)
+		draw_rect(Rect2(16, 12, yazi_g, 40), Color(0.05, 0.08, 0.12, 0.75))
 		draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
 	else:
 		_skorbord_ciz(f)
 	# rüzgâr oku (yön + km/sa): cam hap
 	if ruzgar.length() > 0.3:
-		var rm := Vector2(42, 140) if not skorbord.is_empty() else Vector2(345, 32); var ry := ruzgar.normalized()
+		var rm := Vector2(42, 140) if not skorbord.is_empty() else Vector2(16.0 + yazi_g + 29.0, 32); var ry := ruzgar.normalized()
 		_kutu(Rect2(rm.x - 24, rm.y - 22, 132, 44), Color(0.03, 0.05, 0.09, 0.7), 22)
 		draw_line(rm - ry * 12, rm + ry * 12, Color(0.6, 0.85, 1.0), 3.0, true)
 		draw_colored_polygon(PackedVector2Array([rm + ry * 16, rm + ry * 6 + ry.orthogonal() * 7, rm + ry * 6 - ry.orthogonal() * 7]), Color(0.6, 0.85, 1.0))

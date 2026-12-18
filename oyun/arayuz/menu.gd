@@ -249,7 +249,7 @@ func _ana_sayfa():
 	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
 	_kutucuk(g, "top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}))
 	_kutucuk(g, "arkadas", Tema.VURGU2, "Arkadaşla oyna", "Çevrimiçi davet", func(): sec("arkadas"))
-	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "6 çalışma modu", func(): sec("antrenman"))
+	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "15 çalışma modu", func(): sec("antrenman"))
 	# bilgi şeridi: sponsor + transfer
 	var g2 := HBoxContainer.new(); g2.add_theme_constant_override("separation", 14); icerik.add_child(g2)
 	var spl := Sponsorluk.hepsi()
@@ -266,8 +266,8 @@ func mac_baslat(tur: String, ek := {}):
 	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
 	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
-	if ph != "oyuncu" and tur != "antrenman": Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
-	if ps != "oyuncu" and tur != "antrenman": Ayar.mac.saat = ps
+	if ph != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
+	if ps != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.saat = ps
 	if ek.has("ag_rol"): Ayar.mac.hava = "gunesli"; Ayar.mac.saat = "aksam"     # iki cihazda aynı sahne
 	Ses.muzik(false)
 	get_tree().change_scene_to_file("res://ana.tscn")
@@ -855,20 +855,55 @@ func _logo_bekle() -> void:
 
 # ───────── ANTRENMAN ─────────
 func _antrenman():
-	_not("Boş stadyumda tek başına çalış. Her modda puan ve en iyi derece tutulur.")
-	var modlar := [["Serbest antrenman", "serbest_antrenman", "top", Tema.YESIL, "Topla serbestçe çalış"], ["Şut çalışması", "sut", "top", Tema.KIRMIZI, "Hedeflere vur"],
-		["Serbest vuruş", "serbest_vurus", "kalkan", Tema.VURGU, "Barajı aş"], ["Penaltı", "penalti", "duduk", Tema.MAVI, "Kaleciyi geç"],
-		["Pas çalışması", "pas", "transfer", Tema.VURGU2, "İsabetli pas"], ["Top sürme", "surme", "koni", Color(1.0, 0.55, 0.2), "Koniler arasında"]]
+	_not("Boş stadyumda tek başına çalış. Her modda en iyi süre ve puan tutulur; sonuçlar lig tablosuna yazılmaz.")
+	var T := Tema
+	var modlar := [
+		["Kontrol eğitimi", "kontrol", "oyna", T.YESIL, "Adım adım öğren"], ["Serbest antrenman", "serbest_antrenman", "top", T.YESIL, "Topla serbest çalış"],
+		["Şut", "sut_hareketli", "top", T.KIRMIZI, "Gelen pasa vur"], ["Şut isabeti", "sut", "top", T.KIRMIZI, "10 şut"],
+		["Serbest vuruş", "serbest_vurus", "kalkan", T.VURGU, "Zıplayan baraj"], ["Korner", "korner", "duduk", T.VURGU, "10 korner"],
+		["Penaltı vuruşu", "penalti", "duduk", T.MAVI, "Kaleciyi geç"], ["Penaltı kurtarma", "penalti_kurtarma", "kalkan", T.MAVI, "Kaleci sensin"],
+		["Kafa vuruşu", "kafa", "top", T.VURGU2, "10 orta"], ["Savunma", "savunma", "kalkan", T.VURGU2, "Forveti durdur"],
+		["Pas isabeti", "pas", "transfer", T.VURGU2, "60 saniye"], ["Top sürme slalomu", "surme", "koni", Color(1.0, 0.55, 0.2), "8 koni"],
+		["Kapı avı", "kapi_avi", "koni", Color(1.0, 0.55, 0.2), "8 kapı"], ["Hızlı top sürme", "hizli_surme", "koni", Color(1.0, 0.55, 0.2), "45 metre"],
+		["Topu koru", "topu_koru", "kalkan", Color(1.0, 0.55, 0.2), "20 saniye"], ["Serbest maç", "#serbest", "oyna", T.KIRMIZI, "Rakibi sen seç"],
+		["Rastgele maç", "#rastgele", "oyna", T.KIRMIZI, "Rakip, hava, saat rastgele"]]
 	var rekor: Dictionary = {}
 	if FileAccess.file_exists("user://antrenman.json"):
 		var j = JSON.parse_string(FileAccess.get_file_as_string("user://antrenman.json"))
 		if j is Dictionary: rekor = j
-	for satir in 2:
-		var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
-		for m in modlar.slice(satir * 3, satir * 3 + 3):
-			var en: String = ""
-			if rekor.has(m[1]): en = ("%.1f sn" % (float(rekor[m[1]]) / 10.0)) if m[1] == "surme" else str(int(rekor[m[1]]))
-			_kutucuk(g, m[2], m[3], m[0], ("En iyi: " + en) if en != "" else m[4], func(): mac_baslat("antrenman", {"mod": m[1]}))
+	var g: HBoxContainer = null
+	for i in modlar.size():
+		if i % 3 == 0:
+			g = HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
+		var m: Array = modlar[i]
+		var en := Antrenman.deger_yazi(m[1], rekor.get(m[1]))
+		var f: Callable
+		if m[1] == "#serbest": f = _serbest_mac_sec
+		elif m[1] == "#rastgele": f = _rastgele_mac
+		else: f = func(): mac_baslat("antrenman", {"mod": m[1]})
+		var b := _kutucuk(g, m[2], m[3], m[0], ("En iyi: " + en) if en != "" else m[4], f)
+		b.custom_minimum_size.y = 128
+	while g and g.get_child_count() < 3:
+		var bos := Control.new(); bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(bos)
+
+func _serbest_mac_sec():
+	_temizle()
+	_baslik("Serbest maç · rakip seç")
+	var l: Array = Takimlar.liste().filter(func(x): return x.ad != Ayar.profil.takim)
+	var g: HBoxContainer = null
+	for i in l.size():
+		if i % 3 == 0:
+			g = HBoxContainer.new(); g.add_theme_constant_override("separation", 12); icerik.add_child(g)
+		var t: Dictionary = l[i]
+		var b := Tema.dugme(str(t.ad), func(): mac_baslat("serbest", {"rakip_adi": str(t.ad)}), false, 24)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 70; g.add_child(b)
+	while g and g.get_child_count() < 3:
+		var bos := Control.new(); bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(bos)
+	icerik.add_child(Tema.dugme("← Antrenman", func(): sec("antrenman")))
+
+func _rastgele_mac():
+	var hv: Array = ["gunesli", "bulutlu", "yagmur", "kar"]; var sa: Array = ["gunduz", "aksam", "gece"]
+	mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim), "hava": hv[randi() % hv.size()], "saat": sa[randi() % sa.size()], "rastgele": true})
 
 # ───────── AYARLAR ─────────
 var _ayar_kart: VBoxContainer

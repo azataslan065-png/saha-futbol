@@ -15,6 +15,7 @@ class AgGiris:
 	var birak := {}
 	var cift := {}
 	var toplu := false
+	var kafa := false
 	var skor_yazi := ""
 	func kare_bitti(): bas.clear(); birak.clear()
 

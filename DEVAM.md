@@ -111,7 +111,12 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 8. Transfer: teklif ver, kendi oyuncunu sat/çek
 - [x] 9. Sponsor: 1 forma + 2 stadyum, logo, hedef/prim
       Not: test betiklerinde yeni class_name sınıfı doğrudan yazılmaz (autoload derleme anında yok → sınıf bozuk önbelleğe girer); load() ile çalışma anında. Yeni sınıftan sonra --import şart.
-- [ ] 10. Antrenman modları (eksik 9 mod)
+- [x] 10. Antrenman: 15 mod + serbest/rastgele maç (kontrol eğitimi 7 adım, şut, şut isabeti, serbest vuruş + zıplayan baraj,
+      korner, penaltı, penaltı kurtarma (kaleci kullanıcıda, DAL), kafa (10 orta), savunma, pas, slalom, kapı avı 8, hızlı sürme 45 m,
+      topu koru 20 sn). Test: araclar/antrenman_testi.gd (sanal oyuncu, 15/15 mod biter, betik hatası yok).
+      Yan düzeltmeler: ani dönüş çalımı hiç tetiklenmiyordu (çubuk süzgeci) → son 0,25 sn geçmişi; havadaki topa ŞUT = kafa
+      (düğmede KAFA), kafa kaleye yönlü; kaleci uzanma modeli (penaltı ~%90 kurtarılıyordu); isabetli şut yerçekimini sayar;
+      top dışarıdayken antrenman bekleme döngüsü (önceden _bekle her karede sıfırlanıp takılıyordu); üst yazı–rüzgâr çakışması.
 - [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu
 - [ ] 12. Güvenli alan (çentik)
 - [ ] 13. Fotoğrafçılar, koşu bandı
