@@ -8,6 +8,9 @@ const CUBUK_R := 90.0
 var yon := Vector2.ZERO
 var toplu := true                 # duruma göre etiketler
 var kafa := false                 # top havada ve yakında: ŞUT = kafa vuruşu
+var radar: Array = []             # [[x, z, takım(1/-1), kontrol mü]] dünya konumu; boşsa radar çizilmez
+var radar_top := Vector2.ZERO
+var radar_ayna := false           # misafir ekranı: saha ters
 var etiket_ezme := {}             # ad → etiket (antrenmanda düğmeye özel ad, ör. penaltı kurtarmada DAL)
 var basili := {}                  # ad → bool
 var bas := {}                     # ad → bu karede basıldı (tek seferlik)
@@ -43,13 +46,16 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for d in DUGMELER: basili[d[0]] = false; sure[d[0]] = 0.0
 
+var kenar := Vector4.ZERO         # güvenli alan payları (Tema.guvenli_kenar)
+var _kenar_t := 0.0
 func _merkez(d: Array) -> Vector2:
 	var s := get_viewport_rect().size
-	return s - (d[3] as Vector2)
+	return s - (d[3] as Vector2) - Vector2(kenar.z, kenar.w)
+func _duraklat_yeri() -> Vector2: return Vector2(get_viewport_rect().size.x - 180 - kenar.z, 32 + kenar.y)
 
 func _input(e: InputEvent):
 	if e is InputEventScreenTouch:
-		if e.pressed and e.position.distance_to(Vector2(get_viewport_rect().size.x - 180, 32)) < 36:
+		if e.pressed and e.position.distance_to(_duraklat_yeri()) < 36:
 			duraklat_istendi.emit(); return
 		if e.pressed:
 			for d in DUGMELER:
@@ -93,6 +99,8 @@ func _process(dt):
 			float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 		yon = k.normalized()
 	bilgi_sure = maxf(bilgi_sure - dt, 0.0)
+	_kenar_t -= dt
+	if _kenar_t <= 0.0: _kenar_t = 1.0; kenar = Tema.guvenli_kenar()
 	queue_redraw()
 
 func bilgi(y: String, s := 2.0):
@@ -136,7 +144,8 @@ func _draw():
 			var guc := clampf(sure["sut"] / 0.9, 0.0, 1.0)
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU, 64, Color(0, 0, 0, 0.45), 10.0, true)
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU * guc, 64, Color(1, 0.85 - guc * 0.65, 0.1), 10.0, true)
-	# skorbord
+	# skorbord (sol üst, güvenli alan kadar içeride)
+	draw_set_transform(Vector2(kenar.x, kenar.y))
 	var yazi_g := 300.0               # üst yazı kutusunun genişliği (uzun antrenman yazısında büyür; rüzgâr hapı yanına kayar)
 	if skorbord.is_empty():
 		yazi_g = maxf(300.0, f.get_string_size(skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 24.0)
@@ -151,13 +160,15 @@ func _draw():
 		draw_line(rm - ry * 12, rm + ry * 12, Color(0.6, 0.85, 1.0), 3.0, true)
 		draw_colored_polygon(PackedVector2Array([rm + ry * 16, rm + ry * 6 + ry.orthogonal() * 7, rm + ry * 6 - ry.orthogonal() * 7]), Color(0.6, 0.85, 1.0))
 		draw_string(f, rm + Vector2(24, 7), "%d km/sa" % roundi(ruzgar.length() * 3.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.9))
+	draw_set_transform(Vector2.ZERO)
+	if not radar.is_empty(): _radar_ciz(boy)
 	# duraklat düğmesi
-	var dk := Vector2(boy.x - 180, 32)
+	var dk := _duraklat_yeri()
 	draw_circle(dk, 28, Color(0.03, 0.05, 0.09, 0.6))
 	draw_arc(dk, 28, 0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
 	draw_rect(Rect2(dk + Vector2(-8, -10), Vector2(5, 20)), Color(1, 1, 1))
 	draw_rect(Rect2(dk + Vector2(3, -10), Vector2(5, 20)), Color(1, 1, 1))
-	if not fps_gizli: draw_string(f, Vector2(boy.x - 120, 34), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	if not fps_gizli: draw_string(f, Vector2(boy.x - 120 - kenar.z, 34 + kenar.y), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	if bilgi_sure > 0.0:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		draw_string(f, Vector2((boy.x - g2) * 0.5, boy.y * 0.3), bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, minf(bilgi_sure, 1.0)))
@@ -215,6 +226,29 @@ func _skorbord_ciz(f: Font):
 		elif tur in ["sari", "kirmizi"]: draw_rect(Rect2(ix - Vector2(6, 9), Vector2(12, 18)), Color(1, 0.85, 0.1) if tur == "sari" else Color(0.9, 0.12, 0.12))
 		else: draw_rect(Rect2(ix - Vector2(9, 9), Vector2(18, 18)), Color(0.3, 0.6, 1.0))
 		draw_string(f, Vector2(x + 40, cy + 31), so, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.95))
+
+# Radar (Ayarlar → Radar): alt ortada mini saha; ev kırmızımsı, deplasman mavi, kontrol edilen oyuncu sarı halkalı, top beyaz
+func _radar_ciz(boy: Vector2):
+	var w := 210.0; var h := w * 68.0 / 105.0
+	var o := Vector2((boy.x - w) * 0.5, boy.y - h - 14.0 - kenar.w)
+	var ol := w / 105.0
+	var ay := -1.0 if radar_ayna else 1.0
+	_kutu(Rect2(o - Vector2(6, 6), Vector2(w + 12, h + 12)), Color(0.02, 0.05, 0.03, 0.55), 10)
+	var c := Color(1, 1, 1, 0.35)
+	draw_rect(Rect2(o, Vector2(w, h)), c, false, 1.5)
+	draw_line(o + Vector2(w * 0.5, 0), o + Vector2(w * 0.5, h), c, 1.5)
+	draw_arc(o + Vector2(w, h) * 0.5, 9.15 * ol, 0, TAU, 24, c, 1.5)
+	for s_ in [-1.0, 1.0]:
+		var cx: float = w * 0.5 + s_ * w * 0.5
+		var ceza := Rect2(Vector2(cx - (16.5 * ol if s_ > 0 else 0.0), h * 0.5 - 20.16 * ol), Vector2(16.5 * ol, 40.32 * ol))
+		draw_rect(Rect2(o + ceza.position, ceza.size), c, false, 1.5)
+	var pr := func(x: float, z: float) -> Vector2: return o + Vector2((x * ay + 52.5) * ol, (z * ay + 34.0) * ol)
+	for r in radar:
+		var p: Vector2 = pr.call(float(r[0]), float(r[1]))
+		var renk := Color(1.0, 0.35, 0.3) if int(r[2]) == 1 else Color(0.35, 0.6, 1.0)
+		draw_circle(p, 3.6, renk)
+		if r[3]: draw_arc(p, 6.0, 0, TAU, 16, Color(1, 0.85, 0.1), 2.0, true)
+	draw_circle(pr.call(radar_top.x, radar_top.y), 2.8, Color.WHITE)
 
 func _orta(f: Font, t: String, merkez: Vector2, boy: int, renk: Color):
 	var g := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x

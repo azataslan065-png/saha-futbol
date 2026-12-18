@@ -118,7 +118,9 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
       (düğmede KAFA), kafa kaleye yönlü; kaleci uzanma modeli (penaltı ~%90 kurtarılıyordu); isabetli şut yerçekimini sayar;
       top dışarıdayken antrenman bekleme döngüsü (önceden _bekle her karede sıfırlanıp takılıyordu); üst yazı–rüzgâr çakışması.
 - [ ] 11. Dokunmatik yerleşim düzenleme + oyun kolu
-- [ ] 12. Güvenli alan (çentik)
+- [x] 12. Güvenli alan (çentik): Tema.guvenli_kenar() (DisplayServer safe area → görünüm birimi, 1 sn'de bir; ters yatay),
+      maç HUD'u (skorbord, rüzgâr, duraklat, düğmeler) ve menü kökü içeri çekilir. Ek: Radar (Ayarlar'da vardı, oyunda yoktu)
+      → alt ortada mini saha (antrenmanda gizli, misafirde ters).
 - [ ] 13. Fotoğrafçılar, koşu bandı
 - [ ] 14. Oyuncu görünüm farkları + panel editörü
 - [ ] 15. Rakibi incele, sezon ödülleri, takım stadyumları

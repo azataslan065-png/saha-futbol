@@ -62,9 +62,16 @@ func _process(dt: float):
 	kamera.look_at(Vector3(0, 0, 0))
 	isik.odakla(kamera, Vector3.ZERO)
 
+# güvenli alan: menünün kökü çentik / köşe payları kadar içeri çekilir (arka plan 3B sahne kenara kadar görünür)
+func _guvenli_uygula():
+	if ui == null: return
+	var k := Tema.guvenli_kenar()
+	ui.offset_left = k.x; ui.offset_top = k.y; ui.offset_right = -k.z; ui.offset_bottom = -k.w
 func _ui_kur():
 	var cl := CanvasLayer.new(); add_child(cl)
 	ui = Control.new(); cl.add_child(ui); ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_guvenli_uygula()
+	var gt_z := Timer.new(); gt_z.wait_time = 1.0; gt_z.autostart = true; add_child(gt_z); gt_z.timeout.connect(_guvenli_uygula)
 	# okunurluk geçişi: solda koyu, sağda stadyum görünür
 	var gec := TextureRect.new(); ui.add_child(gec); gec.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var gt := GradientTexture2D.new(); var gr := Gradient.new()

@@ -217,6 +217,7 @@ func _physics_process(dt: float):
 		kontrol = mac.kontrol
 		halka.visible = kontrol != null
 		if kontrol: halka.position = Vector3(kontrol.position.x, 0.02, kontrol.position.z)
+		_radar_guncelle()
 		return
 	mac.adim(dt, dokunmatik)
 	_yarim_t += dt
@@ -229,12 +230,26 @@ func _physics_process(dt: float):
 		o.position = Vector3(clampf(p.x, -57.0, 57.0), 0.0, clampf(p.z, -39.0, 39.0))
 	kontrol = mac.kontrol
 	halka.visible = kontrol != null
+	_radar_guncelle()
 	var p := kontrol.position if kontrol else top.position
 	halka.position = Vector3(p.x, 0.02, p.z)
 	# pas alacak oyuncuda ok
 	var alici: Futbolcu = mac._alici
 	ok.visible = alici != null and mac._takim(alici) == 1
 	if ok.visible: ok.position = alici.position + Vector3(0, 2.35 + sin(Time.get_ticks_msec() * 0.008) * 0.08, 0)
+
+# Radar verisi (Ayarlar → Radar açıksa; antrenmanda gizli)
+func _radar_guncelle():
+	if dokunmatik == null: return
+	if not Ayar.radar or antrenman != null:
+		dokunmatik.radar = []; return
+	var l := []
+	for o in oyuncular:
+		if not o.visible or not o.get_meta("oyunda", true): continue
+		l.append([o.position.x, o.position.z, int(o.get_meta("takim", 1)), o == kontrol])
+	dokunmatik.radar = l
+	dokunmatik.radar_top = Vector2(top.position.x, top.position.z)
+	dokunmatik.radar_ayna = ag_ayna
 
 # Kamera (istem §7.1): yayın kamerası sahanın yanından 16–18 m yükseklikten, topu yumuşak takip eder, hücum yönünde
 # önden boşluk bırakır; top kameraya yakın taç çizgisine gelince geri çekilip yükselir (top ve oyuncular görünür kalır).

@@ -18,6 +18,19 @@ const KIRMIZI := Color(0.92, 0.27, 0.27)
 const MAVI := Color(0.27, 0.55, 1.0)
 
 static var _yazi := {}
+# Güvenli alan (çentik, ekran köşeleri, sistem çubukları): ekranın kullanılamayan kenar payları, görünüm (1280×592
+# tabanlı) birimiyle: x sol, y üst, z sağ, w alt. Masaüstünde/çentiksiz cihazda hepsi 0. Yatayda telefon ters
+# çevrilince çentik öbür yana geçer: çağıranlar bunu ~1 sn'de bir yeniden okur.
+static func guvenli_kenar() -> Vector4:
+	var ga := DisplayServer.get_display_safe_area()
+	var ekran := DisplayServer.screen_get_size()
+	var kok := Engine.get_main_loop() as SceneTree
+	if ga.size.x <= 0 or ga.size.y <= 0 or ekran.x <= 0 or kok == null: return Vector4.ZERO
+	var vp: Vector2 = kok.root.get_visible_rect().size
+	var o := vp.x / float(ekran.x)
+	var k := Vector4(ga.position.x, ga.position.y, ekran.x - ga.end.x, ekran.y - ga.end.y) * o
+	return Vector4(clampf(k.x, 0.0, 90.0), clampf(k.y, 0.0, 60.0), clampf(k.z, 0.0, 90.0), clampf(k.w, 0.0, 60.0))
+
 static func yazi(agirlik := "SemiBold") -> Font:
 	if not _yazi.has(agirlik):
 		var f = load("res://varliklar/yazi/BarlowCondensed-%s.ttf" % agirlik)
