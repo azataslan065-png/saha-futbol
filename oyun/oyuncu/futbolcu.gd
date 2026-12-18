@@ -119,6 +119,19 @@ func eylem(ad: String, hiz_carpani := 1.0):
 	_eylem_anim.animation = ad
 	agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani
+	eylem_toplam = eylem_suresi; _aktif_eylem = ad
+
+var eylem_toplam := 0.0
+var _aktif_eylem := ""
+func eylem_gecen() -> float: return eylem_toplam - eylem_suresi
+# Koşarken pas/şut: vuruştan sonra (0,45 sn) duruş animasyonu sürmez, koşuya yumuşak döner (önceden ~1,5 sn yerinde vuruş
+# pozunda kayıyordu: "koşarken takılma / donma")
+const KOSARAK_KESILIR := ["pas", "sut", "tac"]
+func _eylem_kes_gerekirse(v: float):
+	if eylem_suresi <= 0.0 or not (_aktif_eylem in KOSARAK_KESILIR): return
+	if eylem_gecen() > 0.45 and v > 3.0:
+		agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+		eylem_suresi = 0.0
 
 # Baraj zıplaması: model kısa süre yukarı kalkar (ayak kilidi kapalı), kafa hareketiyle. Fizik konumu yerde kalır.
 func zipla(yuk := 0.42, sure := 0.62):
@@ -359,6 +372,7 @@ func tahmin(hedef: Vector3, t: float) -> Array:
 
 func sur(hedef: Vector3, dt: float):
 	eylem_suresi = maxf(eylem_suresi - dt, 0.0)
+	_eylem_kes_gerekirse(hiz.length())
 	hedef.y = 0.0
 	hedef = hedef.limit_length(AZAMI_HIZ * (0.86 + 0.2 * bilgi.get("hiz", 60) / 99.0) * ZEMIN[zemin][0])
 	var hizlaniyor := hedef.length() > hiz.length()

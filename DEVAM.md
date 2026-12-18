@@ -136,8 +136,9 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] G. Google ile giriş (CI: oyun anahtarı geçişi + şifresiz giriş geçti; kök için kural: oyunAnahtar/$uid yalnız sahibi okur, googleDonus — köke geçişte eklenecek) (ekosistem google-giris.html + oturum kodu ile dönüş; oyun anahtarı ile oyun veritabanı). FCM İPTAL.
 - [ ] Y1. Maç öncesi seremoni (detaylı), devre arası soyunma odasına gidiş / dönüş, maç sonu skora göre tepkiler
 - [ ] Y2. Pozisyon tekrarına geçiş efekti
-- [ ] Y3. Koşarken top kontrolden çıkıp uzaklaşıyor
-- [ ] Y4. Oyuncular koşarken takılıyor / donuyor; kalede gerçek kaleci
+- [x] Y3. Kök neden: sürüş dokunuşu oyuncunun istenen hıza çıkacağını varsayıp topu 10 m/sn itiyordu → en çok oyuncu hızı + 3,5 m/sn (maçta 3 m+ kaçan kare 10 → 0)
+- [~] Y4. Donma kök nedeni: pas/şut animasyonu ~1,5 sn sonuna kadar oynuyor + kullanıcı %35 hıza düşüyordu → vuruştan sonra koşuya döner, yalnız vuruş anı %60. (kaleci kısmı Y5 ile)
+      Ayrıca taç sonsuz döngüsü (Y9 hatası) düzeltildi.
 - [ ] Y5. Şut anında kalecinin yanlış tepkisi; kaleci/oyuncu davranışının bozulduğu durumlar
 - [ ] Y6. Orta hakem + yan hakemler (koşan)
 - [ ] Y7. Lig maçından sonra diğer fikstür maçları izlenebilir ya da elle simüle edilebilir

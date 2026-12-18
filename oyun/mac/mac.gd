@@ -272,7 +272,7 @@ func _kullanici(dt: float, g):
 		return
 	if istek.length() > 0.92 and not g.basili["kos"] and Ayar.kos_cubukla: maks = 7.9   # çubuk sonuna kadar → koş
 	var hedef := istek.normalized() * maks * minf(istek.length() * 1.15, 1.0) if istek.length() > 0.08 else Vector3.ZERO
-	if kontrol.eylem_suresi > 0.0: hedef *= 0.35
+	if kontrol.eylem_suresi > 0.0 and kontrol.eylem_gecen() < 0.4: hedef *= 0.6      # yalnız vuruş anında yavaşlar
 	var gec: Array = _cubuk_gecmis.get(tk, [])
 	gec.append([_oyun_t, istek]); _cubuk_gecmis[tk] = gec
 	while gec.size() > 0 and _oyun_t - float(gec[0][0]) > 0.25: gec.pop_front()
@@ -571,6 +571,9 @@ func _surme(dt: float):
 		var Q: Vector3 = tah[0] + gelecek_yon * L
 		var D := Q - top.position; D.y = 0
 		var u := maxf(D.length() / T + 0.5 * a * T, 0.6)
+		# top oyuncudan en çok 3,5 m/sn hızlı itilir: tahmin oyuncunun hızlanacağını varsayar; hızlanmazsa (dönüş, rakip,
+		# fikir değişimi) top önden kaçıyordu (ör. oyuncu 3,4 m/sn, top 10 m/sn)
+		u = minf(u, maxf(v, 1.0) + 3.5)
 		var beceri: float = clampf(float(o.bilgi.get("hiz", 60)) / 99.0, 0.3, 1.0)
 		var sapma := randfn(0.0, (0.03 + 0.07 * s) * (1.25 - beceri))
 		yeni = (D.normalized() * u).rotated(Vector3.UP, sapma) * randf_range(0.96, 1.04)
