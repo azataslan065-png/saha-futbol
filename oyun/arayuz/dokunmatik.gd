@@ -51,7 +51,7 @@ var _kenar_t := 0.0
 func _merkez(d: Array) -> Vector2:
 	var s := get_viewport_rect().size
 	return s - (d[3] as Vector2) - Vector2(kenar.z, kenar.w)
-func _duraklat_yeri() -> Vector2: return Vector2(get_viewport_rect().size.x - 180 - kenar.z, 32 + kenar.y)
+func _duraklat_yeri() -> Vector2: return Vector2(get_viewport_rect().size.x - 44 - kenar.z, 40 + kenar.y)
 
 func _input(e: InputEvent):
 	if e is InputEventScreenTouch:
@@ -146,20 +146,13 @@ func _draw():
 			draw_arc(m, r + 12, -PI * 0.5, -PI * 0.5 + TAU * guc, 64, Color(1, 0.85 - guc * 0.65, 0.1), 10.0, true)
 	# skorbord (sol üst, güvenli alan kadar içeride)
 	draw_set_transform(Vector2(kenar.x, kenar.y))
-	var yazi_g := 300.0               # üst yazı kutusunun genişliği (uzun antrenman yazısında büyür; rüzgâr hapı yanına kayar)
+	var yazi_g := 300.0               # üst yazı kutusunun genişliği (uzun antrenman yazısında büyür)
 	if skorbord.is_empty():
 		yazi_g = maxf(300.0, f.get_string_size(skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 24.0)
 		draw_rect(Rect2(16, 12, yazi_g, 40), Color(0.05, 0.08, 0.12, 0.75))
 		draw_string(f, Vector2(28, 41), skor_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 1, 1))
 	else:
 		_skorbord_ciz(f)
-	# rüzgâr oku (yön + km/sa): cam hap
-	if ruzgar.length() > 0.3:
-		var rm := Vector2(42, 140) if not skorbord.is_empty() else Vector2(16.0 + yazi_g + 29.0, 32); var ry := ruzgar.normalized()
-		_kutu(Rect2(rm.x - 24, rm.y - 22, 132, 44), Color(0.03, 0.05, 0.09, 0.7), 22)
-		draw_line(rm - ry * 12, rm + ry * 12, Color(0.6, 0.85, 1.0), 3.0, true)
-		draw_colored_polygon(PackedVector2Array([rm + ry * 16, rm + ry * 6 + ry.orthogonal() * 7, rm + ry * 6 - ry.orthogonal() * 7]), Color(0.6, 0.85, 1.0))
-		draw_string(f, rm + Vector2(24, 7), "%d km/sa" % roundi(ruzgar.length() * 3.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.9))
 	draw_set_transform(Vector2.ZERO)
 	if not radar.is_empty(): _radar_ciz(boy)
 	# duraklat düğmesi
@@ -168,7 +161,7 @@ func _draw():
 	draw_arc(dk, 28, 0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
 	draw_rect(Rect2(dk + Vector2(-8, -10), Vector2(5, 20)), Color(1, 1, 1))
 	draw_rect(Rect2(dk + Vector2(3, -10), Vector2(5, 20)), Color(1, 1, 1))
-	if not fps_gizli: draw_string(f, Vector2(boy.x - 120 - kenar.z, 34 + kenar.y), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
+	if not fps_gizli: draw_string(f, Vector2(boy.x - 150 - kenar.z, 46 + kenar.y), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	if bilgi_sure > 0.0:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		draw_string(f, Vector2((boy.x - g2) * 0.5, boy.y * 0.3), bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, minf(bilgi_sure, 1.0)))
