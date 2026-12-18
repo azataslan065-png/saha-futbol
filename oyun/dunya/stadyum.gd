@@ -65,7 +65,11 @@ func kur(ev_renk: Color, dep_renk: Color):
 		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 18):   # çatı direkleri (arka sırada, görüşü kapatmaz)
 			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu).reparent(grup)
 		# LED pano: saha kenarında, sahaya dönük
-		_led(t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0)
+		if y == yanlar[1]:                      # ana tribün: orta çizgi hizasında oyuncu tüneli için boşluk
+			var ll := (L - 16.0 - 5.0) * 0.5
+			for sx in [-1.0, 1.0]: _led(t * Transform3D(Basis(), Vector3(sx * (ll * 0.5 + 2.5), 0.5, 3.6)), ll)
+		else:
+			_led(t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0)
 		# koltuk ve taraftar yerleri
 		for r in SIRA:
 			var dz := -(r * BASAMAK_D + BASAMAK_D * 0.5)
@@ -79,6 +83,7 @@ func kur(ev_renk: Color, dep_renk: Color):
 	_koltuklar(koltuk_yer, ev_renk)
 	_taraftarlar(kisi_yer, ev_renk, dep_renk)
 	_kulubeler()
+	_tunel()
 	_kameralar()
 	_isik_kuleleri(beton)
 	# çevre zemini (tribün altı, stadyum dışı)
@@ -303,6 +308,35 @@ func _kulubeler():
 		_kutu(Transform3D(Basis(), c + Vector3(0, 1.05, 1.5)), Vector3(9.4, 2.1, 0.1), cam).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# teknik alan çizgisi (beyaz kesik çerçeve)
 		_kutu(Transform3D(Basis(), c + Vector3(0, 0.015, -1.3)), Vector3(10.0, 0.01, 0.08), _mat(Color(0.95, 0.95, 0.95), 0.8), false)
+
+# Oyuncu tüneli (Y1 tören): ana tribünün önünde, orta çizgi hizasında açılır-kapanır körüklü tünel; içi karanlık.
+# Ağzı z = 36,8 (oyuncular buradan çıkar), tribüne (z = 41,5) kadar uzanır; LED panoyu üstünden örter.
+func _tunel():
+	var sh := Shader.new()
+	sh.code = """shader_type spatial; render_mode cull_disabled;
+uniform vec3 renk = vec3(0.86, 0.87, 0.9);
+varying vec3 yerel;
+void vertex(){ yerel = VERTEX; }
+void fragment(){
+	float kaburga = smoothstep(0.80, 0.95, abs(fract(yerel.y * 1.6) - 0.5) * 2.0);   // körük kaburgaları
+	vec3 dis = mix(renk, renk * 0.55, kaburga);
+	ALBEDO = FRONT_FACING ? dis : vec3(0.03, 0.03, 0.035);
+	ROUGHNESS = FRONT_FACING ? 0.55 : 1.0;
+}"""
+	var mt := ShaderMaterial.new(); mt.shader = sh
+	var ag := MeshInstance3D.new(); ag.name = "Tunel"
+	var cm := CylinderMesh.new(); cm.top_radius = 1.95; cm.bottom_radius = 1.95; cm.height = 4.9
+	cm.cap_top = false; cm.cap_bottom = false; cm.radial_segments = 28; cm.rings = 8
+	ag.mesh = cm; ag.material_override = mt
+	ag.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.35, 39.25))
+	add_child(ag)
+	# ağız çerçevesi ve tünelin dibindeki kapı (karanlık)
+	_kutu(Transform3D(Basis(), Vector3(0, 1.2, 41.65)), Vector3(3.9, 2.6, 0.1), _mat(Color(0.02, 0.02, 0.025), 1.0), false)
+	var cerceve := _mat(Color(0.75, 0.08, 0.1), 0.5)
+	var hl := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.9; tm.outer_radius = 2.08; tm.rings = 28; tm.ring_segments = 6
+	hl.mesh = tm; hl.material_override = cerceve
+	hl.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.35, 36.8))
+	add_child(hl)
 
 func _kameralar():
 	var siyah := _mat(Color(0.08, 0.08, 0.09), 0.4)

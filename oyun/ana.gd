@@ -78,8 +78,14 @@ func _ready():
 	_durum_bekci()
 	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
-	menu.kapandi.connect(func(): if mac.durum == "devre_arasi": mac.durum_sure = 0.0)
-	mac.olay.connect(func(tur, _v): if tur == "devre_arasi" and not mac.yapay_ev: menu.ac(true))
+	menu.kapandi.connect(func():
+		if toren.asama == "devre_bekle": toren.devre_menusu_kapandi()
+		elif mac.durum == "devre_arasi" and not toren.calisiyor(): mac.durum_sure = 0.0)
+	mac.olay.connect(func(tur, _v):
+		if tur == "devre_arasi" and not mac.yapay_ev:
+			if Toren.uygun(self): toren.devre_arasi()
+			else: menu.ac(true)
+		if tur == "mac_sonu" and Toren.uygun(self): toren.mac_sonu())
 	if Ayar.mac.get("tur", "") == "antrenman":
 		antrenman = Antrenman.new(); antrenman.name = "Antrenman"; add_child(antrenman)
 		antrenman.kur(self, Ayar.mac.get("mod", "serbest_antrenman"))
@@ -94,9 +100,12 @@ func _ready():
 	anlatici = Anlatici.new(); anlatici.name = "Anlatici"; add_child(anlatici); anlatici.kur(self)
 	# yarım kalan maça devam (istem §7.5)
 	if Ayar.mac.get("devam", false) and YarimMac.var_mi(): YarimMac.uygula(self, YarimMac.oku())
+	elif Toren.uygun(self): toren.mac_oncesi()
 	Ayar.mac.erase("devam")
 
 var mac: Mac
+var hakemler: Hakemler
+var toren: Toren
 var tekrar: Tekrar
 var anlatici: Anlatici
 var antrenman: Antrenman
@@ -178,7 +187,7 @@ func ag_bitti():
 
 func _mac_bitti():
 	YarimMac.sil()
-	await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(5.5 if toren and toren.asama == "son" else 2.5).timeout
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
@@ -234,13 +243,18 @@ func _takimlar():
 		ag = AgMac.new(); ag.name = "AgMac"; add_child(ag)
 		ag.kur(self, ag_rol(), str(Ayar.mac.get("ag_mac", "")))
 	Ortak.ekran("maç" if Ayar.mac.get("tur", "") != "antrenman" else "antrenman")
-	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular, top)
+	hakemler = Hakemler.new(); hakemler.name = "Hakemler"; add_child(hakemler); hakemler.kur(self)
+	toren = Toren.new(); toren.name = "Toren"; add_child(toren); toren.kur(self)
+	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular + hakemler.hepsi, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
 	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)
 
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
 	if tekrar.oynuyor: return
+	if hakemler: hakemler.adim(dt)
+	if toren and toren.calisiyor() and toren.asama != "son":
+		toren.adim(dt); return
 	if ag and ag.rol in ["dep", "izle"]:
 		ag.misafir_adim(dt)
 		kontrol = mac.kontrol
@@ -249,6 +263,10 @@ func _physics_process(dt: float):
 		_radar_guncelle()
 		return
 	mac.adim(dt, dokunmatik)
+	if toren and toren.asama == "son":
+		toren.adim(dt)
+		halka.visible = false; ok.visible = false
+		return
 	_yarim_t += dt
 	if _yarim_t > 5.0: _yarim_t = 0.0; YarimMac.kaydet(self)
 	if ag: ag.ev_adim(dt)
@@ -371,7 +389,7 @@ func performans() -> Array:                    # [ortalama FPS, %1 en düşük F
 func _process(_dt: float):
 	if mac and not test_modu and mac.durum == "oyun" and not mac.bekle and not get_tree().paused and kare_sureleri.size() < 40000:
 		kare_sureleri.append(_dt)
-	if mac and not test_modu and not (tekrar and tekrar.oynuyor): _kamera(_dt)
+	if mac and not test_modu and not (tekrar and tekrar.oynuyor) and not (toren and toren.kamera_kontrol): _kamera(_dt)
 	if tekrar and tekrar.oynuyor: golge_odak = Vector3(tekrar.kamera_bak.x, 0, tekrar.kamera_bak.z); _k_ilk = true
 	if stadyum: stadyum.kamera_ayarla(kamera.global_position)
 	isik.odakla(kamera, golge_odak if mac else odak)

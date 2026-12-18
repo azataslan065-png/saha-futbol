@@ -121,6 +121,15 @@ func eylem(ad: String, hiz_carpani := 1.0):
 	eylem_suresi = _kutuphane.get_animation(ad).length / hiz_carpani
 	eylem_toplam = eylem_suresi; _aktif_eylem = ad
 
+# Süren duruş (tören dizilişi, maç sonu üzüntüsü): döngülü klip OneShot katmanında poz_bitir() gelene kadar sürer
+func poz(ad: String, hiz_carpani := 1.0):
+	if not _kutuphane.has_animation(ad): return
+	eylem(ad, hiz_carpani)
+	if _kutuphane.get_animation(ad).loop_mode != Animation.LOOP_NONE: eylem_suresi = 9999.0; eylem_toplam = 9999.0
+func poz_bitir():
+	if eylem_suresi > 0.0: agac.set("parameters/eylem/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	eylem_suresi = 0.0; _aktif_eylem = ""
+
 var eylem_toplam := 0.0
 var _aktif_eylem := ""
 func eylem_gecen() -> float: return eylem_toplam - eylem_suresi

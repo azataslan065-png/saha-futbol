@@ -127,17 +127,27 @@ func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + (1 if devre == 1 else 
 func _yaz(y: String, s := 1.6):
 	if ana.dokunmatik: ana.dokunmatik.bilgi(y, s)
 
-func baslama_vurusu(t: int):
+# Başlama vuruşu dizilişi: oyuncu → yer (tören, devre dönüşü ve başlama vuruşu aynı yerleri kullanır)
+func baslama_yerleri(t: int) -> Dictionary:
+	var y := {}
 	for tt in [1, -1]:
 		for i in takim[tt].size():
 			var o: Futbolcu = takim[tt][i]
 			if not _oyunda(o): continue
 			var yer: Vector3 = _dizilis(tt)[i] * Vector3(hy(tt), 1, hy(tt))
 			yer.x = clampf(yer.x, -52.0, -1.0) if hy(tt) > 0 else clampf(yer.x, 1.0, 52.0)
-			o.position = yer; o.hiz = Vector3.ZERO
-			o.rotation.y = PI / 2 if hy(tt) > 0 else -PI / 2
+			y[o] = yer
 	var b: Futbolcu = _aktif(t)[_aktif(t).size() - 1]
-	b.position = Vector3(-0.6 * hy(t), 0, 0.3)
+	y[b] = Vector3(-0.6 * hy(t), 0, 0.3)
+	return y
+
+func baslama_vurusu(t: int):
+	var yerler := baslama_yerleri(t)
+	for o in yerler:
+		o.position = yerler[o]; o.hiz = Vector3.ZERO
+		o.rotation.y = PI / 2 if hy(_takim(o)) > 0 else -PI / 2
+		o.poz_bitir()
+	var b: Futbolcu = _aktif(t)[_aktif(t).size() - 1]
 	top.position = Vector3(0, Top.R, 0); top.vur(Vector3.ZERO)
 	surucu = null
 	if t == 1 and not yapay_ev: kontrol = b
@@ -155,7 +165,7 @@ func adim(dt: float, giris):
 			durum_sure -= dt; _olu_sure += dt
 			if durum_sure <= 0.0: baslama_vurusu(-_gol_atan)
 		"devre_arasi":
-			durum_sure -= dt
+			if not (ana.get("toren") and ana.toren.calisiyor()): durum_sure -= dt   # soyunma odasına gidiş / dönüş sürerken bekler
 			if durum_sure <= 0.0:
 				devre = 2; sure = 0.0; _olu_sure = 0.0
 				baslama_vurusu(-1)
@@ -706,6 +716,8 @@ func _bekleyen_vuruslar(dt: float):
 	for o in _bekleyen_vurus.keys():
 		var b: Array = _bekleyen_vurus[o]
 		b[0] -= dt
+		if b[3] == "tac" and b[0] > 0.0:          # taç: bırakış anına kadar top atanın ellerinde, baş üstünde (önceden düşüyordu)
+			top.position = Vector3(o.position.x, 2.05, signf(o.position.z) * minf(absf(o.position.z), Ayar.SAHA_Z - 0.2)); top.vur(Vector3.ZERO)
 		if b[0] <= 0.0:
 			var tm := Vector2(top.position.x - o.position.x, top.position.z - o.position.z).length()
 			if b[3] in ["pas", "sut"] and tm >= 1.8 and tm < 2.6 and top.position.y < 0.6:

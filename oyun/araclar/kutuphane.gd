@@ -44,6 +44,26 @@ const DONGU := ["bekle", "jog", "geri_yuru", "geri_jog", "yan_sol_yuru", "yan_sa
 	"yuru", "kos", "depar"]
 # UAL'dan aktarılanlar
 const UAL_KLIP := {"yuru": "Walk", "kos": "Jog_Fwd", "depar": "Sprint"}   # Mixamo Walking / Fast Run / Sprint gelince yalnız depar UAL'dan (Mixamo Sprint yavaş: 4,4 m/s)
+# Tören ve maç sonu tepkileri (UAL1/UAL2, CC0): [kaynak, klip, döngü]
+const UAL_EK := {
+	"kollar_bagli": ["res://varliklar/anim/ual2.glb", "Idle_FoldArms", true],     # dizilişte / hakem beklerken
+	"comel": ["res://varliklar/anim/ual1.glb", "Crouch_Idle", true],             # yenilgi: çömelip başını eğer
+	"hayir": ["res://varliklar/anim/ual2.glb", "Idle_No", false],                # yenilgi / kaçan fırsat: başını sallar
+	"zipla": ["res://varliklar/anim/ual1.glb", "Jump", false],                   # galibiyet sevinci
+	"konus": ["res://varliklar/anim/ual1.glb", "Idle_Talking", true],            # beraberlik: el sıkışma / konuşma
+	"evet": ["res://varliklar/anim/ual2.glb", "Yes", false],
+}
+
+# UAL2 (Unreal adlandırması) kemik eşlemesi
+static func esleme_ue() -> Dictionary:
+	var m := {"pelvis": "Hips", "spine_01": "Spine", "spine_02": "Spine1", "spine_03": "Spine2", "neck_01": "Neck", "Head": "Head"}
+	for y in [["l", "Left"], ["r", "Right"]]:
+		var a: String = y[0]; var b: String = y[1]
+		m["clavicle_" + a] = b + "Shoulder"; m["upperarm_" + a] = b + "Arm"; m["lowerarm_" + a] = b + "ForeArm"; m["hand_" + a] = b + "Hand"
+		m["thigh_" + a] = b + "UpLeg"; m["calf_" + a] = b + "Leg"; m["foot_" + a] = b + "Foot"; m["ball_" + a] = b + "ToeBase"
+		for p in [["index", "Index"], ["middle", "Middle"], ["ring", "Ring"], ["pinky", "Pinky"], ["thumb", "Thumb"]]:
+			for i in 3: m["%s_%02d_%s" % [p[0], i + 1, a]] = "%sHand%s%d" % [b, p[1], i + 1]
+	return m
 
 static func esleme() -> Dictionary:
 	var m := {"DEF-hips": "Hips", "DEF-spine.001": "Spine", "DEF-spine.002": "Spine1", "DEF-spine.003": "Spine2",
@@ -73,62 +93,27 @@ func _initialize():
 		kut.add_animation(ad, a)
 		n.free()
 	print("mixamo: ", kut.get_animation_list().size(), " klip")
-	# 2) UAL → Mixamo aktarımı
-	var kaynak: Node3D = load(UAL).instantiate(); root.add_child(kaynak)
+	# 2) UAL → Mixamo aktarımı (UAL1 ileri hareket + tören/tepki klipleri)
 	var hedef: Node3D = load(MODEL).instantiate(); root.add_child(hedef)
 	await process_frame
-	var ks: Skeleton3D = kaynak.find_children("*", "Skeleton3D", true, false)[0]
-	var kap: AnimationPlayer = kaynak.find_children("*", "AnimationPlayer", true, false)[0]
 	var hs: Skeleton3D = hedef.find_children("*", "Skeleton3D", true, false)[0]
 	hs.reset_bone_poses()
-	var es := esleme(); var ki := {}; var hi := {}
-	for k in es:
-		var a := ks.find_bone(k); var b := hs.find_bone(P + es[k])
-		if a >= 0 and b >= 0: ki[k] = a; hi[k] = b
-		else: print("eşlenemedi: ", k)
-	kap.play("A_TPose"); kap.seek(0.0, true)
-	var k_ref := {}
-	for k in ki: k_ref[k] = ks.get_bone_global_pose(ki[k]).basis.get_rotation_quaternion()
-	var h_ref := {}
-	for k in hi: h_ref[k] = hs.get_bone_global_rest(hi[k]).basis.get_rotation_quaternion()
-	var oran := hs.get_bone_global_rest(hi["DEF-hips"]).origin.y / ks.get_bone_global_pose(ki["DEF-hips"]).origin.y
-	var ters := {}
-	for k in hi: ters[hi[k]] = k
 	var yol := str(hedef.get_path_to(hs))
-	for ad in UAL_KLIP:
-		var ka := kap.get_animation(UAL_KLIP[ad])
-		var n := int(ceil(ka.length * 30.0))
-		var yeni := Animation.new(); yeni.length = ka.length; yeni.loop_mode = Animation.LOOP_LINEAR
-		var izler := {}
-		for b in hs.get_bone_count():
-			if ters.has(b):
-				var t := yeni.add_track(Animation.TYPE_ROTATION_3D); yeni.track_set_path(t, yol + ":" + hs.get_bone_name(b)); izler[b] = t
-		var kt := yeni.add_track(Animation.TYPE_POSITION_3D); yeni.track_set_path(kt, yol + ":" + P + "Hips")
-		kap.play(UAL_KLIP[ad])
-		for s in n + 1:
-			var z := minf(ka.length, s / 30.0)
-			kap.seek(z, true)
-			var kur := {}
-			for b in hs.get_bone_count():
-				var e := hs.get_bone_parent(b)
-				var eq: Quaternion = kur[e] if e >= 0 else Quaternion()
-				var g: Quaternion
-				if ters.has(b):
-					var k: String = ters[b]
-					g = (ks.get_bone_global_pose(ki[k]).basis.get_rotation_quaternion() * k_ref[k].inverse() * h_ref[k]).normalized()
-					yeni.rotation_track_insert_key(izler[b], z, (eq.inverse() * g).normalized())
-				else:
-					g = eq * hs.get_bone_rest(b).basis.get_rotation_quaternion()
-				kur[b] = g
-			yeni.position_track_insert_key(kt, z, ks.get_bone_global_pose(ki["DEF-hips"]).origin * oran)
-		kut.add_animation(ad, yeni)
+	var gruplar := {UAL: {}}
+	for ad in UAL_KLIP: gruplar[UAL][ad] = [UAL_KLIP[ad], true]
+	for ad in UAL_EK:
+		var e: Array = UAL_EK[ad]
+		if not gruplar.has(e[0]): gruplar[e[0]] = {}
+		gruplar[e[0]][ad] = [e[1], e[2]]
+	for dosya in gruplar:
+		await _aktar(dosya, gruplar[dosya], hedef, hs, yol, kut)
 	# Zemin düzeltmesi: aktarılan klipte en alçak bilek, modelin dinlenme pozundaki bilek yüksekliğine oturtulur
 	# (iki rig'in bacak oranı farklı; düzeltilmezse ayak zemine gömülür ya da havada kalır).
 	var ap := AnimationPlayer.new(); hedef.add_child(ap); ap.root_node = ap.get_path_to(hedef)
 	ap.add_animation_library("", kut)
 	var lf := hs.find_bone(P + "LeftFoot"); var rf := hs.find_bone(P + "RightFoot")
 	var dinlenme_bilek := hs.get_bone_global_rest(lf).origin.y
-	for ad in UAL_KLIP:
+	for ad in UAL_KLIP.keys() + UAL_EK.keys():
 		var a := kut.get_animation(ad)
 		ap.play(ad)
 		# hem bilek hem parmak (ToeBase) dinlenme yüksekliğinin altına inmesin: en çok gömülen esas alınır
@@ -145,3 +130,52 @@ func _initialize():
 		print("zemin düzeltmesi ", ad, " %+.3f m" % fark)
 	print("toplam ", kut.get_animation_list().size(), " klip; kaydet ", ResourceSaver.save(kut, CIKTI, ResourceSaver.FLAG_COMPRESS))
 	quit()
+
+func _aktar(dosya: String, klipler: Dictionary, hedef: Node3D, hs: Skeleton3D, yol: String, kut: AnimationLibrary):
+	var kaynak: Node3D = load(dosya).instantiate(); root.add_child(kaynak)
+	await process_frame
+	var ks: Skeleton3D = kaynak.find_children("*", "Skeleton3D", true, false)[0]
+	var kap: AnimationPlayer = kaynak.find_children("*", "AnimationPlayer", true, false)[0]
+	var es := esleme() if ks.find_bone("DEF-hips") >= 0 else esleme_ue()
+	var kalca := "DEF-hips" if ks.find_bone("DEF-hips") >= 0 else "pelvis"
+	var ki := {}; var hi := {}
+	for k in es:
+		var a := ks.find_bone(k); var b := hs.find_bone(P + es[k])
+		if a >= 0 and b >= 0: ki[k] = a; hi[k] = b
+		else: print("eşlenemedi: ", k)
+	kap.play("A_TPose"); kap.seek(0.0, true)
+	var k_ref := {}
+	for k in ki: k_ref[k] = ks.get_bone_global_pose(ki[k]).basis.get_rotation_quaternion()
+	var h_ref := {}
+	for k in hi: h_ref[k] = hs.get_bone_global_rest(hi[k]).basis.get_rotation_quaternion()
+	var oran := hs.get_bone_global_rest(hi[kalca]).origin.y / ks.get_bone_global_pose(ki[kalca]).origin.y
+	var ters := {}
+	for k in hi: ters[hi[k]] = k
+	for ad in klipler:
+		var ka := kap.get_animation(klipler[ad][0])
+		var n := int(ceil(ka.length * 30.0))
+		var yeni := Animation.new(); yeni.length = ka.length; yeni.loop_mode = Animation.LOOP_LINEAR if klipler[ad][1] else Animation.LOOP_NONE
+		var izler := {}
+		for b in hs.get_bone_count():
+			if ters.has(b):
+				var t := yeni.add_track(Animation.TYPE_ROTATION_3D); yeni.track_set_path(t, yol + ":" + hs.get_bone_name(b)); izler[b] = t
+		var kt := yeni.add_track(Animation.TYPE_POSITION_3D); yeni.track_set_path(kt, yol + ":" + P + "Hips")
+		kap.play(klipler[ad][0])
+		for s in n + 1:
+			var z := minf(ka.length, s / 30.0)
+			kap.seek(z, true)
+			var kur := {}
+			for b in hs.get_bone_count():
+				var e := hs.get_bone_parent(b)
+				var eq: Quaternion = kur[e] if e >= 0 else Quaternion()
+				var g: Quaternion
+				if ters.has(b):
+					var k: String = ters[b]
+					g = (ks.get_bone_global_pose(ki[k]).basis.get_rotation_quaternion() * k_ref[k].inverse() * h_ref[k]).normalized()
+					yeni.rotation_track_insert_key(izler[b], z, (eq.inverse() * g).normalized())
+				else:
+					g = eq * hs.get_bone_rest(b).basis.get_rotation_quaternion()
+				kur[b] = g
+			yeni.position_track_insert_key(kt, z, ks.get_bone_global_pose(ki[kalca]).origin * oran)
+		kut.add_animation(ad, yeni)
+	kaynak.queue_free()
