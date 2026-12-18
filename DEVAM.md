@@ -122,7 +122,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
       maç HUD'u (skorbord, rüzgâr, duraklat, düğmeler) ve menü kökü içeri çekilir. Ek: Radar (Ayarlar'da vardı, oyunda yoktu)
       → alt ortada mini saha (antrenmanda gizli, misafirde ters).
 - [x] 13. Koşu bandı zaten vardı (şeritli pist). Fotoğrafçılar: kale arkalarında 20 çömelmiş figür (yelek, tabure, tele objektif, monopod), MultiMesh; antrenmanda gizli
-- [ ] 14. Oyuncu görünüm farkları + panel editörü
+- [x] 14. Oyuncu görünümü: 5 ten + 5 saç rengi + kel (addan kalıcı, ağırlıklı), saç gölgelendiricisi (oyuncu/sac.gdshader); test paneli → Oyuncu görünümü listesi (ad/soyad → ten, saç). Boy farkı yok (animasyon adım ölçümleri ölçeğe bağlı, ayak kayar).
 - [ ] 15. Rakibi incele, sezon ödülleri, takım stadyumları
 - [ ] 16. Arkadaş listesi/istek/durum, oda kodu, duraklattı yansıması, turnuva
 - [ ] 17. Animasyon: yerinde dönüş, topla koşu, root motion, şut fazı

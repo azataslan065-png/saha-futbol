@@ -119,8 +119,55 @@ var _sirt: Decal
 var _bant: MeshInstance3D
 
 # Sırtta numara ve soyadı (Decal, sırt kemiğine bağlı); kaptan bandı (sol kol).
+# Görünüm (istem: oyuncular birbirinin aynısı olmasın): ten tonu ve saç rengi/kel. Admin Paneli → SAHA FUTBOL → Oyuncu
+# görünümü listesinde adı geçen oyuncu oradaki değeri alır; diğerleri adından türetilen kalıcı bir seçim (her maçta aynı).
+const TENLER := [Color(1.0, 1.0, 1.0), Color(0.93, 0.82, 0.72), Color(0.78, 0.62, 0.5), Color(0.56, 0.41, 0.31), Color(0.38, 0.27, 0.2)]
+const SACLAR := [Color(0.07, 0.06, 0.055), Color(0.2, 0.12, 0.07), Color(0.36, 0.25, 0.15), Color(0.78, 0.62, 0.36), Color(0.5, 0.2, 0.08)]
+const TEN_AGIRLIK := [0.34, 0.34, 0.18, 0.08, 0.06]
+const SAC_AGIRLIK := [0.44, 0.28, 0.12, 0.06, 0.03, 0.07]        # son: kel
+var _ten_mat: StandardMaterial3D
+var _sac_mat: ShaderMaterial
+func gorunum_uygula():
+	var ad := (str(bilgi.get("ad", "")) + " " + str(bilgi.get("soyad", ""))).strip_edges()
+	var h := absi(ad.hash())
+	var ten := _agirlikli(TEN_AGIRLIK, float(h % 1000) / 1000.0)
+	var sac := _agirlikli(SAC_AGIRLIK, float((h / 1000) % 1000) / 1000.0)
+	var l = Ortak.ayar("oyuncu_gorunum", null)
+	if l is Dictionary: l = l.values()
+	if l is Array:
+		var adk := ad.to_lower(); var soy := str(bilgi.get("soyad", "")).to_lower()
+		for x in l:
+			if not (x is Dictionary): continue
+			var hedef := str(x.get("ad", "")).strip_edges().to_lower()
+			if hedef == "" or (hedef != adk and hedef != soy): continue
+			if str(x.get("ten", "")) != "": ten = clampi(int(x.ten), 0, TENLER.size() - 1)
+			if str(x.get("sac", "")) != "": sac = clampi(int(x.sac), 0, SACLAR.size())
+			break
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mad := String(m.name)
+		if mad.ends_with("Body"):
+			if _ten_mat == null:
+				_ten_mat = (m.mesh.surface_get_material(0) as StandardMaterial3D).duplicate(); m.material_override = _ten_mat
+			_ten_mat.albedo_color = TENLER[ten]
+		elif mad.ends_with("Hair"):
+			m.visible = sac < SACLAR.size()
+			if sac < SACLAR.size():
+				if _sac_mat == null:
+					_sac_mat = ShaderMaterial.new(); _sac_mat.shader = load("res://oyuncu/sac.gdshader")
+					_sac_mat.set_shader_parameter("doku", (m.mesh.surface_get_material(0) as StandardMaterial3D).albedo_texture)
+					m.material_override = _sac_mat
+				_sac_mat.set_shader_parameter("renk", SACLAR[sac])
+
+static func _agirlikli(w: Array, r: float) -> int:
+	var t := 0.0
+	for i in w.size():
+		t += float(w[i])
+		if r < t: return i
+	return w.size() - 1
+
 func kimlik(kayit: Dictionary, yazi_rengi: Color):
 	bilgi = kayit
+	gorunum_uygula()
 	if _sirt == null:
 		var bag := BoneAttachment3D.new(); bag.bone_name = P + "Spine2"
 		iskelet.add_child(bag)

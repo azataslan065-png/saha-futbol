@@ -1,5 +1,5 @@
 {
- "surum": 4,
+ "surum": 5,
  "bolumler": [
   {
    "baslik": "Lig",
@@ -507,6 +507,88 @@
        "tur": "sayi",
        "min": 0,
        "max": 10000000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "baslik": "Oyuncu görünümü",
+   "alanlar": [
+    {
+     "anahtar": "oyuncu_gorunum",
+     "ad": "Oyuncuya özel görünüm",
+     "tur": "liste",
+     "ekle": "Oyuncu ekle",
+     "en_cok": 200,
+     "aciklama": "Oyuncular adlarına göre kendiliğinden farklı ten ve saç alır. Burada adı (ya da soyadı) yazılan oyuncu seçilen görünümü alır; değişiklik sonraki maçta görünür.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Oyuncu adı ya da soyadı",
+       "tur": "metin",
+       "zorunlu": true,
+       "ipucu": "Kurt"
+      },
+      {
+       "anahtar": "ten",
+       "ad": "Ten",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "0",
+         "Açık"
+        ],
+        [
+         "1",
+         "Buğday"
+        ],
+        [
+         "2",
+         "Esmer"
+        ],
+        [
+         "3",
+         "Koyu"
+        ],
+        [
+         "4",
+         "Çok koyu"
+        ]
+       ],
+       "varsayilan": "1"
+      },
+      {
+       "anahtar": "sac",
+       "ad": "Saç",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "0",
+         "Siyah"
+        ],
+        [
+         "1",
+         "Koyu kahve"
+        ],
+        [
+         "2",
+         "Kumral"
+        ],
+        [
+         "3",
+         "Sarı"
+        ],
+        [
+         "4",
+         "Kızıl"
+        ],
+        [
+         "5",
+         "Kel"
+        ]
+       ],
+       "varsayilan": "0"
       }
      ]
     }
