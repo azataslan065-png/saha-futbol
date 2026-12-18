@@ -252,8 +252,51 @@ func _kameralar():
 			Vector3(-25, 0, Z + 3.2), Vector3(25, 0, Z + 3.2)]:
 		_kutu(Transform3D(Basis(), p + Vector3(0, 0.6, 0)), Vector3(0.08, 1.2, 0.08), siyah)                  # sehpa
 		_kutu(Transform3D(Basis(), p + Vector3(0, 1.3, 0)), Vector3(0.35, 0.3, 0.55), siyah)                  # kamera
-		# fotoğrafçı (oturan, alçak)
-		_kutu(Transform3D(Basis(), p + Vector3(0.8 * signf(-p.x if absf(p.x) > X else 1.0), 0.45, 0.6)), Vector3(0.4, 0.9, 0.4), _mat(Color(0.15, 0.2, 0.3), 0.8))
+	_fotografcilar()
+
+# Fotoğrafçılar: iki kale arkasında, reklam panolarının önünde taburede çömelmiş, turuncu/sarı yelekli, uzun objektifi
+# sahaya dönük (tek ağ, MultiMesh). Kale ağzının arkası boş bırakılır (kale vuruşu / kamera görüşü).
+func _fotografcilar():
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ten := Color(0.78, 0.6, 0.47); var koyu := Color(0.1, 0.11, 0.13); var pant := Color(0.18, 0.2, 0.26)
+	var yelek := Color(1.0, 0.5, 0.08)
+	_kutu_renk(st, Vector3(0, 0.2, -0.05), Vector3(0.34, 0.4, 0.34), Color(0.25, 0.25, 0.27))     # tabure
+	_kutu_renk(st, Vector3(0, 0.72, -0.08), Vector3(0.44, 0.56, 0.28), yelek)                    # gövde + yelek
+	_kutu_renk(st, Vector3(0, 0.72, -0.08), Vector3(0.46, 0.2, 0.3), koyu)                       # yelek bandı
+	_kutu_renk(st, Vector3(0, 1.13, -0.04), Vector3(0.2, 0.24, 0.22), ten)                       # baş
+	_kutu_renk(st, Vector3(0, 1.27, -0.06), Vector3(0.22, 0.07, 0.24), koyu)                     # şapka
+	for sx in [-1.0, 1.0]:
+		_kutu_renk(st, Vector3(sx * 0.12, 0.42, 0.14), Vector3(0.16, 0.14, 0.44), pant)            # uyluk (ileri)
+		_kutu_renk(st, Vector3(sx * 0.12, 0.2, 0.33), Vector3(0.14, 0.4, 0.14), pant)              # baldır
+		_kutu_renk(st, Vector3(sx * 0.12, 0.03, 0.38), Vector3(0.14, 0.07, 0.24), koyu)            # ayakkabı
+		_kutu_renk(st, Vector3(sx * 0.16, 0.92, 0.12), Vector3(0.1, 0.1, 0.36), yelek)             # kol (kameraya)
+	_kutu_renk(st, Vector3(0, 1.1, 0.2), Vector3(0.18, 0.15, 0.14), koyu)                        # gövde (kamera)
+	_kutu_renk(st, Vector3(0, 1.09, 0.48), Vector3(0.11, 0.11, 0.44), Color(0.85, 0.85, 0.82))   # beyaz tele objektif
+	_kutu_renk(st, Vector3(0, 0.62, 0.62), Vector3(0.03, 0.9, 0.03), koyu)                       # monopod
+	st.generate_normals()
+	var yerler := []
+	for sx in [-1.0, 1.0]:
+		for z in [-26.0, -21.0, -16.5, -12.0, -8.0, 8.0, 12.5, 17.0, 21.5, 26.0]:
+			var p := Vector3(sx * (X + 1.6), 0, z + randf_range(-0.8, 0.8))
+			var bak := Vector3(-sx, 0, -z * 0.02)
+			yerler.append(Transform3D(Basis.looking_at(bak, Vector3.UP, true), p))
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit(); mm.instance_count = yerler.size()
+	for i in yerler.size(): mm.set_instance_transform(i, yerler[i])
+	var mi := MultiMeshInstance3D.new(); mi.name = "Fotografcilar"; mi.multimesh = mm
+	var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; mt.roughness = 0.85
+	mi.material_override = mt
+	add_child(mi)
+
+func _kutu_renk(st: SurfaceTool, c: Vector3, s: Vector3, renk: Color):
+	var h := s * 0.5
+	for y in [[Vector3.UP, Vector3.RIGHT, Vector3.BACK], [Vector3.DOWN, Vector3.RIGHT, Vector3.FORWARD],
+			[Vector3.RIGHT, Vector3.FORWARD, Vector3.UP], [Vector3.LEFT, Vector3.BACK, Vector3.UP],
+			[Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.LEFT, Vector3.UP]]:
+		var n: Vector3 = y[0]; var uu: Vector3 = y[1] * h; var vv: Vector3 = y[2] * h
+		var o := c + n * h
+		for q in [o - uu - vv, o + uu - vv, o + uu + vv, o - uu - vv, o + uu + vv, o - uu + vv]:
+			st.set_color(renk); st.add_vertex(q)
 
 # ───────── ışık kuleleri ─────────
 func _isik_kuleleri(mat: Material):
@@ -287,3 +330,4 @@ func _dortgen(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n
 # Antrenman: boş stadyum (taraftarlar gizli)
 func bos():
 	for c in find_children("Taraftar*", "MultiMeshInstance3D", true, false): c.visible = false
+	for c in find_children("Fotografcilar", "MultiMeshInstance3D", true, false): c.visible = false

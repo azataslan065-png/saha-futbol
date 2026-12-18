@@ -121,7 +121,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] 12. Güvenli alan (çentik): Tema.guvenli_kenar() (DisplayServer safe area → görünüm birimi, 1 sn'de bir; ters yatay),
       maç HUD'u (skorbord, rüzgâr, duraklat, düğmeler) ve menü kökü içeri çekilir. Ek: Radar (Ayarlar'da vardı, oyunda yoktu)
       → alt ortada mini saha (antrenmanda gizli, misafirde ters).
-- [ ] 13. Fotoğrafçılar, koşu bandı
+- [x] 13. Koşu bandı zaten vardı (şeritli pist). Fotoğrafçılar: kale arkalarında 20 çömelmiş figür (yelek, tabure, tele objektif, monopod), MultiMesh; antrenmanda gizli
 - [ ] 14. Oyuncu görünüm farkları + panel editörü
 - [ ] 15. Rakibi incele, sezon ödülleri, takım stadyumları
 - [ ] 16. Arkadaş listesi/istek/durum, oda kodu, duraklattı yansıması, turnuva
