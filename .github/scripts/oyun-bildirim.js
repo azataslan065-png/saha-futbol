@@ -10,10 +10,18 @@ const ORTAK_DB = 'https://superlig-208e3-default-rtdb.europe-west1.firebasedatab
 const OYUN_DB = 'https://saha-futbol-test-default-rtdb.europe-west1.firebasedatabase.app';
 const YOL = 'test/uygulamaBildirim/saha-futbol';
 const KONU = 'hepsi';
+// gizli değer bazen satır sonları bozulmuş yapıştırılır: özel anahtar gövdesi yeniden düzenlenir (um-bildirim.js ile aynı)
 function anahtar(){
-  const t = process.env.SA || '';
+  let t = process.env.SA || '';
   try{ return JSON.parse(t); }catch(e){}
-  return JSON.parse(t.replace(/\r\n|\r|\n/g, '\\n'));
+  const govde = (t.match(/-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/) || [])[1];
+  let duz = t.replace(/\r\n|\r|\n/g, '');
+  if(govde != null){
+    const b64 = govde.replace(/\\n/g, '').replace(/[^A-Za-z0-9+\/=]/g, '');
+    const pem = '-----BEGIN PRIVATE KEY-----\\n' + b64.match(/.{1,64}/g).join('\\n') + '\\n-----END PRIVATE KEY-----\\n';
+    duz = duz.replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----(\\n)*/, pem);
+  }
+  return JSON.parse(duz);
 }
 async function jsonPost(url, govde, tur){
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': tur || 'application/json' }, body: tur ? govde : JSON.stringify(govde) });

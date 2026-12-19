@@ -77,7 +77,8 @@ jobs:
         run: |
           set -e
           pip install --quiet google-auth >/dev/null 2>&1
-          python3 oyun/android_ek/gs_al.py saha-futbol-test com.azat.sahafutbol.test /tmp/google-services.json
+          python3 .github/scripts/anahtar_onar.py /tmp/sa.json
+          SA="$(cat /tmp/sa.json)" python3 oyun/android_ek/gs_al.py saha-futbol-test com.azat.sahafutbol.test /tmp/google-services.json
           cd oyun
           rm -rf android && mkdir -p android/build
           unzip -q "$HOME/.local/share/godot/export_templates/$GODOT_SABLON/android_source.zip" -d android/build
@@ -92,6 +93,7 @@ jobs:
           open(p, 'w').write(s)
           PY
           grep -n "use_gradle_build" export_presets.cfg | head -2
+          rm -f /tmp/sa.json /tmp/google-services.json
       - name: Derle
         run: |
           cd oyun

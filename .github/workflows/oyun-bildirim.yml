@@ -26,5 +26,7 @@ jobs:
         env:
           SA: ${{ secrets.FIREBASE_HIZMET }}
         run: |
+          python3 .github/scripts/anahtar_onar.py "$RUNNER_TEMP/sa.json"
           cd "$RUNNER_TEMP" && npm i --silent firebase-admin@12 >/dev/null 2>&1
-          NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/.github/scripts/oyun-bildirim.js"
+          SA="$(cat "$RUNNER_TEMP/sa.json")" NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/.github/scripts/oyun-bildirim.js"
+          rm -f "$RUNNER_TEMP/sa.json"
