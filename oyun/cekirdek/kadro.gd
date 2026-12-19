@@ -25,6 +25,8 @@ static func olustur(tohum: int, guc := 57) -> Array:
 # Takımın kadrosu (Y8): hazır takımlar oyuna kayıtlı kadrolarıyla (LigVerisi); bilinmeyen takım (arkadaş maçı vb.)
 # adından türeyen kalıcı kadroyla. Bütün adlar kayıtlı havuzdan gelir.
 static func takim_kadrosu(ad: String, guc := 57) -> Array:
+	var es = Engine.get_main_loop().root.get_node("Ayar").profil.get("eski_takimlar", {})
+	if es is Dictionary and es.has(ad): return (es[ad].get("kadro", []) as Array).duplicate(true)    # kariyer: eski kulüp
 	var k := LigVerisi.kadro(ad)
 	return k if k.size() >= 18 else olustur(19 + absi(ad.hash()) % 100000, guc)
 

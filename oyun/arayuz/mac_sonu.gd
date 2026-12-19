@@ -93,6 +93,15 @@ func goster(a: Node3D):
 	if Ayar.mac.get("tur", "") == "avrupa": _avrupa_isle(m)
 	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
 	if Ayar.mac.has("arkadas_ligi") and ana.ag_rol() == "ev": _arkadas_ligi_isle(v, m)
+	# teknik direktör kariyeri: yönetim güveni (resmî maçlar)
+	var tr_: String = str(Ayar.mac.get("tur", ""))
+	if tr_ in ["lig", "kupa", "avrupa"] and ana.ag == null and not ana.izleme() and m.kullanici_kadrosu:
+		var p_ := 3 if m.skor[1] > m.skor[-1] else (1 if m.skor[1] == m.skor[-1] else 0)
+		var elendi := false
+		if tr_ == "kupa" or (tr_ == "avrupa" and bool(Ayar.mac.get("eleme", false))):
+			var kazandi: bool = m.skor[1] > m.skor[-1] or (m.skor[1] == m.skor[-1] and m.penalti.size() == 2 and m.penalti[0] > m.penalti[1])
+			elendi = not kazandi; p_ = 3 if kazandi else 0
+		for n in Kariyer.mac_sonu(tr_, p_, elendi): v.add_child(Tema.etiket(n, 20, Tema.KIRMIZI if Kariyer.kovuldu() else Tema.SOLUK, true))
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
 		for n in Kadro.mac_sonu_isle(m.kadro_olaylari()):

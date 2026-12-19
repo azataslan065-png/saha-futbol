@@ -9,12 +9,18 @@ static var _onbellek := []
 static var _onbellek_anahtar := ""
 static func liste() -> Array:
 	var k := kullanici_takimi()
-	var anahtar := JSON.stringify(k)
+	var ayar = Engine.get_main_loop().root.get_node_or_null("Ayar") if Engine.get_main_loop() else null
+	var eskiler: Dictionary = ayar.profil.get("eski_takimlar", {}) if ayar else {}
+	var anahtar := JSON.stringify(k) + str(eskiler.keys())
 	if anahtar == _onbellek_anahtar and not _onbellek.is_empty(): return _onbellek
 	var l := []
 	if not k.is_empty(): l.append(k)
 	for x in LigVerisi.tum_takimlar():
 		if k.is_empty() or x.ad != k.ad: l.append(_duzelt(x))
+	for ad in eskiler:                                     # kariyer: kullanıcının eski kulüpleri yapay zekâ takımı olarak
+		if k.is_empty() or ad != k.ad:
+			var b: Dictionary = (eskiler[ad].get("bilgi", {}) as Dictionary).duplicate(); b["ad"] = ad
+			l.append(_duzelt(b))
 	_onbellek = l; _onbellek_anahtar = anahtar
 	return l
 
