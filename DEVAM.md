@@ -180,8 +180,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y1 Açılış: Godot açılış ekranı kapalı, Azat GAMES videosu (ogv) ilk sahne
 - [x] Y2 Giriş ekranına "Godot Game Engine 4.6" logosu
 - [x] Y3 Gol videosu galeriye inmiyor → kaldır (doğrulanamıyor)
-- [ ] Y4 Yapay zekâ duran topu çabuk kullanıyor → bekleme
-- [ ] Y5 Top koşu temposuna göre kontrolden çıkabilsin
+- [x] Y4 Yapay zekâ duran topu çabuk kullanıyor → bekleme
+- [x] Y5 Top koşu temposunda kontrolden çıkmasın (depar dokunuşu kısaltıldı)
 - [ ] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme
 - [ ] Y7 Admin paneli komutları oyunlara ulaşmıyor → denetim ve düzeltme
 - [ ] Y8 (1) Alt lig, düşme/çıkma

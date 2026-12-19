@@ -634,7 +634,7 @@ func _surme(dt: float):
 		# Dokunuş hedefi: oyuncunun T sn sonraki (dinamiğiyle simüle edilen) konumunun L m önü. Düz koşuda
 		# T = √(2(L−on)/a) seçilince top o anda oyuncuyla aynı hızdadır (tepe noktası) ve sonra oyuncu ona yetişir.
 		var s := smoothstep(1.5, 8.0, v)
-		var L := lerpf(0.8, 1.6, s)
+		var L := lerpf(0.8, 1.25, s)                             # depar dokunuşu kısaltıldı: top kontrolden çıkmasın
 		var istek_v: Vector3 = ist if ist.length() > 0.3 else vv
 		var a: float = Top.ZEMIN[top.zemin][1] + 0.015 * v * v
 		var T := clampf(sqrt(2.0 * maxf(L - on, 0.15) / a), 0.35, 1.1)
@@ -645,7 +645,7 @@ func _surme(dt: float):
 		var u := maxf(D.length() / T + 0.5 * a * T, 0.6)
 		# top oyuncudan en çok 3,5 m/sn hızlı itilir: tahmin oyuncunun hızlanacağını varsayar; hızlanmazsa (dönüş, rakip,
 		# fikir değişimi) top önden kaçıyordu (ör. oyuncu 3,4 m/sn, top 10 m/sn)
-		u = minf(u, maxf(v, 1.0) + 3.5)
+		u = minf(u, maxf(v, 1.0) + lerpf(3.0, 1.8, s))           # depar hızında fark küçük: top önden kaçmaz
 		var beceri: float = clampf(float(o.bilgi.get("hiz", 60)) / 99.0, 0.3, 1.0)
 		var sapma := randfn(0.0, (0.03 + 0.07 * s) * (1.25 - beceri))
 		yeni = (D.normalized() * u).rotated(Vector3.UP, sapma) * randf_range(0.96, 1.04)
@@ -1437,10 +1437,19 @@ func _duran_top(dt: float, g):
 		top.position = Vector3(v.position.x, 2.05, signf(v.position.z) * (Ayar.SAHA_Z - 0.2)); top.vur(Vector3.ZERO)
 	var insan: bool = not yapay_ev and (v == kontrol or (v == kontrol_dep and uzak_giris != null))
 	if insan and duran.sure > 12.0: insan = false                # oyuncu duran topu kullanmazsa yapay zekâ kullanır
-	if duran.tur == "baslama" and duran.sure > 0.9 and not insan:
+	if duran.tur == "baslama" and duran.sure > 1.6 and not insan:
 		_duran_bitir(); _pas(v, Vector3(-hy(duran.takim), 0, randf_range(-0.6, 0.6)), "yer"); return
 	if insan: return                                       # kullanıcı tuşla vuracak (_duran_kullanici)
-	if duran.sure < 1.4: return
+	# yapay zekâ duran topu hemen kullanmaz: türe göre gerçekçi bekleme (yerleşme, baraj, düdük); önde olan takım
+	# maçın sonlarında biraz daha oyalanır
+	if not duran.has("ai_bekle"):
+		var ab: float = {"tac": randf_range(2.4, 3.6), "kale": randf_range(3.0, 4.6), "korner": randf_range(3.6, 5.2),
+			"penalti": randf_range(2.8, 4.0), "serbest": randf_range(3.4, 5.0)}.get(str(duran.tur), 2.5)
+		if duran.tur == "serbest" and is_instance_valid(v) and v.position.distance_to(_kale(duran.takim)) < 28.0: ab += randf_range(1.2, 2.2)
+		if dakika() > 75 and skor[duran.takim] > skor[-duran.takim]: ab += randf_range(1.0, 2.5)
+		if yapay_ev and not ana.izleme(): ab *= 0.35        # simülasyon hızı (izlemede gerçek süre)
+		duran["ai_bekle"] = ab
+	if duran.sure < float(duran.ai_bekle): return
 	# yapay zekâ kararları
 	var t: int = duran.takim
 	match duran.tur:
