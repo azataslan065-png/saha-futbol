@@ -261,6 +261,7 @@ func _gol_videosu(kl: Dictionary):
 	ana.tekrar.oynat(kl.kareler, [["yayin", 1.0]], "VİDEO", "%d' GOL" % int(kl.dakika))
 	await get_tree().process_frame
 	var n := 0
+	var bas_ms := Time.get_ticks_msec()
 	while ana.tekrar.oynuyor and yakala[0]:
 		ana.tekrar.gecis.gec_goster(false)
 		await RenderingServer.frame_post_draw
@@ -271,6 +272,8 @@ func _gol_videosu(kl: Dictionary):
 			kareler.append(im)
 		n += 1
 	cl.queue_free()
+	# kare süresi gerçek oynatma hızından (telefon yavaş çizse de video gerçek hızda oynar)
+	var gecikme := clampi(roundi(float(Time.get_ticks_msec() - bas_ms) / maxf(kareler.size(), 1.0) / 10.0), 4, 20)
 	# kodlama: arka planda
 	var pcl := CanvasLayer.new(); pcl.layer = 30; get_parent().add_child(pcl)
 	var pk := PanelContainer.new(); pk.add_theme_stylebox_override("panel", Tema.kutu_stil(Tema.PANEL, 16)); pcl.add_child(pk)
@@ -281,7 +284,7 @@ func _gol_videosu(kl: Dictionary):
 	pk.position = (get_viewport().get_visible_rect().size - Vector2(520, 130)) * 0.5
 	_video_ilerleme = 0.0
 	var sonuc := [PackedByteArray()]
-	var gorev := WorkerThreadPool.add_task(func(): sonuc[0] = GifYazici.yaz(kareler, 7, func(x): _video_ilerleme = x))
+	var gorev := WorkerThreadPool.add_task(func(): sonuc[0] = GifYazici.yaz(kareler, gecikme, func(x): _video_ilerleme = x))
 	while not WorkerThreadPool.is_task_completed(gorev):
 		pb.value = _video_ilerleme; pl.text = "Gol videosu hazırlanıyor… %%%d" % int(_video_ilerleme * 100.0)
 		await get_tree().create_timer(0.1, true).timeout
