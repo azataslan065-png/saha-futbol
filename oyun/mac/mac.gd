@@ -95,7 +95,12 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			var yr := Color(0.97, 0.97, 0.97) if tt == 1 else Color(1.0, 0.85, 0.1)
 			var pf = Ayar.profil.get("forma_dep") if not Ayar.mac.get("ev_sahibi", true) and Ayar.profil.has("forma_dep") else Ayar.profil.get("forma")
 			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
-			takim[tt][i].kimlik(kadro[i], yr)
+			var kk: Dictionary = kadro[i]
+			if tt == 1 and kullanici_kadrosu and Ayar.profil.has("moral"):     # Z13: basın toplantısından gelen moral ±%4
+				var mf := 1.0 + (clampf(float(Ayar.profil.moral), 0.0, 100.0) - 50.0) / 50.0 * 0.04
+				kk = kk.duplicate()
+				for oz in ["hiz", "sut", "pas"]: if kk.has(oz): kk[oz] = clampi(roundi(float(kk[oz]) * mf), 30, 99)
+			takim[tt][i].kimlik(kk, yr)
 			if tt == 1 and kullanici_kadrosu:
 				var fs: Dictionary = Sponsorluk.aktif().forma
 				if not fs.is_empty():

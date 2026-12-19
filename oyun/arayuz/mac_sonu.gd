@@ -108,9 +108,23 @@ func goster(a: Node3D):
 	var d2 := HBoxContainer.new(); d2.add_theme_constant_override("separation", 12); v.add_child(d2)
 	var bk := Tema.dugme("Sonucu görsel olarak kaydet", func(): _gorsel_kaydet(), false, 22); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bk)
 	var bp := Tema.dugme("Paylaş", func(): _paylas(m), false, 22); bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bp)
+	if ana.ag == null and not ana.izleme() and Ayar.mac.get("tur", "") in ["lig", "kupa", "serbest"]:
+		var bb := Tema.dugme("Basın toplantısı", func(): _basin(), true, 22); bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bb)
+		_basin_dugme = bb
 	if ana.ag != null:
 		var br := Tema.dugme("Rövanş", func(): _rovans(), true, 22); br.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(br)
 	_bilgi = Tema.etiket("", 19, Tema.SOLUK, true); v.add_child(_bilgi)
+
+# Basın toplantısı (Z13): maç sonu ekranı gizlenir, toplantı bitince geri gelir (bir kez)
+var _basin_dugme: Button
+func _basin():
+	var b := BasinToplantisi.new()
+	get_parent().add_child(b)
+	visible = false
+	b.ac(ana)
+	b.bitti.connect(func():
+		visible = true
+		if _basin_dugme: _basin_dugme.disabled = true; _basin_dugme.text = "Basın toplantısı yapıldı")
 
 func _yuzde(s: Dictionary) -> int: return roundi(100.0 * s.pas_isabet / maxi(1, s.pas))
 
