@@ -145,5 +145,5 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [ ] Y8. Kullanıcı kendi takımını kurar/özelleştirir (logo, forma, renk); hazır takımlar kaldırılır, admin takım ekleyemez
 - [x] Y9. Taç elle (top baş üstünde tutulur, PAS kısa / ORTA-ŞUT uzun, ≤14 m/sn, ayakla vuruş yok), taçtan doğrudan gol yok (kale vuruşu/korner), taç/korner/kale vuruşundan ofsayt yok, geri pas kuralı (kaleci arkadaş pasını / taçı elle alamaz). Test: araclar/kural_testi.gd
 - [ ] Y10. Bütün simge/logolar özgün çizim (hazır emoji yok)
-- [ ] Y11. Topa vuruş sesi ve ilgili sesler yeniden (uyumlu)
+- [x] Y11. Topa vuruş sesi ve ilgili sesler yeniden (uyumlu) (araclar/ses_uret.py: şut/pas/kafa vuruşu, dokunuş, sekme, tutuş, direk, ağ, düdük tek/devre/maç sonu, tuş; aynı stadyum yankısı; kameraya uzaklıkla kısılma, ±%5 perde)
 - [x] Y12. Kök neden: kabul edilen sponsor sözleşmesi kopya olarak donuyordu → her okumada panel listesiyle eşitlenir (kapatılan/silinen biter); sponsor varken yöneticinin LED yazıları gösterilmiyordu → birlikte

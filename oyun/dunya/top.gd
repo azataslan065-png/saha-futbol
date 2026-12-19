@@ -38,7 +38,10 @@ func _ready():
 	position.y = R
 
 func vur(v: Vector3, falso := Vector3.ZERO):
-	if v.length() > 6.0 and is_inside_tree() and get_node_or_null("/root/Ses"): get_node("/root/Ses").cal("vurus", clampf(v.length() / 30.0, 0.25, 1.0))
+	# vuruş sesi: yüksekteki top kafa, sert vuruş şut, gerisi pas; güç hızla, uzaklık kameraya göre (Y11)
+	if v.length() > 6.0 and is_inside_tree() and get_node_or_null("/root/Ses"):
+		var ad := "vurus_kafa" if position.y > 1.25 else ("vurus_sut" if v.length() > 21.0 else "vurus_pas")
+		get_node("/root/Ses").cal_konum(ad, clampf(v.length() / 28.0, 0.3, 1.0), position)
 	hiz = v
 	donus = falso
 	sahip = null

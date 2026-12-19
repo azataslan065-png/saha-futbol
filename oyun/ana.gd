@@ -92,11 +92,13 @@ func _ready():
 		antrenman.kur(self, Ayar.mac.get("mod", "serbest_antrenman"))
 	# sesler (§7.7): düdük, direk, ağ, tribün tepkisi
 	mac.olay.connect(func(tur, _v):
-		if tur in ["faul", "ofsayt", "devre_arasi", "mac_sonu", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
+		if tur in ["faul", "ofsayt", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
+		if tur == "devre_arasi": Ses.cal("duduk_devre", 0.9)
+		if tur == "mac_sonu": Ses.cal("duduk_son", 0.9)
 		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_tekrari(_v)
 		if tur == "mac_sonu" and (not mac.yapay_ev or izleme()): _mac_bitti())
-	top.direge_carpti.connect(func(g): Ses.cal("direk", clampf(g / 15.0, 0.2, 1.0)); _tribun_patlama = maxf(_tribun_patlama, 0.6))
-	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal("vurus", clampf(g / 20.0, 0.1, 0.5)))
+	top.direge_carpti.connect(func(g): Ses.cal_konum("direk", clampf(g / 15.0, 0.3, 1.0), top.position); _tribun_patlama = maxf(_tribun_patlama, 0.6))
+	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal_konum("sekme", clampf(g / 14.0, 0.15, 0.6), top.position))
 	# spiker, yorumcu, stat anonsu, taraftar: Ses Kaydı sayfasındaki kayıtlarla (mac/anlatici.gd, cekirdek/anlatim.gd)
 	anlatici = Anlatici.new(); anlatici.name = "Anlatici"; add_child(anlatici); anlatici.kur(self)
 	# yarım kalan maça devam (istem §7.5)

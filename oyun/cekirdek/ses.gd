@@ -1,6 +1,7 @@
 # Ses (autoload "Ses", istem §7.7): efektler, tribün uğultusu, tuş sesi, müzik. Kayıtlı ses dosyası yoksa sessiz geçer
 # (spiker ve yorumcu yalnız kayıtlı gerçek insan sesiyle konuşur). Efektler varliklar/ses/ altındaki kayıtlardan çalınır;
-# kayıt yoksa kısa sentez (düdük, vuruş, direk) üretilir. Kayıtlar ileride Yönetim Paneli'nden gelir.
+# Efektler (Y11) araclar/ses_uret.py ile üretilmiş özgün kayıtlar: vuruş (şut/pas/kafa), dokunuş, sekme, tutuş, direk,
+# ağ, düdük (tek / devre / maç sonu); hepsi aynı açık stadyum yankısıyla. Yönetim Paneli'nden gelen kayıt bunların önüne geçer.
 extends Node
 
 var _oynaticilar: Array[AudioStreamPlayer] = []
@@ -27,14 +28,28 @@ func _ready():
 
 func _acik(tur: String) -> bool: return Ayar.ses.get("tum", true) and Ayar.ses.get(tur, true)
 
-func cal(ad: String, guc := 1.0, tur := "efekt"):
+func cal(ad: String, guc := 1.0, tur := "efekt", perde_oynama := 0.0):
 	if not _acik(tur): return
 	var s: AudioStream = _kayit(ad)
 	if s == null: s = _sentez.get(ad)
 	if s == null: return
-	for p in _oynaticilar:
-		if not p.playing:
-			p.stream = s; p.volume_db = linear_to_db(clampf(guc, 0.05, 1.2)); p.play(); return
+	var p := _bos_oynatici()
+	p.stream = s; p.volume_db = linear_to_db(clampf(guc, 0.02, 1.2))
+	p.pitch_scale = 1.0 + randf_range(-perde_oynama, perde_oynama)      # aynı sesin tekrarı mekanik duyulmasın
+	p.play()
+
+# Sahadaki ses (vuruş, sekme, direk): kameraya uzaklıkla kısılır, yakında daha dolgun; perde ±%5 oynar
+func cal_konum(ad: String, guc: float, konum: Vector3):
+	var c := get_viewport().get_camera_3d()
+	var d := c.global_position.distance_to(konum) if c else 20.0
+	cal(ad, guc / (1.0 + maxf(d - 12.0, 0.0) / 28.0), "efekt", 0.05)
+
+# boşta olan oynatıcı; hepsi doluysa en eski sesi keser (önceden yeni ses hiç çalmıyordu)
+var _sira := 0
+func _bos_oynatici() -> AudioStreamPlayer:
+	for p in _oynaticilar: if not p.playing: return p
+	_sira = (_sira + 1) % _oynaticilar.size()
+	return _oynaticilar[_sira]
 
 func tus(): cal("tus", 0.5, "tus")
 
@@ -52,12 +67,14 @@ func muzik(acik: bool):
 	if s and not _muzik.playing: _muzik.stream = s; _muzik.volume_db = linear_to_db(Ayar.muzik_duzey); _muzik.play()
 
 func _kayit(ad: String) -> AudioStream:
+	# önce Yönetim Paneli'nden indirilen kayıt (yönetici bir sesi değiştirdiyse o çalar), yoksa oyundaki özgün ses.
+	# İndirilen kayıtların biçimi baytlardan tanınır (OGG / MP3 / WAV).
+	if not _yuklu.has(ad): _yuklu[ad] = SesCozucu.dosyadan("user://ses/%s.ogg" % ad)
+	if _yuklu[ad]: return _yuklu[ad]
 	for uz in ["ogg", "mp3", "wav"]:
 		var y := "res://varliklar/ses/%s.%s" % [ad, uz]
 		if ResourceLoader.exists(y): return load(y)
-	# Yönetim Paneli'nden indirilen kayıtlar: biçim baytlardan tanınır (önceden hep OGG sanılıyordu; MP3/WAV adresi çalmıyordu)
-	if not _yuklu.has(ad): _yuklu[ad] = SesCozucu.dosyadan("user://ses/%s.ogg" % ad)
-	return _yuklu[ad]
+	return null
 
 # ── basit sentez (kayıt yokken) ──
 func _ton(parcalar: Array, duzey: float, titresim := false, sonum := 4.0) -> AudioStreamWAV:

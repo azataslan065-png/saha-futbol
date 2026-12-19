@@ -472,6 +472,7 @@ func _al(o: Futbolcu):
 	# kaleci ceza sahasında elle tutar; takım arkadaşının bilerek attığı pası / taçı elle alamaz (geri pas kuralı) → ayakla oynar
 	if _kaleci(o) and absf(top.position.x) > Ayar.SAHA_X - 16.5 and absf(top.position.z) < 20.16 and _kendi_yari(o) and not geri_pas:
 		top.vur(Vector3.ZERO); o.eylem("kl_tut_2", 1.4)       # kaleci elle tutar
+		Ses.cal_konum("tutus", clampf(0.35 + gelen * 0.03, 0.35, 1.0), top.position)
 		kaleci_elde = o
 		ist[_takim(o)]["kurtaris"] += 1 if gelen > 10.0 else 0
 		if gelen > 10.0 and _oyun_t - _son_sut.t < 3.0: _anlat("kurtaris", o)
@@ -590,7 +591,7 @@ func _surme(dt: float):
 	top.hiz = Vector3(yeni.x, 0.0, yeni.z)
 	if top.position.y < Top.R + 0.01: top.hiz.y = 0.0
 	_dokunus_t = 0.0; _surme_yon = ileri; _son_dokunus = 0.0; dokunus_say += 1
-	if o == kontrol or v > 3.0: Ses.cal("vurus", clampf(0.06 + yeni.length() * 0.012, 0.06, 0.16))
+	if o == kontrol or v > 3.0: Ses.cal_konum("dokunus", clampf(0.25 + yeni.length() * 0.04, 0.25, 0.6), top.position)
 
 # Top ayağa yakın değilse ve istenen yön topa doğru değilse oyuncu önce topa (topun 0,25 sn sonraki yerine) gider:
 # PES'teki gibi top uzaktayken yön değiştirilemez, oyuncu topa ulaşıp sonra döner. Böylece kontrol oyuncuda kalır.
@@ -1067,7 +1068,7 @@ func _duran_bitir():
 	durum = "oyun"
 	match duran.get("tur", ""):
 		"baslama":
-			if sure < 1.0: _anlat("ikinci" if devre == 2 else "basla")
+			if sure < 1.0: _anlat("ikinci" if devre == 2 else "basla"); Ses.cal("duduk", 0.8)
 		"korner": _anlat("kornerOnce", duran.vurucu)
 		"serbest": _anlat("serbestOnce", duran.vurucu)
 	_baraj_list = []
