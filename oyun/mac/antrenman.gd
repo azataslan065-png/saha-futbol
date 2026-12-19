@@ -238,7 +238,7 @@ func _kontrol_adim(dt: float):
 	_adim += 1
 	if _adim >= KONTROL_ADIM.size():
 		puan = roundi(sure * 10.0); _bitir(); return
-	ana.dokunmatik.bilgi("✓  " + KONTROL_ADIM[_adim][1], 3.0)
+	ana.dokunmatik.bilgi("TAMAM · " + KONTROL_ADIM[_adim][1], 3.0)
 	_beklet(1.4)
 
 # ── çıkış / deneme ──

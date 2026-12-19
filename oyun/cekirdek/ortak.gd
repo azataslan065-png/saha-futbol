@@ -498,7 +498,7 @@ func _etkinlik_kontrol():
 		if k.get("tip") == "turnuva": satir.append("Etkinlik boyunca en çok puanı toplayan kazanır.")
 		if e.has("odul"): satir.append("Ödül: " + str(e.odul))
 		satir.append("Bitiş: " + _tarih(float(e.bit)))
-		kutu("🎉 " + str(e.get("baslik", "Etkinlik")), "\n\n".join(satir), g, func():
+		kutu(str(e.get("baslik", "Etkinlik")), "\n\n".join(satir), g, func():
 			var gg: Dictionary = Ayar.profil.get("etk_gor", {}); gg[g] = 1; Ayar.profil["etk_gor"] = gg; Ayar.kaydet())
 
 func _tablolar() -> Array:

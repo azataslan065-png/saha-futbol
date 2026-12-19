@@ -264,7 +264,7 @@ func _sifre_sor(yeni: bool) -> String:
 		elif r == "cok": hata.text = "Çok fazla deneme yapıldı, biraz sonra tekrar dene."
 		else: hata.text = "Olmadı: " + r
 		, true))
-	v.add_child(Tema.dugme("← Başka bir ad", func(): sonuc[0] = "geri"))
+	v.add_child(Tema.dugme("‹ Başka bir ad", func(): sonuc[0] = "geri"))
 	while sonuc[0] == "": await get_tree().process_frame
 	_katman.queue_free()
 	return "tamam" if sonuc[0] == "tamam" else ""
@@ -297,7 +297,7 @@ func _tanitim_sayfa():
 	var baslik: String = TANITIM[_tanitim_i][0]
 	if _tanitim_i == 0: baslik = "Hoş geldin, %s!" % Ayar.profil.ad
 	_bilgi_katmani(baslik, TANITIM[_tanitim_i][1], [
-		["Başla ✓" if son else "İleri →", _tanitim_ileri],
+		["Başla" if son else "İleri ›", _tanitim_ileri],
 		["Atla", func(): _tanitim_bitti = true]])
 
 func _tanitim_ileri():

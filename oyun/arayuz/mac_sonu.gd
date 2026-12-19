@@ -204,7 +204,7 @@ func _paylas(m: Mac):
 	var gol := []
 	for o in m.olaylar:
 		if o[1] == "gol": gol.append("%d' %s (%s)" % [o[0], o[3], ana.kisa_ad(o[2])])
-	var metin := "SAHA FUTBOL ⚽ %s %d - %d %s%s" % [ana.takim_adi(1), m.skor[1], m.skor[-1], ana.takim_adi(-1), ("\nGoller: " + ", ".join(gol)) if not gol.is_empty() else ""]
+	var metin := "SAHA FUTBOL · %s %d - %d %s%s" % [ana.takim_adi(1), m.skor[1], m.skor[-1], ana.takim_adi(-1), ("\nGoller: " + ", ".join(gol)) if not gol.is_empty() else ""]
 	OS.shell_open("https://wa.me/?text=" + metin.uri_encode())
 
 # Arkadaş maçı rövanşı: menüye dönülür ve aynı arkadaşa yeni davet gider

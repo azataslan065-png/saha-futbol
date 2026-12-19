@@ -443,7 +443,7 @@ func _rakibi_incele(rakip: String):
 		r.add_child(Tema.etiket(str(o.get("mevki", "")), 19, Tema.SOLUK))
 		r.add_child(Tema.rozet(str(o.get("guc", "")), Tema.VURGU if o == en else Tema.YAZI, 18))
 	_not("En güçlü oyuncusu: %s %s (%s). Onu yakından takip et." % [en.get("ad", ""), en.get("soyad", ""), en.get("mevki", "")])
-	icerik.add_child(Tema.dugme("← Lig", func(): sec("lig")))
+	icerik.add_child(Tema.dugme("‹ Lig", func(): sec("lig")))
 
 # ───────── ARKADAŞ MAÇI ─────────
 # Çevrimiçi: davet gönderen ev sahibi olur (maçı onun telefonu çalıştırır), kabul eden misafirdir.
@@ -604,7 +604,7 @@ func _turnuvalar():
 	if Turnuva.kayitli().is_empty(): lv.add_child(Tema.etiket("Henüz bir turnuvada değilsin.", 21, Tema.SOLUK))
 	for kod in Turnuva.kayitli():
 		var b := Tema.dugme("Turnuva " + str(kod), func(): _turnuva_ac(kod), false, 22); lv.add_child(b)
-	icerik.add_child(Tema.dugme("← Arkadaş", func(): sec("arkadas")))
+	icerik.add_child(Tema.dugme("‹ Arkadaş", func(): sec("arkadas")))
 
 func _turnuva_ac(kod: String):
 	_temizle(); _baslik("Turnuva · " + kod)
@@ -625,7 +625,7 @@ func _turnuva_ac(kod: String):
 	if t.has("sampiyon"): kv.add_child(Tema.etiket("ŞAMPİYON: " + str(t.sampiyon), 30, Tema.VURGU, false, "Bold"))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
 	if durum == "kayit":
-		h.add_child(Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL turnuvasına katıl! Kod: %s (Arkadaş → Turnuva → Katıl)" % kod).uri_encode()), false, 20))
+		h.add_child(Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL turnuvasına katıl! Kod: %s (Arkadaş › Turnuva › Katıl)" % kod).uri_encode()), false, 20))
 		if kurucu and uy.size() == boyut:
 			h.add_child(Tema.dugme("Başlat", func():
 				if await Turnuva.baslat(kod, t): _turnuva_ac(kod)
@@ -652,10 +652,10 @@ func _turnuva_ac(kod: String):
 			if m.has("kazanan"):
 				var sk: Array = m.get("skor", [0, 0])
 				r.add_child(Tema.rozet("%d – %d%s%s" % [int(sk[0]), int(sk[1]), (" (pen. %s)" % m.pen) if m.has("pen") else "", " hükmen" if m.get("hukmen", false) else ""], Tema.YAZI, 18))
-				r.add_child(Tema.etiket("→ " + str(m.kazanan), 20, Tema.VURGU))
+				r.add_child(Tema.etiket("› " + str(m.kazanan), 20, Tema.VURGU))
 			else: r.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
 		tur += 1
-	icerik.add_child(Tema.dugme("← Turnuvalar", _turnuvalar))
+	icerik.add_child(Tema.dugme("‹ Turnuvalar", _turnuvalar))
 
 # ── Çevrimiçi durum: menüdeyken 30 sn'de bir "cevrimici/<profil>" (ad, zaman, durum) yazılır; 90 sn'den eskisi çevrim dışı ──
 func _durum_bekci() -> void:
@@ -747,12 +747,12 @@ func _oda_kur() -> void:
 	var ok: bool = await Sunucu.yaz("maclar/" + id, {"ev": Sunucu.kullanici_id, "ev_ad": Ayar.profil.ad, "durum": "bekliyor", "t": {".sv": "timestamp"}, "sure": _oda_sure})
 	ok = ok and await Sunucu.yaz("odalar/" + kod, {"mac": id, "ev_ad": Ayar.profil.ad, "t": {".sv": "timestamp"}})
 	if not ok: _mesaj("Oda", "Oda kurulamadı (internet bağlantısını kontrol et)."); return
-	_mesaj("Oda kodu: " + kod, "Kodu arkadaşına ver: Arkadaş → Oda → kodu yaz → Katıl. Katılınca maç kendiliğinden başlar.")
+	_mesaj("Oda kodu: " + kod, "Kodu arkadaşına ver: Arkadaş › Oda › kodu yaz › Katıl. Katılınca maç kendiliğinden başlar.")
 	var iptal := [false]
 	var dugmeler := _katman.find_children("*", "Button", true, false)
 	(dugmeler[0] as Button).text = "İptal"
 	(dugmeler[0] as Button).pressed.connect(func(): iptal[0] = true)
-	var pay := Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL maçına gel! Oda kodu: %s (Arkadaş → Oda → Katıl)" % kod).uri_encode()), false, 20)
+	var pay := Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL maçına gel! Oda kodu: %s (Arkadaş › Oda › Katıl)" % kod).uri_encode()), false, 20)
 	(dugmeler[0] as Button).get_parent().add_child(pay)
 	for i in 300:
 		await get_tree().create_timer(2.0).timeout
@@ -858,7 +858,7 @@ func _transfer():
 		if alinan.has(anahtar): b.text = "Alındı"
 		if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
 		sat.add_child(b), "Satın al")
-	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 # ── Oyuncu kartı (istem §6.3) ──
 var _yer_degis := -1
@@ -923,7 +923,7 @@ func _oyuncu_karti(o: Dictionary):
 	bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bs.disabled = str(o.mevki) == "K" and k.filter(func(x): return x.mevki == "K").size() < 2
 	b.add_child(bs)
 	if satista.has(int(o.no)): _not("Satışta: kulüplerden gelen teklifler Takım sayfasında görünür.")
-	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 # ── Transfer satışı ve teklifleri (istem §6.3) ──
 const KULUPLER := ["Kartalspor", "Yıldızgücü", "Boğaziçi SK", "Anadolu Gençlik", "Ege Yıldızları", "Karadeniz Gücü", "Başkent FK", "Toroslar SK"]
@@ -1103,7 +1103,7 @@ func _forma_duzenle():
 		var by := Tema.dugme("Yükle", func(): Ayar.profil[_forma_tur] = (x as Array).duplicate(); Ayar.kaydet(); _forma_duzenle(), x != null, 20)
 		by.size_flags_horizontal = Control.SIZE_EXPAND_FILL; by.disabled = x == null; bh.add_child(by)
 	_not("İç saha forması kendi stadındaki maçlarda, deplasman forması rakip stadında giyilir. Renkler yalnız senin ekranında değil, maçta da kullanılır.")
-	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 func _renk_kutu(c: String, secili: bool, f: Callable) -> Button:
 	var b := Button.new(); b.custom_minimum_size = Vector2(56, 48)
@@ -1128,7 +1128,7 @@ func _uzmanlar():
 			var eski := int(uz.get(k, uz.get(tur[0].get_slice("_", 0), -1) if i == 0 else -1))
 			kv.add_child(Tema.secenek("Uzman" if i == 0 else "Yedek uzman", adlar, nolar.find(eski), func(j):
 				uz[k] = nolar[j]; Ayar.profil["uzman"] = uz; Ayar.kaydet()))
-	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 # Sponsorlar (istem §6.3): 1 forma + 2 stadyum sponsoru; hedef ilerlemesi, prim; teklifler Admin Paneli'nden (cekirdek/sponsorluk.gd)
 static func sponsor_teklifleri() -> Array: return Sponsorluk.teklifler()
@@ -1147,8 +1147,8 @@ func _sponsor_satiri(ebeveyn: Control, x: Dictionary, aktif_mi: bool):
 	if aktif_mi: v.add_child(Tema.etiket("%d SL/maç · kalan %d maç · LED: %s" % [int(x.ucret), int(x.kalan), x.led], 19, Tema.SOLUK, true))
 	else: v.add_child(Tema.etiket("%d SL/maç · %d maç · toplam %s SL · LED: %s" % [int(x.ucret), int(x.sure), _sayi(int(x.ucret) * int(x.sure)), x.led], 19, Tema.VURGU, true))
 	if int(x.get("hedef_sayi", 0)) > 0 and str(x.get("hedef", "")) != "":
-		var hd := "Hedef: %d %s → %s SL prim" % [int(x.hedef_sayi), Sponsorluk.HEDEF_ADI.get(str(x.hedef), str(x.hedef)), _sayi(int(x.get("prim", 0)))]
-		v.add_child(Tema.etiket(hd + ("  ✓ tuttu" if x.get("tamam", false) else ""), 19, Tema.YESIL if x.get("tamam", false) else Tema.YAZI))
+		var hd := "Hedef: %d %s › %s SL prim" % [int(x.hedef_sayi), Sponsorluk.HEDEF_ADI.get(str(x.hedef), str(x.hedef)), _sayi(int(x.get("prim", 0)))]
+		v.add_child(Tema.etiket(hd + ("  · tuttu" if x.get("tamam", false) else ""), 19, Tema.YESIL if x.get("tamam", false) else Tema.YAZI))
 		if aktif_mi:
 			var pb := ProgressBar.new(); pb.max_value = int(x.hedef_sayi); pb.value = int(x.get("ilerleme", 0)); pb.custom_minimum_size = Vector2(0, 14)
 			pb.show_percentage = false
@@ -1181,7 +1181,7 @@ func _sponsorlar():
 	_baslik("Teklifler")
 	if tk.is_empty(): _not("Şu an teklif yok. Yeni teklifler geldiğinde zil simgesinde görünür.")
 	for t in tk: _sponsor_satiri(icerik, t, false)
-	icerik.add_child(Tema.dugme("← Takım", func(): sec("takim")))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 	_logo_bekle()
 
 var _logo_indiriliyor := false
@@ -1240,7 +1240,7 @@ func _serbest_mac_sec():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 70; g.add_child(b)
 	while g and g.get_child_count() < 3:
 		var bos := Control.new(); bos.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(bos)
-	icerik.add_child(Tema.dugme("← Antrenman", func(): sec("antrenman")))
+	icerik.add_child(Tema.dugme("‹ Antrenman", func(): sec("antrenman")))
 
 func _rastgele_mac():
 	var hv: Array = ["gunesli", "bulutlu", "yagmur", "kar"]; var sa: Array = ["gunduz", "aksam", "gece"]
@@ -1337,7 +1337,7 @@ func _siralama():
 	for i in l.size():
 		var x: Dictionary = l[i]
 		icerik.add_child(Tema.etiket("%d.  %s%s  —  %d" % [i + 1, x.ad, " (sen)" if x.ben else "", x.puan], 24, Tema.VURGU if x.ben else Tema.YAZI))
-	icerik.add_child(Tema.dugme("← Ayarlar", func(): sec("ayarlar")))
+	icerik.add_child(Tema.dugme("‹ Ayarlar", func(): sec("ayarlar")))
 
 func _geri_bildirim():
 	_temizle(); _baslik("Geri bildirim")
@@ -1352,7 +1352,7 @@ func _geri_bildirim():
 		var ok: bool = await Ortak.geri_bildirim(turler[secili[0]], m.text.strip_edges())
 		not_.text = "Teşekkürler, mesajınız iletildi." if ok else "Gönderilemedi (internet ya da giriş gerekli).", true))
 	icerik.add_child(not_)
-	icerik.add_child(Tema.dugme("← Ayarlar", func(): sec("ayarlar")))
+	icerik.add_child(Tema.dugme("‹ Ayarlar", func(): sec("ayarlar")))
 
 func _bildirimler():
 	var l := Ortak.son_bildirimler()

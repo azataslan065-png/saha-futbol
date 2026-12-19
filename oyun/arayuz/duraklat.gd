@@ -79,7 +79,7 @@ func _ana_menu():
 	_govde.add_child(_dugme("2. YARIYA BAŞLA" if devre_arasi else "DEVAM ET", kapat, true))
 	_govde.add_child(_dugme("Üst menüye dön", func(): ana.mactan_cik()))
 
-func _geri() -> Button: return _dugme("← Geri", _ana_menu)
+func _geri() -> Button: return _dugme("‹ Geri", _ana_menu)
 
 # ───────── oyuncu değişikliği (toplu: birden çok değişiklik art arda yapılır, en çok 5) ─────────
 func _degisiklik_menu():

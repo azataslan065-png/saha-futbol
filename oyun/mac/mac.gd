@@ -892,7 +892,7 @@ func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
 	cikan.kimlik(giren_kayit, Color(0.97, 0.97, 0.97) if t == 1 else Color(1.0, 0.85, 0.1))
 	cikan.set_meta("sari", 0)
 	cikan.set_meta("sakat", false)
-	_yaz("DEĞİŞİKLİK  %s ↔ %s" % [eski.get("no", ""), giren_kayit.get("no", "")], 2.2)
+	_yaz("DEĞİŞİKLİK  %s ‹› %s" % [eski.get("no", ""), giren_kayit.get("no", "")], 2.2)
 	_olay("degisiklik", cikan, {"cikan": eski, "giren": giren_kayit})
 	return true
 
