@@ -266,6 +266,86 @@ func _ana_sayfa():
 			["sponsor", Tema.VURGU, "Sponsor", ("%d aktif" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar],
 			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama]]:
 		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
+	_haber_seridi()
+
+# ── Haberler ve sosyal medya (2026-12-19) ──
+func _haber_seridi():
+	var l := Haberler.liste()
+	if l.is_empty(): return
+	var kv := _kart()
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 10); kv.add_child(ust)
+	ust.add_child(Tema.ust_yazi("Haberler · sosyal medya", Tema.VURGU))
+	var ok_ := Haberler.okunmamis()
+	if ok_ > 0:
+		var rz := Tema.rozet("%d yeni" % ok_, Tema.KIRMIZI, 15, false); rz.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ust.add_child(rz)
+	var bs := Control.new(); bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(bs)
+	ust.add_child(Tema.dugme("Tümü ›", func(): _haberler_sayfasi(), false, 18))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+	var secilen := []
+	var m := Haberler.liste("manset"); var so := Haberler.liste("sosyal")
+	if m.size() > 0: secilen.append(m[0])
+	if m.size() > 1: secilen.append(m[1])
+	if so.size() > 0: secilen.append(so[0])
+	for x in secilen:
+		var c := PanelContainer.new(); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var st := Tema.kutu_stil(Color(1, 1, 1, 0.04), 10); st.content_margin_left = 12; st.content_margin_right = 12; st.content_margin_top = 8; st.content_margin_bottom = 8
+		c.add_theme_stylebox_override("panel", st); h.add_child(c)
+		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); c.add_child(v)
+		if str(x.tur) == "sosyal":
+			v.add_child(Tema.etiket(str(x.kaynak), 16, Tema.MAVI, false, "Bold"))
+			var t := Tema.etiket(str(x.metin), 19, Tema.YAZI, true); t.max_lines_visible = 2; v.add_child(t)
+		else:
+			v.add_child(Tema.etiket("%s · %s" % [x.get("kaynak", ""), Haberler.zaman_yazi(int(x.z))], 15, Tema.SOLUK))
+			var t2 := Tema.etiket(str(x.baslik), 21, Tema.YAZI, true, "Bold"); t2.max_lines_visible = 2; v.add_child(t2)
+		_dokunulur(c, func(): _haberler_sayfasi("sosyal" if str(x.tur) == "sosyal" else "manset"))
+
+var _haber_sekme := "manset"
+func _haberler_sayfasi(sekme := ""):
+	if sekme != "": _haber_sekme = sekme
+	_temizle(); _baslik("Haberler")
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 8); icerik.add_child(ust)
+	for d in [["manset", "Manşetler"], ["sosyal", "Sosyal medya"]]:
+		var b := Tema.dugme(d[1], func(): _haberler_sayfasi(d[0]), d[0] == _haber_sekme, 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 50); ust.add_child(b)
+	var l := Haberler.liste(_haber_sekme)
+	if l.is_empty(): _not("Henüz haber yok. Maç oynadıkça, basın toplantısı yaptıkça ve transfer yaptıkça haberler burada çıkar.")
+	var son := int(Ayar.profil.get("haber_okunan", 0))
+	for x in l.slice(0, 40):
+		var yeni: bool = int(x.id) > son
+		if _haber_sekme == "sosyal": _sosyal_karti(x, yeni)
+		else: _manset_karti(x, yeni)
+	Haberler.okundu()
+	icerik.add_child(Tema.dugme("‹ Ana sayfa", func(): sec("ana"), false, 20))
+
+func _manset_karti(x: Dictionary, yeni: bool):
+	var kv := _kart()
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 8); kv.add_child(ust)
+	var renk: Color = {"manset": Tema.VURGU, "basin": Tema.KIRMIZI, "transfer": Color(0.75, 0.45, 1.0), "kulup": Tema.YESIL}.get(str(x.tur), Tema.VURGU)
+	ust.add_child(Tema.rozet(str(x.get("etiket", "Haber")).to_upper(), renk, 14))
+	if yeni: ust.add_child(Tema.rozet("YENİ", Tema.KIRMIZI, 14, false))
+	ust.add_child(Tema.etiket("%s · %s" % [x.get("kaynak", ""), Haberler.zaman_yazi(int(x.z))], 16, Tema.SOLUK))
+	kv.add_child(Tema.etiket(str(x.baslik), 28, Tema.YAZI, true, "Bold"))
+	if str(x.get("metin", "")) != "": kv.add_child(Tema.etiket(str(x.metin), 20, Tema.SOLUK, true))
+
+func _sosyal_karti(x: Dictionary, yeni: bool):
+	var kv := _kart()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+	var tk := Takimlar.bul(str(x.get("takim", "")))
+	var renk: Color = tk.get("forma", Tema.MAVI) if not tk.is_empty() else Tema.MAVI
+	var av := PanelContainer.new(); av.custom_minimum_size = Vector2(52, 52); av.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	av.add_theme_stylebox_override("panel", Tema.kutu_stil(renk, 26, Color(1, 1, 1, 0.3)))
+	var harf := Tema.etiket(str(x.kaynak).substr(1, 1).to_upper(), 24, Color.WHITE, false, "Bold"); harf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; harf.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	av.add_child(harf); h.add_child(av)
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 4); h.add_child(v)
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 8); v.add_child(ust)
+	ust.add_child(Tema.etiket(str(x.kaynak), 19, Tema.YAZI, false, "Bold"))
+	if str(x.get("ruh", "")) == "rakip": ust.add_child(Tema.rozet("RAKİP TARAFTAR", Color(0.5, 0.52, 0.58), 13, false))
+	if yeni: ust.add_child(Tema.rozet("YENİ", Tema.KIRMIZI, 13, false))
+	ust.add_child(Tema.etiket("· " + Haberler.zaman_yazi(int(x.z)), 16, Tema.SOLUK))
+	v.add_child(Tema.etiket(str(x.metin), 22, Tema.YAZI, true))
+	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 6); v.add_child(alt)
+	alt.add_child(Simge.yeni("kalp", 18, Tema.KIRMIZI))
+	alt.add_child(Tema.etiket("%s beğeni" % Haberler.begeni_yazi(int(x.get("begeni", 0))), 17, Tema.SOLUK))
 
 # ── Sahada sürükle-bırak kadro ve diziliş ──
 func _dizilis_sayfasi():
@@ -1717,6 +1797,7 @@ func _sat(t: Dictionary):
 		Ayar.profil.kadro = k; Ayar.kaydet()
 		Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "satilan": giden, "tutar": int(t.tutar), "kulup": t.kulup})
 		_mesaj("Satış tamam", "%s %s, %s kulübüne %s SL'ye satıldı. Yerine altyapıdan %s %s geldi." % [giden.ad, giden.soyad, t.kulup, _sayi(int(t.tutar)), genc.ad, genc.soyad])
+		Haberler.kulup("%s %s, %s'e transfer oldu" % [giden.ad, giden.soyad, t.kulup], "%s, %s %s'i %s SL bedelle %s'e sattı." % [Ayar.profil.takim, giden.ad, giden.soyad, _sayi(int(t.tutar)), t.kulup], "transfer")
 		break
 	sec("takim")
 
@@ -1762,6 +1843,7 @@ func _satin_al(o: Dictionary, anahtar: String):
 	Ayar.profil.kadro = kadro; Ayar.kaydet()
 	Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "alinan": yeni, "giden": giden})
 	_mesaj("Transfer tamam", "%s %s takımına katıldı (yerine %s %s ayrıldı)." % [yeni.ad, yeni.soyad, giden.ad, giden.soyad])
+	Haberler.kulup("%s'e yeni transfer: %s %s" % [Ayar.profil.takim, yeni.ad, yeni.soyad], "%s, %s mevkisinde oynayan %s %s ile anlaştı. %s %s takımdan ayrıldı." % [Ayar.profil.takim, yeni.get("mevki", ""), yeni.ad, yeni.soyad, giden.ad, giden.soyad], "transfer")
 	_transfer()
 
 const RENKLER := ["c8141a", "f07f0f", "f5c518", "1f9e4a", "0e5c2f", "1a3fcc", "0b1f4d", "6fb4ff", "7a1fa0", "ffffff", "1a1a1e", "8a8f98"]

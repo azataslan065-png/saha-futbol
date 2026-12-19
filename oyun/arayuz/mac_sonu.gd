@@ -85,6 +85,7 @@ func goster(a: Node3D):
 	else:
 		var odul := _odul(m)
 		v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
+		if ana.ag == null and m.kullanici_kadrosu: Haberler.mac_sonu(m, ana)          # gazete manşetleri, sosyal medya
 	for n in _sponsor_notlari: v.add_child(Tema.etiket(n, 20, Tema.VURGU))
 	var pf: Array = ana.performans()
 	if not pf.is_empty(): v.add_child(Tema.etiket("Performans: ortalama %d FPS · en kötü %%1 dilimde %d FPS" % [roundi(pf[0]), roundi(pf[1])], 18, Tema.SOLUK))

@@ -117,6 +117,7 @@ static func a_takima_al(i: int, giden_i: int) -> String:
 	yeni["soz"] = Lig.sezon() + 3; yeni["maas"] = Sozlesme.maas_hesap(yeni)
 	k[giden_i] = yeni; g.remove_at(i)
 	_p().kadro = k; _ayar().kaydet()
+	Haberler.kulup("Altyapıdan A takıma: %s %s" % [o.ad, o.soyad], "%d yaşındaki %s %s (%s), %s A takımına yükseldi." % [int(o.yas), o.ad, o.soyad, o.mevki, str(_p().get("takim", ""))])
 	return "%s %s A takıma yükseldi; %s %s kulüpten ayrıldı." % [o.ad, o.soyad, giden.ad, giden.soyad]
 
 # yeni sezon: gençler bir yaş büyür, 20 yaşına giren akademiden çıkmak zorunda (A takıma alınmazsa ayrılır); 2 yeni genç

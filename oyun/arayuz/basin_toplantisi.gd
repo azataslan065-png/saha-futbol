@@ -228,8 +228,11 @@ func _sonraki():
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_cevaplar.add_child(b)
 
+var _verilen: Array = []          # haberler için: [gazete, soru, cevap, ton, moral, taraftar]
 func _cevapla(c: Array):
 	for b in _cevaplar.get_children(): b.queue_free()
+	var s_: Array = sorular[sira]
+	_verilen.append([s_[0], s_[1], c[0], (s_[2] as Array).find(c), int(c[1]), int(c[2])])
 	moral_degisim += int(c[1]); taraftar_degisim += int(c[2])
 	_kam_hedef = 1
 	_altyazi.text = ""
@@ -272,5 +275,6 @@ func _bitir():
 	if _bitti: return
 	_bitti = true
 	if sira < sorular.size() and sira > 0: Tesis_moral(moral_degisim)
+	Haberler.basin(_verilen, str(Ayar.profil.get("ad", "")))
 	bitti.emit()
 	queue_free()

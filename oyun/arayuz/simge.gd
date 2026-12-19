@@ -166,6 +166,12 @@ static func ciz(c: CanvasItem, t: String, r: Rect2, k: Color, w: float):
 			c.draw_colored_polygon(kk, d)
 			for p in Geometry2D.intersect_polygons(kk, L.call([[-1, -0.05], [0, 0.45], [1, -0.05], [1, 0.25], [0, 0.75], [-1, 0.25]])): c.draw_colored_polygon(p, k)
 			cizgi.call(kk, true)
+		"kalp":                                   # beğeni: dolu kalp
+			var kp := PackedVector2Array()
+			for j in 40:
+				var a := j / 40.0 * TAU
+				kp.append(m + Vector2(16.0 * pow(sin(a), 3), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * s / 17.0)
+			c.draw_colored_polygon(kp, k)
 		"onay":
 			c.draw_circle(m, s * 0.8, d)
 			cizgi.call(L.call([[-0.38, 0.02], [-0.1, 0.32], [0.42, -0.28]]), false, 1.3)

@@ -76,6 +76,7 @@ static func _kov(neden: String) -> Array:
 	(t.gecmis as Array).append({"sezon": Lig.sezon(), "kulup": str(_ayar().profil.get("takim", "")), "olay": "görevden alındı"})
 	t["teklifler"] = _teklif_uret(false)
 	kaydet()
+	Haberler.kulup("%s'de ayrılık: teknik direktör görevden alındı" % str(_ayar().profil.get("takim", "")), neden)
 	return ["GÖREVDEN ALINDIN. " + neden + " Kulüplerden gelen tekliflerden birini seçmelisin (Ana sayfa)."]
 
 # Sezon sonu (Lig.yeni_sezon'dan önce): hedef değerlendirilir. sira: kullanıcının ligindeki sırası (1'den)
@@ -132,6 +133,7 @@ static func kulup_degistir(yeni_ad: String):
 	var a = _ayar()
 	var p: Dictionary = a.profil
 	var eski_ad := str(p.get("takim", ""))
+	Haberler.kulup("%s'in yeni teknik direktörü %s" % [yeni_ad, str(p.get("ad", ""))], "%s, %s'den sonra %s ile anlaştı." % [str(p.get("ad", "")), eski_ad, yeni_ad])
 	var eskiler: Dictionary = p.get("eski_takimlar", {})
 	if eski_ad != "":
 		var b: Dictionary = (p.get("takim_bilgi", {}) as Dictionary).duplicate(true)

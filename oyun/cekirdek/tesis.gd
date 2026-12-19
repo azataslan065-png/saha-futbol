@@ -87,6 +87,7 @@ static func yukselt_stadyum() -> bool:
 	var f: int = STADYUM[s + 1].fiyat
 	if int(a.profil.sl) < f: return false
 	a.profil.sl = int(a.profil.sl) - f; a.profil["stadyum"] = s + 1; a.kaydet()
+	Haberler.kulup("%s stadyumunu büyüttü" % str(a.profil.get("takim", "")), "Yeni stadyum: %s, %d kişilik. Taraftarlar heyecanlı." % [STADYUM[s + 1].ad, kapasite(s + 1)])
 	return true
 
 static func yukselt_tesis(ad: String) -> bool:

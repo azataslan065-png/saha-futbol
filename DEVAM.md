@@ -192,6 +192,6 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y13 (7) Maç içi anlık taktik
 - [x] Y14 (8) Çalım hareketleri
 - [x] Y15 (9) Koreografi + stadyumlar kapalı köşe + canlı TV yayını (0,3 sn gecikmeli, dört tarafta, saha dışında)
-- [ ] Y16 (11) Haber ve sosyal medya akışı (detaylı)
+- [x] Y16 (11) Haber ve sosyal medya akışı (detaylı)
 - [x] Y17 (12) Bilet ve mağaza fiyatlarını kullanıcı belirler
 - [x] Y18 (14) Hava maç içinde yavaş yavaş değişir
