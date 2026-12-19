@@ -4,12 +4,18 @@
 class_name Takimlar
 extends RefCounted
 
+# bütün takımlar: kullanıcının takımı + Süper Lig ve 1. Lig hazır takımları (36). Lig üyeliği için lig_takimlari().
+static var _onbellek := []
+static var _onbellek_anahtar := ""
 static func liste() -> Array:
-	var l := []
 	var k := kullanici_takimi()
+	var anahtar := JSON.stringify(k)
+	if anahtar == _onbellek_anahtar and not _onbellek.is_empty(): return _onbellek
+	var l := []
 	if not k.is_empty(): l.append(k)
-	for x in LigVerisi.takimlar():
+	for x in LigVerisi.tum_takimlar():
 		if k.is_empty() or x.ad != k.ad: l.append(_duzelt(x))
+	_onbellek = l; _onbellek_anahtar = anahtar
 	return l
 
 # kullanıcının takımı (kurmadıysa boş)
@@ -25,7 +31,7 @@ static func kullanici_takimi() -> Dictionary:
 	return _duzelt(x)
 
 static func hazir_ad_mi(ad: String) -> bool:
-	for x in LigVerisi.takimlar(): if str(x.ad).to_lower() == ad.strip_edges().to_lower(): return true
+	for x in LigVerisi.tum_takimlar(): if str(x.ad).to_lower() == ad.strip_edges().to_lower(): return true
 	return false
 
 static func _duzelt(x: Dictionary) -> Dictionary:
@@ -53,4 +59,5 @@ static func bul(ad: String) -> Dictionary:
 		if x.ad == ad: return x
 	return {}
 
-static func lig_takimlari() -> Array: return liste().map(func(x): return x.ad)
+# kullanıcının oynadığı ligin 18 takımı (Süper Lig ya da 1. Lig; sezon sonunda 3 düşer, 3 çıkar)
+static func lig_takimlari() -> Array: return Lig.uyeler(Lig.kademe())

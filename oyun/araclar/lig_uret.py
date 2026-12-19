@@ -67,9 +67,26 @@ kullanici = kadro(57)
 serbest = [oyuncu(0, R.choice(["K", "STP", "SĞB", "SLB", "MO", "SĞK", "SLK", "SF"]), R.randint(62, 88)) for _ in range(72)]
 for o in serbest: o.pop("kaptan", None)
 
-adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar for o in t["kadro"]} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
+# Saha 1. Lig (2026-12-19): 18 alt lig takımı — üretim sırası en sonda: mevcut takım ve oyuncu adları değişmez
+ALT_TAKIMLAR = [
+    ("Bozkırspor", "BOZ", "#a0522d", "#f5deb3"), ("Karanfil FK", "KRF", "#d6336c", "#ffffff"), ("Ulubey SK", "ULB", "#364fc7", "#ffd43b"),
+    ("Kumsal Spor", "KUM", "#f59f00", "#1971c2"), ("Ardıçlı FK", "ARD", "#2b8a3e", "#000000"), ("Çınaraltı SK", "ÇIN", "#5c940d", "#ffffff"),
+    ("Tepecik Spor", "TPC", "#e67700", "#212529"), ("Kayalar FK", "KYL", "#495057", "#fab005"), ("Değirmenspor", "DEĞ", "#1098ad", "#ffffff"),
+    ("Yıldırım SK", "YLD", "#f03e3e", "#fcc419"), ("Ormanlı FK", "ORM", "#2f9e44", "#e9ecef"), ("Narlıdere Spor", "NRL", "#c2255c", "#212529"),
+    ("Gümüşsu FK", "GMŞ", "#adb5bd", "#1864ab"), ("Ilıca SK", "ILC", "#15aabf", "#f8f9fa"), ("Bağlarbaşı FK", "BĞL", "#7048e8", "#ffffff"),
+    ("Kocataş Spor", "KCT", "#343a40", "#ff922b"), ("Pınarbaşı SK", "PNR", "#1c7ed6", "#e64980"), ("Sarıçam FK", "SRÇ", "#fcc419", "#2b8a3e"),
+]
+alt_takimlar = []
+for ad, kisa, forma, sort in ALT_TAKIMLAR:
+    guc = R.randint(48, 66)
+    alt_takimlar.append({"ad": ad, "kisa": kisa, "forma": forma, "sort": sort, "guc": guc, "lig": "bir",
+        "stadyum": ad.replace(" FK", "").replace(" SK", "").replace(" Spor", "").replace("spor", "") + " Stadı",
+        "arma": {"sekil": R.choice(SEKIL), "desen": R.choice(DESEN), "amblem": R.choice(AMBLEM)},
+        "kadro": kadro(guc - 15)})
+
+adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar + alt_takimlar for o in t["kadro"]} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
 os.makedirs(KOK, exist_ok=True)
-json.dump({"surum": 1, "takimlar": takimlar, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
+json.dump({"surum": 2, "takimlar": takimlar, "alt_takimlar": alt_takimlar, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
           open(os.path.join(KOK, "lig.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
 open(os.path.join(KOK, "oyuncu_adlari.txt"), "w", encoding="utf8").write("\n".join(adlar) + "\n")
 print("takım", len(takimlar), "· oyuncu adı", len(adlar))

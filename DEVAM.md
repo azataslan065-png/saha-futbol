@@ -184,7 +184,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y5 Top koşu temposunda kontrolden çıkmasın (depar dokunuşu kısaltıldı)
 - [x] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme
 - [x] Y7 Admin paneli komutları oyunlara ulaşmıyor → denetim ve düzeltme
-- [ ] Y8 (1) Alt lig, düşme/çıkma
+- [x] Y8 (1) Alt lig, düşme/çıkma
 - [ ] Y9 (2) Avrupa kupası: lig fikstürü gibi, kendi marşı/teması/geçiş animasyonu; Saha Kupası kendi geçişi
 - [ ] Y10 (3) Teknik direktör kariyeri
 - [ ] Y11 (4) Altyapı akademisi + gözlemci

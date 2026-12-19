@@ -421,8 +421,8 @@ func _lig():
 			var ys := Tema.dugme("Yeni sezonu başlat", func():
 				Tema.onay(self, "Yeni sezon", "Sezon %d başlasın mı? Puan tablosu sıfırlanır (kadron ve SL bakiyen aynı kalır)." % (Lig.sezon() + 1),
 					"Başlat", "Vazgeç", func():
-						Lig.yeni_sezon()
-						var sn := Sozlesme.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
+						var kn := Lig.yeni_sezon()                       # düşme / çıkma
+						var sn: Array = kn + Sozlesme.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
 						sec("lig")
 						if not sn.is_empty(): _mesaj("Sezon %d başladı" % Lig.sezon(), "\n".join(sn)), func(): pass), true)
 			ys.disabled = not Lig.diger_maclar(takim).is_empty(); ys.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(ys)
@@ -445,13 +445,25 @@ func _lig():
 	sinir.append(icerik.get_child_count())
 	_kupa_bolumu(takim)
 	sinir.append(icerik.get_child_count())
-	_baslik("Saha Süper Lig · Puan durumu · Sezon %d" % Lig.sezon())
+	# puan durumu: kendi ligin ya da diğer lig (simüle)
+	var pk := HBoxContainer.new(); pk.add_theme_constant_override("separation", 8); icerik.add_child(pk)
+	for x in [[Lig.kademe(), Lig.lig_adi()], [Lig.diger_kademe(), Lig.lig_adi(Lig.diger_kademe())]]:
+		var pb := Tema.dugme(x[1], func(): _tablo_lig = x[0]; sec("lig"), (_tablo_lig if _tablo_lig != "" else Lig.kademe()) == x[0], 20)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pk.add_child(pb)
+	var diger_gor := _tablo_lig != "" and _tablo_lig != Lig.kademe()
+	if diger_gor: tablo = Lig.diger_tablo()
+	_baslik("%s · Puan durumu · Sezon %d" % [Lig.lig_adi(_tablo_lig if diger_gor else ""), Lig.sezon()])
 	var tv := _kart()
 	tv.add_theme_constant_override("separation", 2)
 	_tablo_satiri(tv, ["#", "Takım", "O", "AG", "Av", "P"], true)
 	for i in tablo.size():
 		var r: Array = tablo[i]
-		_tablo_satiri(tv, [i + 1, r[0], r[1], r[2], r[3], r[4]], false, r[0] == takim, Takimlar.bul(r[0]))
+		var gk := (_tablo_lig if diger_gor else Lig.kademe())
+		var bolge := ""
+		if gk == "super" and i >= tablo.size() - Lig.DUSME: bolge = "▼ "
+		elif gk == "bir" and i < Lig.DUSME: bolge = "▲ "
+		_tablo_satiri(tv, [i + 1, bolge + str(r[0]), r[1], r[2], r[3], r[4]], false, r[0] == takim, Takimlar.bul(r[0]))
+	_not("Sezon sonunda Süper Lig'in son %d takımı (▼) 1. Lig'e düşer, 1. Lig'in ilk %d takımı (▲) Süper Lig'e çıkar.%s" % [Lig.DUSME, Lig.DUSME, " Bu lig maç maç simüle edilir (senin oynadığın haftaya kadar)." if diger_gor else ""])
 	sinir.append(icerik.get_child_count())
 	_istatistikler(takim)
 	sinir.append(icerik.get_child_count())
@@ -492,6 +504,7 @@ func _lig():
 # Gol ve asist krallığı (Z15): ilk 10; kullanıcının oyuncuları vurgulu
 var _ist_tur := "gol"
 var _lig_sekme := "maclar"
+var _tablo_lig := ""
 func _istatistikler(takim: String):
 	var ist := Lig.istatistik()
 	_baslik("İstatistikler · Sezon %d" % Lig.sezon())

@@ -8,12 +8,68 @@ extends RefCounted
 static func _ayar(): return Engine.get_main_loop().root.get_node("Ayar")
 static func sezon() -> int: return maxi(1, int(_ayar().profil.get("lig_sezon", 1)))
 
-# yeni sezon: sayaç artar, cihazdaki sonuçlar temizlenir (eski sezon sunucuda kalır)
-static func yeni_sezon():
+# ─── İki lig (2026-12-19): Saha Süper Lig ve Saha 1. Lig, 18'er takım. Kullanıcı Süper Lig'de başlar. Sezon sonunda
+# Süper Lig'in son 3'ü düşer, 1. Lig'in ilk 3'ü çıkar (kullanıcı da düşebilir / çıkabilir). Kullanıcının olmadığı lig
+# aynı fikstürle arka planda simüle edilir (tohumlu: aynı sezonda hep aynı sonuç), tablosu Lig sayfasında görünür.
+const LIG_ADI := {"super": "Saha Süper Lig", "bir": "Saha 1. Lig"}
+const DUSME := 3
+
+static func _uyelik() -> Dictionary:
+	var a = _ayar()
+	var u = a.profil.get("lig_uyelik")
+	var ben := str(a.profil.get("takim", "")).strip_edges()
+	if not (u is Dictionary) or not u.has("super") or not u.has("bir"):
+		var sp: Array = LigVerisi.takimlar().map(func(x): return str(x.ad))
+		if ben != "": sp.push_front(ben)
+		u = {"super": sp, "bir": LigVerisi.alt_takimlar().map(func(x): return str(x.ad))}
+		if ben != "": a.profil["lig_uyelik"] = u; a.kaydet()
+	# takım adı değiştiyse üyelikte de güncellenir
+	if ben != "" and not (u.super as Array).has(ben) and not (u.bir as Array).has(ben):
+		var eski := str(a.profil.get("lig_uyelik_ben", ""))
+		for k in ["super", "bir"]:
+			var i: int = (u[k] as Array).find(eski)
+			if i >= 0: u[k][i] = ben
+		if not (u.super as Array).has(ben) and not (u.bir as Array).has(ben):
+			(u.super as Array).push_front(ben)
+			if (u.super as Array).size() > 18: (u.bir as Array).push_front((u.super as Array).pop_back())
+		a.profil["lig_uyelik"] = u; a.kaydet()
+	if ben != "": a.profil["lig_uyelik_ben"] = ben
+	return u
+
+static func uyeler(k: String) -> Array: return (_uyelik().get(k, []) as Array).duplicate()
+static func kademe() -> String:
+	var ben := str(_ayar().profil.get("takim", ""))
+	return "bir" if uyeler("bir").has(ben) else "super"
+static func lig_adi(k := "") -> String: return LIG_ADI.get(k if k != "" else kademe(), "Saha Süper Lig")
+static func diger_kademe() -> String: return "bir" if kademe() == "super" else "super"
+
+# yeni sezon: önce lig değişimleri (düşme/çıkma), sonra sayaç artar, cihazdaki sonuçlar temizlenir; notlar döner
+static func yeni_sezon() -> Array:
+	var notlar := kume_degisimi()
 	var a = _ayar(); a.profil["lig_sezon"] = sezon() + 1; a.kaydet()
 	yaz("sonuclar", {}); yaz("bekleyen", {})
+	return notlar
 
-static func takimlar() -> Array: return Takimlar.lig_takimlari()      # kullanıcının takımı + 17 hazır takım
+static func kume_degisimi() -> Array:
+	var ben := str(_ayar().profil.get("takim", ""))
+	var tk := kademe()
+	var t_ben := tablo()                                     # kullanıcının ligi (gerçek sonuçlar)
+	var t_diger := diger_tablo(true)                          # diğer lig (sezonun tamamı simüle)
+	var t_sup: Array = t_ben if tk == "super" else t_diger
+	var t_bir: Array = t_ben if tk == "bir" else t_diger
+	var dusen: Array = t_sup.slice(t_sup.size() - DUSME).map(func(r): return str(r[0]))
+	var cikan: Array = t_bir.slice(0, DUSME).map(func(r): return str(r[0]))
+	var u := _uyelik()
+	for d in dusen: (u.super as Array).erase(d); (u.bir as Array).append(d)
+	for c in cikan: (u.bir as Array).erase(c); (u.super as Array).append(c)
+	_ayar().profil["lig_uyelik"] = u; _ayar().kaydet()
+	var n := ["%s şampiyonu: %s" % [LIG_ADI.super, t_sup[0][0]], "%s şampiyonu: %s" % [LIG_ADI.bir, t_bir[0][0]],
+		"Süper Lig'e çıkan: " + ", ".join(cikan), "1. Lig'e düşen: " + ", ".join(dusen)]
+	if dusen.has(ben): n.push_front("Takımın 1. Lig'e düştü. Yeni sezonda Süper Lig'e dönmek için ilk 3'e gir!")
+	elif cikan.has(ben): n.push_front("Tebrikler! Takımın Saha Süper Lig'e yükseldi.")
+	return n
+
+static func takimlar() -> Array: return Takimlar.lig_takimlari()      # kullanıcının ligindeki 18 takım
 
 static func _oku(ad: String, varsayilan: Variant) -> Variant:
 	var y := "user://lig_%s.json" % ad
@@ -25,8 +81,8 @@ static func yaz(ad: String, veri: Variant):
 	var f := FileAccess.open("user://lig_%s.json" % ad, FileAccess.WRITE); f.store_string(JSON.stringify(veri))
 
 # Çift devreli fikstür (daire yöntemi; tek sayıda takımda her hafta biri dinlenir)
-static func fikstur() -> Array:
-	var t: Array = takimlar().duplicate()
+static func fikstur(liste: Array = []) -> Array:
+	var t: Array = (liste if not liste.is_empty() else takimlar()).duplicate()
 	if t.size() % 2: t.append("")
 	var n := t.size(); var l := []
 	for devre in 2:
@@ -65,6 +121,30 @@ static func tablo() -> Array:
 			r[1] += 1; r[2] += x[1]; r[3] += x[1] - x[2]; r[4] += 3 if x[1] > x[2] else (1 if x[1] == x[2] else 0)
 	var l: Array = t.values()
 	l.sort_custom(func(a, b): return a[4] > b[4] or (a[4] == b[4] and (a[3] > b[3] or (a[3] == b[3] and (a[2] > b[2] or (a[2] == b[2] and str(a[0]).naturalnocasecmp_to(str(b[0])) < 0))))))
+	return l
+
+# Kullanıcının olmadığı ligin tablosu: o ligin fikstürü, kullanıcının oynadığı son haftaya kadar (tamami=true: bütün
+# sezon) tohumlu simülasyonla oynanmış sayılır. [takım, O, AG, Av, P]
+static func diger_tablo(tamami := false) -> Array:
+	var liste := uyeler(diger_kademe())
+	var son_hafta := 99
+	if not tamami:
+		son_hafta = 0
+		var s := sonuclar()
+		for m in fikstur(): if s.has(m.id): son_hafta = maxi(son_hafta, int(m.hafta))
+	var t := {}
+	for ad in liste: t[ad] = [ad, 0, 0, 0, 0]
+	for m in fikstur(liste):
+		if int(m.hafta) > son_hafta: continue
+		var rng := RandomNumberGenerator.new(); rng.seed = hash("%d|%s|%s|%s" % [sezon(), m.id, m.ev, m.dep])
+		var ge := float(Takimlar.bul(m.ev).get("guc", 60)); var gd := float(Takimlar.bul(m.dep).get("guc", 60))
+		var oran := pow(ge / gd, 2.5)
+		var sk := [_poisson(1.25 * oran + 0.2, rng), _poisson(1.25 / oran, rng)]
+		for x in [[m.ev, sk[0], sk[1]], [m.dep, sk[1], sk[0]]]:
+			var r: Array = t[x[0]]
+			r[1] += 1; r[2] += x[1]; r[3] += x[1] - x[2]; r[4] += 3 if x[1] > x[2] else (1 if x[1] == x[2] else 0)
+	var l: Array = t.values()
+	l.sort_custom(func(a, b): return a[4] > b[4] or (a[4] == b[4] and (a[3] > b[3] or (a[3] == b[3] and a[2] > b[2]))))
 	return l
 
 static func siradaki(takim: String) -> Dictionary:
