@@ -28,6 +28,7 @@ var kamera_yukseklik := 0.0             # -1..1
 var kamera_yakinlik := 0.0
 var hava := "rastgele"                  # rastgele · acik · parcali · kapali · sisli · ciseleme · yagmur · firtina · hafif_kar · kar
 var ruzgar := "rastgele"                # rastgele · yok · hafif · orta · sert
+var hava_degisim := "rastgele"          # maç içinde hava: rastgele (bazen değişir) · sabit · degisken (mutlaka değişir)
 var saat := "gunduz"
 var kontrol_yardimi := "yari"           # otomatik · yari · manuel
 var dinamik_zorluk := true
@@ -94,7 +95,7 @@ func yukle():
 
 func _anahtarlar() -> Array:
 	return ["kalite", "fps_goster", "radar", "tekrarlar", "var_acik", "zorluk", "kamera", "kamera_yukseklik", "kamera_yakinlik",
-		"hava", "saat", "ruzgar", "kontrol_yardimi", "dinamik_zorluk", "beraberlikte_penalti", "kos_cubukla", "ses", "muzik_duzey",
+		"hava", "saat", "ruzgar", "hava_degisim", "kontrol_yardimi", "dinamik_zorluk", "beraberlikte_penalti", "kos_cubukla", "ses", "muzik_duzey",
 		"spiker_hiz", "spiker_siklik", "bildirim", "sessiz_saat", "profil", "dugme_yerlesim"]
 
 # Zayıf cihaz tahmini: Adreno 5xx/6xx alt seri, Mali-G5x/G7x eski, ya da 4 çekirdek altı

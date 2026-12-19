@@ -488,7 +488,7 @@ func mac_baslat(tur: String, ek := {}):
 	# maç öncesi ayarlar (hava, saat, rüzgâr): antrenman, çevrimiçi ve rastgele maç dışında her maçta sorulur
 	if tur in ["serbest", "lig", "kupa", "avrupa"] and not ek.has("ag_rol") and not ek.has("rastgele") and not ek.get("ayar_tamam", false):
 		_mac_ayarlari(tur, ek); return
-	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "ruzgar": Ayar.ruzgar, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
+	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "ruzgar": Ayar.ruzgar, "hava_degisim": Ayar.hava_degisim, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
 	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
 	if ph != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
@@ -514,7 +514,7 @@ func _mac_ayarlari(tur: String, ek: Dictionary):
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	v.add_child(Tema.etiket("Maç ayarları", 30, Tema.VURGU, false, "Bold"))
 	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
-	var secim := {"hava": Ayar.hava if Ayar.hava in HAVA_ACIKLAMA else "rastgele", "saat": Ayar.saat, "ruzgar": Ayar.ruzgar}
+	var secim := {"hava": Ayar.hava if Ayar.hava in HAVA_ACIKLAMA else "rastgele", "saat": Ayar.saat, "ruzgar": Ayar.ruzgar, "hava_degisim": Ayar.hava_degisim}
 	var aciklama := Tema.etiket("", 19, Tema.SOLUK, true)
 	var satir := func(baslik: String, anahtar: String, degerler: Array, adlar: Array, kilitli: bool) -> HBoxContainer:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
@@ -541,12 +541,13 @@ func _mac_ayarlari(tur: String, ek: Dictionary):
 	v.add_child(satir.call("", "hava", hv.slice(5), hv_ad.slice(5), ph != "oyuncu"))
 	aciklama.text = HAVA_ACIKLAMA.get(secim.hava, "") if ph == "oyuncu" else "Hava bu dönem Yönetim tarafından sabitlendi."
 	v.add_child(aciklama)
+	v.add_child(satir.call("Değişim", "hava_degisim", ["rastgele", "sabit", "degisken"], ["Bazen değişsin", "Sabit kalsın", "Mutlaka değişsin"], false))
 	v.add_child(satir.call("Saat", "saat", ["gunduz", "ikindi", "aksam", "gece"], ["Gündüz", "İkindi", "Akşam", "Gece"], ps != "oyuncu"))
 	v.add_child(satir.call("Rüzgâr", "ruzgar", ["rastgele", "yok", "hafif", "orta", "sert"], ["Rastgele", "Yok", "Hafif", "Orta", "Sert"], false))
 	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 12); v.add_child(alt)
 	var vaz := Tema.dugme("Vazgeç", func(): _katman.queue_free(), false, 22); vaz.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(vaz)
 	var bas := Tema.dugme("Maça başla", func():
-		Ayar.hava = secim.hava; Ayar.saat = secim.saat; Ayar.ruzgar = secim.ruzgar; Ayar.kaydet()
+		Ayar.hava = secim.hava; Ayar.saat = secim.saat; Ayar.ruzgar = secim.ruzgar; Ayar.hava_degisim = secim.hava_degisim; Ayar.kaydet()
 		var e := ek.duplicate(); e["ayar_tamam"] = true
 		mac_baslat(tur, e), true, 24)
 	bas.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(bas)

@@ -68,6 +68,7 @@ func projektor_kur(yerler: Array[Vector3]):
 
 # Hava sistemi: bulut kaplaması / koyuluk, sis. Kapalı havada güneş kısılır, gölgeler yumuşar, gök griye döner.
 var gunes_taban := 1.0
+var _hava_sisi := false
 func hava_uygula(bulut: float, koyu: float, sis: float, akis: Vector2):
 	gok_mat.set_shader_parameter("bulut", bulut); gok_mat.set_shader_parameter("koyu", koyu)
 	gok_mat.set_shader_parameter("akis", akis)
@@ -80,8 +81,9 @@ func hava_uygula(bulut: float, koyu: float, sis: float, akis: Vector2):
 	gunes_taban = gunes.light_energy
 	gunes.shadow_blur = lerpf(1.0, 3.0, kapali)
 	ortam.ambient_light_energy = saat_ayar.ortam * lerpf(1.0, 0.85, kapali)
-	if sis > 0.0:
-		ortam.fog_enabled = true; ortam.fog_density = sis
+	if sis > 0.0 or _hava_sisi:
+		_hava_sisi = sis > 0.0
+		ortam.fog_enabled = sis > 0.0; ortam.fog_density = sis
 		ortam.fog_light_color = Color(0.74, 0.77, 0.82).lerp(Color(0.33, 0.35, 0.39), koyu) if saat_ayar.yildiz < 0.5 else Color(0.1, 0.11, 0.14)
 		ortam.fog_sky_affect = lerpf(0.8, 0.35, koyu); ortam.fog_aerial_perspective = 0.2
 

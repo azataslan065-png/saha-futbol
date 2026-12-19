@@ -397,7 +397,10 @@ func _takimlar():
 	toren = Toren.new(); toren.name = "Toren"; add_child(toren); toren.kur(self)
 	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular + hakemler.hepsi, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
-	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera, str(Ayar.mac.get("ruzgar", Ayar.ruzgar)))
+	var hd := str(Ayar.mac.get("hava_degisim", Ayar.hava_degisim))
+	for ha in OS.get_cmdline_user_args(): if ha.begins_with("--hava_degisim="): hd = ha.trim_prefix("--hava_degisim=")
+	if ag_rol() != "" or test_modu: hd = "sabit"          # çok oyunculuda cihazlar ayrışmasın
+	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera, str(Ayar.mac.get("ruzgar", Ayar.ruzgar)), hd)
 	hava_turu = hava.tur
 	Ayar.mac["hava_gercek"] = hava.tur
 

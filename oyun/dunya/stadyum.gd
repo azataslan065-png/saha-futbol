@@ -250,6 +250,7 @@ func _tv_ekrani(t: Transform3D, sira: int, grup: Node3D, olcek: float):
 	_tv.append(k)
 
 func _canli_yayin_kur():
+	if DisplayServer.get_name() == "headless": return            # çizim yok (simülasyon araçları)
 	_canli_vp = SubViewport.new(); _canli_vp.size = Vector2i(320, 180)
 	_canli_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_canli_vp.positional_shadow_atlas_size = 0
