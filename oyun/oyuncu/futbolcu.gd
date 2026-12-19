@@ -264,6 +264,22 @@ static func yazi_dokusu(yazi: String, renk: Color) -> ImageTexture:
 	BlokYazi.yaz(img, y, (256 - BlokYazi.genislik(y, px)) * 0.5, 64 - px * 3.5, renk, px, 0)
 	return ImageTexture.create_from_image(img)
 
+# Kaleci eldiveni (Y4 "gerçek kaleci"): iki ele, el kemiğine bağlı dolgun eldiven + bilek bandı
+func eldiven_tak(renk: Color, bant: Color):
+	if has_meta("eldiven"): return
+	set_meta("eldiven", true)
+	var mt := StandardMaterial3D.new(); mt.albedo_color = renk; mt.roughness = 0.7
+	var bm := StandardMaterial3D.new(); bm.albedo_color = bant; bm.roughness = 0.6
+	for taraf in ["Left", "Right"]:
+		var bag := BoneAttachment3D.new(); bag.bone_name = P + taraf + "Hand"; iskelet.add_child(bag)
+		var el := MeshInstance3D.new(); var kutu := BoxMesh.new(); kutu.size = Vector3(0.1, 0.17, 0.055); el.mesh = kutu
+		el.position = Vector3(0, 0.085, 0.005); el.material_override = mt; bag.add_child(el)
+		var bilek := MeshInstance3D.new(); var sil := CylinderMesh.new(); sil.top_radius = 0.048; sil.bottom_radius = 0.045; sil.height = 0.06
+		sil.radial_segments = 12; bilek.mesh = sil; bilek.position = Vector3(0, -0.005, 0); bilek.material_override = bm; bag.add_child(bilek)
+		var bas := MeshInstance3D.new(); var bk := BoxMesh.new(); bk.size = Vector3(0.035, 0.09, 0.045); bas.mesh = bk   # başparmak
+		bas.position = Vector3(0.055 if taraf == "Left" else -0.055, 0.06, 0.012); bas.rotation.z = -0.5 if taraf == "Left" else 0.5
+		bas.material_override = mt; bag.add_child(bas)
+
 func forma(renk: Color, ikinci: Color, sort: Color, tozluk: Color):
 	# formanın kendi dokusundaki numara gizlenir (ikinci renk = forma rengi); numara ve isim kimlik() ile çizilir
 	for k in [["Shirt", renk, renk], ["Shorts", sort, renk], ["Socks", tozluk, ikinci]]:

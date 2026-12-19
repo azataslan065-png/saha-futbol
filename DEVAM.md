@@ -137,7 +137,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y1. Maç öncesi seremoni (detaylı), devre arası soyunma odasına gidiş / dönüş, maç sonu skora göre tepkiler (tünel, diziliş, selamlaşma, dağılış; devre arası tünele gidiş-dönüş; maç sonu tepkileri; atlanabilir)
 - [x] Y2. Pozisyon tekrarına geçiş efekti (arayuz/tekrar_gecis.gd: eğik şerit süpürme + SAHA amblemi, açı değişiminde ve canlıya dönüşte de; TEKRAR / AĞIR ÇEKİM rozeti)
 - [x] Y3. Kök neden: sürüş dokunuşu oyuncunun istenen hıza çıkacağını varsayıp topu 10 m/sn itiyordu → en çok oyuncu hızı + 3,5 m/sn (maçta 3 m+ kaçan kare 10 → 0)
-- [~] Y4. Donma kök nedeni: pas/şut animasyonu ~1,5 sn sonuna kadar oynuyor + kullanıcı %35 hıza düşüyordu → vuruştan sonra koşuya döner, yalnız vuruş anı %60. (kaleci kısmı Y5 ile)
+- [x] Y4. Donma kök nedeni: pas/şut animasyonu ~1,5 sn sonuna kadar oynuyor + kullanıcı %35 hıza düşüyordu → vuruştan sonra koşuya döner, yalnız vuruş anı %60. (kaleci kısmı Y5 ile) (top kaçmıyor, koşarken pas/şut sonrası takılma yok; kaleci eldiveni, iki takımdan ayrışan kaleci forması; Y5 davranış)
       Ayrıca taç sonsuz döngüsü (Y9 hatası) düzeltildi.
 - [x] Y5. Şut anında kalecinin yanlış tepkisi; kaleci/oyuncu davranışının bozulduğu durumlar (şut anında gerçek fizikle varış tahmini, yalnız rakip vuruşuna dalış, dalış konumlanmayla ezilmiyor)
 - [x] Y6. Orta hakem + yan hakemler (koşan) (mac/hakemler.gd: çapraz sistem, ofsayt bayrağı, faul/kart işareti)

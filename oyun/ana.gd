@@ -216,6 +216,19 @@ func _takimlar():
 	if Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() < 0.35:
 		var d: Array = renk[-1]; renk[-1] = [d[1], d[0], d[1], d[0]]
 	_renkler = {1: renk[1][0], -1: renk[-1][0]}
+	# kaleci forması: iki takımın formasından, hakemin siyahından ve birbirinden belirgin ayrılan renk (önceden sabit yeşil/sarı;
+	# yeşil formalı takımın kalecisi oyuncularla karışıyordu)
+	var kl_renkler := [Color(0.55, 0.9, 0.15), Color(1.0, 0.55, 0.1), Color(0.55, 0.25, 0.85), Color(0.1, 0.8, 0.85), Color(0.95, 0.3, 0.65), Color(0.95, 0.85, 0.15)]
+	var fark := func(x: Color, y: Color) -> float: return Vector3(x.r - y.r, x.g - y.g, x.b - y.b).length()
+	var secilen := []
+	for t in [1, -1]:
+		var en: Color = kl_renkler[0]; var en_puan := -1.0
+		for c in kl_renkler:
+			var puan: float = minf(minf(fark.call(c, renk[1][0]), fark.call(c, renk[-1][0])), minf(fark.call(c, renk[1][1]), fark.call(c, renk[-1][1])))
+			for x in secilen: puan = minf(puan, fark.call(c, x) * 1.2)
+			if puan > en_puan: en_puan = puan; en = c
+		secilen.append(en)
+		kaleci[t] = [en, Color(0.1, 0.1, 0.1), Color(0.1, 0.1, 0.1), en]
 	var ev := []; var dep := []
 	for t in [1, -1]:
 		for i in DIZILIS.size():
@@ -223,6 +236,7 @@ func _takimlar():
 			add_child(o); o.kur()
 			var r: Array = kaleci[t] if i == 0 else renk[t]
 			o.forma(r[0], r[1], r[2], r[3])
+			if i == 0: o.eldiven_tak(Color(0.96, 0.96, 0.94), (kaleci[t][0] as Color).darkened(0.25))
 			oyuncular.append(o)
 			(ev if t == 1 else dep).append(o)
 	top = Top.new(); top.name = "Top"; add_child(top); top.kaleler = saha.kaleler
