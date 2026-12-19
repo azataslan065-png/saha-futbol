@@ -79,8 +79,11 @@ func goster(a: Node3D):
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); sut.add_child(h)
 			h.add_child(Tema.rozet("%.1f" % x[2], Tema.guc_rengi(int(x[2] * 10.0 + 5.0)), 16))
 			var l := Tema.etiket("%d  %s" % [int(x[1].bilgi.get("no", 0)), x[1].bilgi.get("soyad", "")], 19); h.add_child(l)
-	var odul := _odul(m)
-	v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
+	if ana.izleme():
+		v.add_child(Tema.etiket("İzlediğin lig maçının sonucu puan tablosuna işlendi.", 22, Tema.SOLUK))
+	else:
+		var odul := _odul(m)
+		v.add_child(Tema.etiket("Kazanılan: +%d SL  (bakiye %d SL)" % [odul, int(Ayar.profil.sl)], 24, Tema.YESIL))
 	for n in _sponsor_notlari: v.add_child(Tema.etiket(n, 20, Tema.VURGU))
 	var pf: Array = ana.performans()
 	if not pf.is_empty(): v.add_child(Tema.etiket("Performans: ortalama %d FPS · en kötü %%1 dilimde %d FPS" % [roundi(pf[0]), roundi(pf[1])], 18, Tema.SOLUK))
@@ -92,7 +95,11 @@ func goster(a: Node3D):
 			v.add_child(Tema.etiket(n, 20, Tema.KIRMIZI))
 	# düğmeler
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); v.add_child(d)
-	for b in [["Golleri izle", _golleri_izle, false], ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false],
+	var ikinci: Array = ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false]
+	var diger := Lig.diger_maclar(str(Ayar.profil.get("takim", ""))) if Ayar.mac.get("tur", "") == "lig" else []
+	if ana.izleme() or not diger.is_empty():           # lig: haftanın diğer maçları (izle / simüle et) Lig sekmesinde
+		ikinci = ["Diğer maçlar (%d)" % diger.size() if not diger.is_empty() else "Lige dön", func(): Ayar.mac["donus_sekmesi"] = "lig"; ana.ust_menu(), not diger.is_empty()]
+	for b in [["Golleri izle", _golleri_izle, false], ikinci,
 			["Ana menü", func(): ana.ust_menu(), true]]:
 		var x := Tema.dugme(b[0], b[1], b[2]); x.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_child(x)
 	if ana.tekrar.klipler.is_empty(): d.get_child(0).disabled = true
@@ -156,16 +163,16 @@ func _lig_isle(m: Mac):
 	var id: String = Ayar.mac.get("fikstur_id", "")
 	if id == "": return
 	var biz: String = ana.takim_adi(1); var rakip: String = ana.takim_adi(-1)
-	var ev_biz: bool = Ayar.mac.get("ev_sahibi", true)
+	var ev_biz: bool = Ayar.mac.get("ev_sahibi", true) or ana.izleme()
 	var kayit := {"ev": biz if ev_biz else rakip, "dep": rakip if ev_biz else biz,
 		"skor": [m.skor[1], m.skor[-1]] if ev_biz else [m.skor[-1], m.skor[1]],
-		"oyuncu": Ayar.profil.kimlik, "zaman": Time.get_unix_time_from_system(),
+		"oyuncu": Ayar.profil.kimlik, "zaman": Time.get_unix_time_from_system(), "izlendi": ana.izleme(),
 		"olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"]).map(func(o): return [o[0], o[1], biz if o[2] == 1 else rakip, o[3]])}
 	var b = Lig._oku("bekleyen", {})
 	if not (b is Dictionary): b = {}
 	b["s%d/%s" % [Lig.sezon(), id]] = kayit
 	Lig.yaz("bekleyen", b)
-	Ortak.skor_ekle(int((3 if kayit.skor[0 if ev_biz else 1] > kayit.skor[1 if ev_biz else 0] else (1 if kayit.skor[0] == kayit.skor[1] else 0)) * Ortak.carpan()))
+	if not ana.izleme(): Ortak.skor_ekle(int((3 if kayit.skor[0 if ev_biz else 1] > kayit.skor[1 if ev_biz else 0] else (1 if kayit.skor[0] == kayit.skor[1] else 0)) * Ortak.carpan()))
 	Sunucu.lig_bekleyenleri_gonder()
 
 func _golleri_izle():

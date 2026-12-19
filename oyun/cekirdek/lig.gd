@@ -68,3 +68,41 @@ static func siradaki(takim: String) -> Dictionary:
 	for m in fikstur():
 		if (m.ev == takim or m.dep == takim) and not s.has(m.id): return m
 	return {}
+
+# Y7: kullanıcının oynadığı haftalara kadar (o hafta dahil) sonucu olmayan diğer fikstür maçları — izlenebilir ya da
+# simüle edilebilir. Kullanıcının fikstürü bittiyse kalan bütün maçlar.
+static func diger_maclar(takim: String) -> Array:
+	if takim == "": return []
+	var s := sonuclar(); var son_hafta := 0; var bitti := true
+	for m in fikstur():
+		if m.ev == takim or m.dep == takim:
+			if s.has(m.id): son_hafta = maxi(son_hafta, int(m.hafta))
+			else: bitti = false
+	var l := []
+	for m in fikstur():
+		if m.ev == takim or m.dep == takim or s.has(m.id): continue
+		if bitti or int(m.hafta) <= son_hafta: l.append(m)
+	return l
+
+# Hızlı simülasyon: takım güçlerine göre Poisson gol sayıları (ev sahibine küçük avantaj); sonuç bekleyenlere yazılır
+# ve bağlantı varsa gönderilir (sunucuda her maç yalnız bir kez kaydedilir).
+static func simule_et(m: Dictionary, rng: RandomNumberGenerator = null) -> Array:
+	if rng == null: rng = RandomNumberGenerator.new(); rng.randomize()
+	var ge := float(Takimlar.bul(m.ev).get("guc", 70)); var gd := float(Takimlar.bul(m.dep).get("guc", 70))
+	var oran := pow(ge / gd, 2.5)
+	var skor := [_poisson(1.25 * oran + 0.2, rng), _poisson(1.25 / oran, rng)]
+	var kayit := {"ev": m.ev, "dep": m.dep, "skor": skor, "oyuncu": Ayar.profil.get("kimlik", ""),
+		"zaman": Time.get_unix_time_from_system(), "simule": true, "olaylar": []}
+	var b = _oku("bekleyen", {})
+	if not (b is Dictionary): b = {}
+	b["s%d/%s" % [sezon(), m.id]] = kayit
+	yaz("bekleyen", b)
+	return skor
+
+static func _poisson(l: float, rng: RandomNumberGenerator) -> int:
+	var e := exp(-clampf(l, 0.05, 6.0)); var k := 0; var p := 1.0
+	while true:
+		p *= rng.randf()
+		if p <= e or k > 9: return k
+		k += 1
+	return k

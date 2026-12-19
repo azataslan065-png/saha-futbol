@@ -141,7 +141,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
       Ayrıca taç sonsuz döngüsü (Y9 hatası) düzeltildi.
 - [x] Y5. Şut anında kalecinin yanlış tepkisi; kaleci/oyuncu davranışının bozulduğu durumlar (şut anında gerçek fizikle varış tahmini, yalnız rakip vuruşuna dalış, dalış konumlanmayla ezilmiyor)
 - [x] Y6. Orta hakem + yan hakemler (koşan) (mac/hakemler.gd: çapraz sistem, ofsayt bayrağı, faul/kart işareti)
-- [ ] Y7. Lig maçından sonra diğer fikstür maçları izlenebilir ya da elle simüle edilebilir
+- [x] Y7. Lig maçından sonra diğer fikstür maçları izlenebilir ya da elle simüle edilebilir (Lig sekmesi "Diğer maçlar": İzle — yapay zekâlar, HIZ 1×/2×/4×, tören, tekrarlar; Simüle et / Hepsini simüle et — güce göre Poisson; maç sonunda "Diğer maçlar" düğmesi)
 - [ ] Y8. Kullanıcı kendi takımını kurar/özelleştirir (logo, forma, renk); hazır takımlar kaldırılır, admin takım ekleyemez
 - [x] Y9. Taç elle (top baş üstünde tutulur, PAS kısa / ORTA-ŞUT uzun, ≤14 m/sn, ayakla vuruş yok), taçtan doğrudan gol yok (kale vuruşu/korner), taç/korner/kale vuruşundan ofsayt yok, geri pas kuralı (kaleci arkadaş pasını / taçı elle alamaz). Test: araclar/kural_testi.gd
 - [ ] Y10. Bütün simge/logolar özgün çizim (hazır emoji yok)

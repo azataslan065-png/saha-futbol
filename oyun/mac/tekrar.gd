@@ -43,6 +43,7 @@ func _unhandled_input(e: InputEvent):
 func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
 	if kareler.size() < 10: return
 	oynuyor = true; _atla = false
+	var gizliydi: bool = ana.dokunmatik != null and ana.dokunmatik.gizli_dugmeler    # izleyicide düğmeler zaten gizli
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = true
 	var son: Array = kareler[kareler.size() - 1]
 	await gecis.kapat("TEKRAR")                      # canlı → tekrar: şeritler ekranı örter, arkada sahne değişir
@@ -70,7 +71,7 @@ func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
 	gecis.rozet_yazi = ""
 	_uygula(son)
 	top.set_physics_process(true)
-	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = false
+	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = gizliydi
 	oynuyor = false
 	await gecis.ac()
 

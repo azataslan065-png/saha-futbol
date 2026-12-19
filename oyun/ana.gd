@@ -72,7 +72,8 @@ func _ready():
 	_takimlar()
 	var cl := CanvasLayer.new(); add_child(cl)
 	dokunmatik = Dokunmatik.new(); cl.add_child(dokunmatik)
-	if ag_rol() == "izle": dokunmatik.gizli_dugmeler = true          # izleyici: oyun düğmeleri yok
+	if ag_rol() == "izle" or izleme(): dokunmatik.gizli_dugmeler = true          # izleyici: oyun düğmeleri yok
+	if izleme(): _izleme_hizi_kur(cl)
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
 	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5)
 	_durum_bekci()
@@ -82,7 +83,7 @@ func _ready():
 		if toren.asama == "devre_bekle": toren.devre_menusu_kapandi()
 		elif mac.durum == "devre_arasi" and not toren.calisiyor(): mac.durum_sure = 0.0)
 	mac.olay.connect(func(tur, _v):
-		if tur == "devre_arasi" and not mac.yapay_ev:
+		if tur == "devre_arasi" and (not mac.yapay_ev or izleme()):
 			if Toren.uygun(self): toren.devre_arasi()
 			else: menu.ac(true)
 		if tur == "mac_sonu" and Toren.uygun(self): toren.mac_sonu())
@@ -93,7 +94,7 @@ func _ready():
 	mac.olay.connect(func(tur, _v):
 		if tur in ["faul", "ofsayt", "devre_arasi", "mac_sonu", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
 		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_tekrari(_v)
-		if tur == "mac_sonu" and not mac.yapay_ev: _mac_bitti())
+		if tur == "mac_sonu" and (not mac.yapay_ev or izleme()): _mac_bitti())
 	top.direge_carpti.connect(func(g): Ses.cal("direk", clampf(g / 15.0, 0.2, 1.0)); _tribun_patlama = maxf(_tribun_patlama, 0.6))
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal("vurus", clampf(g / 20.0, 0.1, 0.5)))
 	# spiker, yorumcu, stat anonsu, taraftar: Ses Kaydı sayfasındaki kayıtlarla (mac/anlatici.gd, cekirdek/anlatim.gd)
@@ -163,8 +164,11 @@ func stadyum_adi() -> String:
 	var tk := Takimlar.bul(ev_sahibi_adi())
 	return tk.stadyum if not tk.is_empty() else ""
 
+func izleme() -> bool: return bool(Ayar.mac.get("izle", false))
+
 func takim_adi(t: int) -> String:
 	if ag_rol() != "": return str(Ayar.mac.get("ev_ad" if t == 1 else "dep_ad", "EV" if t == 1 else "DEP"))
+	if t == 1 and Ayar.mac.has("ev_adi"): return str(Ayar.mac.ev_adi)
 	if t == 1: return Ayar.profil.takim if Ayar.profil.get("takim", "") != "" else "EV"
 	return Ayar.mac.get("rakip_adi", "Fehimspor FK" if Ayar.profil.get("takim", "") != "Fehimspor FK" else "Naimspor FK")
 
@@ -173,7 +177,7 @@ func _gol_tekrari(veri: Dictionary):
 	var o = veri.get("oyuncu")
 	var yazi: String = (o.bilgi.get("soyad", "") if o else "") + (" (k.k.)" if veri.get("kendi_kalesine", false) else "")
 	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0))
-	if not Ayar.tekrarlar or mac.yapay_ev or ag: return       # çevrimiçi maçta oyun durmaz
+	if not Ayar.tekrarlar or (mac.yapay_ev and not izleme()) or ag: return       # çevrimiçi maçta oyun durmaz
 	mac.bekle = true
 	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  %d'  %s" % [veri.get("dakika", 0), yazi])
 	mac.bekle = false
@@ -234,7 +238,7 @@ func _takimlar():
 	ok.material_override = om; ok.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ok.visible = false
 	add_child(ok)
 	mac = Mac.new(); mac.name = "Mac"
-	mac.yapay_ev = has_meta("yapay_ev")
+	mac.yapay_ev = has_meta("yapay_ev") or izleme()          # izleme: lig fikstüründeki başka maçı yapay zekâlar oynar
 	add_child(mac)
 	if not has_meta("yapay_ev"): mac.SURE_DAKIKA_SN = float(Ortak.ayar("mac_suresi", "6")) * 60.0 / 90.0   # Admin Paneli → Oyun ayarları
 	if float(Ayar.mac.get("sure_dk", 0)) > 0.0: mac.SURE_DAKIKA_SN = float(Ayar.mac.sure_dk) * 60.0 / 90.0   # oda sahibinin seçtiği süre
@@ -439,7 +443,20 @@ func mactan_cik():
 		return
 	ust_menu()
 
+# Lig maçı izlerken hız düğmesi: 1× → 2× → 4× (oyun zamanı hızlanır; çıkışta 1×)
+func _izleme_hizi_kur(cl: CanvasLayer):
+	var b := Tema.dugme("HIZ 1×", func(): pass, false, 22)
+	b.custom_minimum_size = Vector2(130, 56)
+	b.pressed.connect(func():
+		var h := 1.0 if Engine.time_scale >= 4.0 else Engine.time_scale * 2.0
+		Engine.time_scale = h; b.text = "HIZ %d×" % int(h); Ses.tus())
+	cl.add_child(b)
+	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	b.offset_left -= Tema.guvenli_kenar().z; b.offset_right -= Tema.guvenli_kenar().z
+	tree_exiting.connect(func(): Engine.time_scale = 1.0)
+
 func ust_menu():
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	Ses.ugultu_kapat()
 	get_tree().change_scene_to_file("res://menu.tscn")

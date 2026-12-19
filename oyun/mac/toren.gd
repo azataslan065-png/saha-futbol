@@ -43,7 +43,7 @@ func calisiyor() -> bool: return asama != ""
 static func uygun(a: Node3D) -> bool:
 	# araç betikleri (sahne ana değil) törensiz çalışır; --toren ile zorlanır
 	if not (a.get_tree().current_scene == a or OS.get_cmdline_user_args().has("--toren")): return false
-	return a.ag == null and not a.mac.yapay_ev and a.antrenman == null and not (str(Ayar.mac.get("tur", "")) in ["antrenman", ""])
+	return a.ag == null and (not a.mac.yapay_ev or a.izleme()) and a.antrenman == null and not (str(Ayar.mac.get("tur", "")) in ["antrenman", ""])
 
 func _kisiler_al() -> Array:
 	var l := []

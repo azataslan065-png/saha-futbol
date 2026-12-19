@@ -327,6 +327,7 @@ func _lig():
 			ri.custom_minimum_size = Vector2(190, 60); ri.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ri)
 			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
 			b.custom_minimum_size = Vector2(180, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
+	_diger_maclar(takim)
 	_baslik("Puan durumu · Sezon %d" % Lig.sezon())
 	var tv := _kart()
 	tv.add_theme_constant_override("separation", 2)
@@ -352,6 +353,32 @@ func _lig():
 				else:
 					h.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
+
+# Y7: haftanın diğer maçları — izle (yapay zekâlar oynar, hız 1×/2×/4×) ya da hızlı simülasyon; sonuç tabloya işlenir
+func _diger_maclar(takim: String):
+	var l := Lig.diger_maclar(takim)
+	if l.is_empty(): return
+	_baslik("Diğer maçlar · %d maç bekliyor" % l.size())
+	var kv := _kart(); kv.add_theme_constant_override("separation", 6)
+	for f in l:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
+		h.add_child(Tema.rozet("%d" % int(f.hafta), Tema.KUTU, 18, false))
+		h.add_child(Simge.Arma.yeni(Takimlar.bul(f.ev), 34))
+		var e := Tema.etiket("%s – %s" % [f.ev, f.dep], 22); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e)
+		h.add_child(Simge.Arma.yeni(Takimlar.bul(f.dep), 34))
+		var iz := Tema.dugme("İzle", func(): mac_baslat("lig", {"izle": true, "ev_adi": f.ev, "rakip_adi": f.dep, "fikstur_id": str(f.id), "ev_sahibi": true}), false, 20)
+		iz.custom_minimum_size = Vector2(110, 54); h.add_child(iz)
+		var sm := Tema.dugme("Simüle et", func():
+			var sk := Lig.simule_et(f); Sunucu.lig_bekleyenleri_gonder()
+			_mesaj("Simülasyon", "%s %d – %d %s" % [f.ev, sk[0], sk[1], f.dep]); sec("lig"), true, 20)
+		sm.custom_minimum_size = Vector2(150, 54); h.add_child(sm)
+	if l.size() > 1:
+		kv.add_child(Tema.dugme("Hepsini simüle et", func():
+			var satir := []
+			for f in l:
+				var sk := Lig.simule_et(f); satir.append("%s %d – %d %s" % [f.ev, sk[0], sk[1], f.dep])
+			Sunucu.lig_bekleyenleri_gonder()
+			_mesaj("Simülasyon", "\n".join(satir)); sec("lig"), false, 22))
 
 # Sezon ödülü (istem §6.1): fikstür bitince takımın sırasına göre bir kez SL. Tutarlar Admin Paneli → Lig → Sezon
 # ödülleri (virgülle, 1.'den başlayarak); yoksa 10000, 6000, 3000, 1000.
