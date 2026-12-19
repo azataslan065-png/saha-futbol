@@ -182,8 +182,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y3 Gol videosu galeriye inmiyor → kaldır (doğrulanamıyor)
 - [x] Y4 Yapay zekâ duran topu çabuk kullanıyor → bekleme
 - [x] Y5 Top koşu temposunda kontrolden çıkmasın (depar dokunuşu kısaltıldı)
-- [ ] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme
-- [ ] Y7 Admin paneli komutları oyunlara ulaşmıyor → denetim ve düzeltme
+- [x] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme
+- [x] Y7 Admin paneli komutları oyunlara ulaşmıyor → denetim ve düzeltme
 - [ ] Y8 (1) Alt lig, düşme/çıkma
 - [ ] Y9 (2) Avrupa kupası: lig fikstürü gibi, kendi marşı/teması/geçiş animasyonu; Saha Kupası kendi geçişi
 - [ ] Y10 (3) Teknik direktör kariyeri

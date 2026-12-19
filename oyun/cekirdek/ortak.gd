@@ -65,7 +65,7 @@ func _ready():
 	_yenileme = o.get("yenileme", "")
 	uygulama_ayar = Ayar.profil.get("ortak_ayar", {})
 	ayarlar = Ayar.profil.get("ortak_ozel", {})
-	var t := Timer.new(); t.wait_time = 30.0; t.autostart = true; add_child(t); t.timeout.connect(_yokla)
+	var t := Timer.new(); t.wait_time = 15.0; t.autostart = true; add_child(t); t.timeout.connect(_yokla)      # yönetici komutları en geç 15 sn
 	var n := Timer.new(); n.wait_time = 60.0; n.autostart = true; add_child(n); n.timeout.connect(_nabiz)
 	_yokla()
 
@@ -398,8 +398,9 @@ func _notification(n: int):
 
 # ════════════ yönetici ayarları ve dinleme (30 sn'de bir yoklama) ════════════
 func _yokla():
-	var a = await oku("uygulamaAyar/" + UYG)
-	if baglanti:
+	var r0 := await _istek(HTTPClient.METHOD_GET, "uygulamaAyar/" + UYG)
+	var a = r0.get("veri") if r0.ok else null
+	if baglanti and r0.ok:                                # okuma başarısızsa (yetki/ağ) son bilinen ayar korunur
 		uygulama_ayar = a if a is Dictionary else {}
 		Ayar.profil["ortak_ayar"] = uygulama_ayar
 	var oz = await oku("uygulamaOzel/" + UYG)
@@ -444,7 +445,7 @@ func ayar_uygula():
 	_bant_goster(metin if metin != Ayar.profil.get("bant_kapali", "") else "")
 	var te: Dictionary = a.get("tamEkran", {}) if a.get("tamEkran") is Dictionary else {}
 	if oyuncu.has("uid") and te.get("acik", false) and te.has("id") and Ayar.profil.get("tam_ekran", "") != te.id and not _kutu_sira.any(func(k): return k.id == te.id):
-		kutu(str(te.get("baslik", "Duyuru")), str(te.get("metin", "")), te.id, func(): Ayar.profil["tam_ekran"] = te.id; Ayar.kaydet())
+		kutu(str(te.get("baslik", "Duyuru")), str(te.get("metin", "")), te.id, func(): Ayar.profil["tam_ekran"] = te.id; Ayar.kaydet(), false, str(te.get("gorsel", "")), str(te.get("dugme", "")))
 
 func engelli() -> bool: return _perde != null and _perde.visible
 
@@ -577,9 +578,19 @@ func _bant_goster(metin: String):
 	_bant.get_node("HBoxContainer/E").text = metin
 
 # Aynı anda tek kutu; sıradakiler sonra
-func kutu(baslik: String, metin: String, id: String, kapaninca: Callable = Callable(), uyari := false):
-	_kutu_sira.append({"baslik": baslik, "metin": metin, "id": id, "f": kapaninca, "uyari": uyari})
+func kutu(baslik: String, metin: String, id: String, kapaninca: Callable = Callable(), uyari := false, gorsel := "", dugme := ""):
+	_kutu_sira.append({"baslik": baslik, "metin": metin, "id": id, "f": kapaninca, "uyari": uyari, "gorsel": gorsel, "dugme": dugme})
 	if _kutu == null: _kutu_ac()
+
+func _gorsel_indir(url: String, tr: TextureRect) -> void:
+	var h := HTTPRequest.new(); add_child(h); h.timeout = 15.0
+	if h.request(url) != OK: h.queue_free(); return
+	var r: Array = await h.request_completed
+	h.queue_free()
+	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] >= 400 or not is_instance_valid(tr): return
+	var b: PackedByteArray = r[3]; var im := Image.new()
+	if im.load_jpg_from_buffer(b) != OK and im.load_png_from_buffer(b) != OK and im.load_webp_from_buffer(b) != OK: return
+	tr.texture = ImageTexture.create_from_image(im)
 
 func _kutu_ac():
 	if _kutu_sira.is_empty(): _kutu = null; return
@@ -591,8 +602,12 @@ func _kutu_ac():
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v)
 	var b := Tema.etiket(k.baslik, 32, Color(0.98, 0.75, 0.15) if k.uyari else Tema.VURGU); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(b)
+	if str(k.get("gorsel", "")).begins_with("https://"):          # tam ekran duyurunun görseli (Yönetim Paneli)
+		var tr := TextureRect.new(); tr.custom_minimum_size = Vector2(660, 300); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; v.add_child(tr)
+		_gorsel_indir(str(k.gorsel), tr)
 	var m := Tema.etiket(k.metin, 24, Tema.YAZI, true); m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(m)
-	v.add_child(Tema.dugme("Tamam", func():
+	v.add_child(Tema.dugme(str(k.get("dugme", "")) if str(k.get("dugme", "")) != "" else "Tamam", func():
 		var x: Dictionary = _kutu_sira.pop_front()
 		_kutu.queue_free(); _kutu = null
 		if x.f.is_valid(): x.f.call()
