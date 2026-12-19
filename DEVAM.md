@@ -177,9 +177,9 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z20 (ana sayfa iki sütun + kulüp durumu + 4 sütunlu kutucuk ızgarası; Lig alt sekmeleri; Takım 3 sütunlu ızgara) Menü arayüzü ve düğme düzeni yeniden
 
 ## 2026-12-19 23:01 isteği (Y)
-- [ ] Y1 Açılış: Godot açılış ekranı kapalı, Azat GAMES videosu (ogv) ilk sahne
-- [ ] Y2 Giriş ekranına "Godot Game Engine 4.6" logosu
-- [ ] Y3 Gol videosu galeriye inmiyor → kaldır (doğrulanamıyor)
+- [x] Y1 Açılış: Godot açılış ekranı kapalı, Azat GAMES videosu (ogv) ilk sahne
+- [x] Y2 Giriş ekranına "Godot Game Engine 4.6" logosu
+- [x] Y3 Gol videosu galeriye inmiyor → kaldır (doğrulanamıyor)
 - [ ] Y4 Yapay zekâ duran topu çabuk kullanıyor → bekleme
 - [ ] Y5 Top koşu temposuna göre kontrolden çıkabilsin
 - [ ] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme

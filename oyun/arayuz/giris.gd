@@ -79,6 +79,12 @@ func _ui_kur():
 	# sürüm (sağ üst)
 	var surum := Tema.etiket("Sürüm %s%s" % [Ayar.SURUM, " · TEST" if Ayar.TEST else ""], 18, Tema.SOLUK)
 	ui.add_child(surum); surum.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); surum.position += Vector2(-280, 24)
+	# motor logosu (sol alt, küçük): Godot Game Engine 4.6
+	var gl := TextureRect.new(); gl.texture = load("res://varliklar/acilis/godot_4_6.png")
+	gl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; gl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	gl.mouse_filter = Control.MOUSE_FILTER_IGNORE; gl.modulate = Color(1, 1, 1, 0.85)
+	ui.add_child(gl); gl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	gl.offset_left = 32 + Tema.guvenli_kenar().x; gl.offset_right = gl.offset_left + 205; gl.offset_top = -205; gl.offset_bottom = -135
 	# üç çizgili menü (sağ alt)
 	var men := Tema.dugme("≡", _hesap_menusu); men.custom_minimum_size = Vector2(70, 70)
 	men.add_theme_font_size_override("font_size", 40)

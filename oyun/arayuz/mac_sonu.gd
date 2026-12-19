@@ -109,12 +109,6 @@ func goster(a: Node3D):
 	var d2 := HBoxContainer.new(); d2.add_theme_constant_override("separation", 12); v.add_child(d2)
 	var bk := Tema.dugme("Sonucu görsel olarak kaydet", func(): _gorsel_kaydet(), false, 22); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bk)
 	var bp := Tema.dugme("Paylaş", func(): _paylas(m), false, 22); bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bp)
-	# Z17: gol videoları (her gol için)
-	if not ana.tekrar.klipler.is_empty():
-		var d3 := HFlowContainer.new(); d3.add_theme_constant_override("h_separation", 10); d3.add_theme_constant_override("v_separation", 8); v.add_child(d3)
-		for kl in ana.tekrar.klipler:
-			var gv := Tema.dugme("Gol videosu · %d' %s" % [int(kl.dakika), str(kl.yazi)], func(): _gol_videosu(kl), false, 20)
-			gv.custom_minimum_size = Vector2(300, 52); d3.add_child(gv)
 	if ana.ag == null and not ana.izleme() and Ayar.mac.get("tur", "") in ["lig", "kupa", "serbest"]:
 		var bb := Tema.dugme("Basın toplantısı", func(): _basin(), true, 22); bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bb)
 		_basin_dugme = bb
@@ -244,64 +238,6 @@ func _gorsel_kaydet():
 	if hata != OK:
 		yol = "user://" + ad; hata = img.save_png(yol)
 	_bilgi.text = ("Kaydedildi: Resimler › SAHA FUTBOL › " + ad) if hata == OK and not yol.begins_with("user://") else ("Kaydedildi (uygulama klasörü): " + ad if hata == OK else "Kaydedilemedi.")
-
-# Gol videosu (Z17): klip yayın açısından oynatılır, 15 kare/sn yakalanır (480 piksel genişlik, köşede SAHA FUTBOL ve
-# dakika-golcü yazısı), arka planda hareketli GIF'e kodlanır ve Resimler/SAHA FUTBOL klasörüne kaydedilir; galeride
-# oynar, WhatsApp/Telegram'da video gibi gönderilebilir.
-var _video_ilerleme := 0.0
-func _gol_videosu(kl: Dictionary):
-	visible = false
-	var cl := CanvasLayer.new(); cl.layer = 30; get_parent().add_child(cl)
-	var etk := PanelContainer.new(); etk.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(0.02, 0.03, 0.06, 0.75), 8))
-	var el := Tema.etiket("SAHA FUTBOL  ·  %d' %s  ·  %s %d-%d %s" % [int(kl.dakika), str(kl.yazi), ana.kisa_ad(1), ana.mac.skor[1], ana.mac.skor[-1], ana.kisa_ad(-1)], 22, Tema.VURGU, false, "Bold")
-	etk.add_child(el); cl.add_child(etk)
-	etk.anchor_top = 1; etk.anchor_bottom = 1; etk.offset_left = 24; etk.offset_top = -64; etk.offset_bottom = -20
-	var kareler := []
-	var yakala := [true]
-	ana.tekrar.oynat(kl.kareler, [["yayin", 1.0]], "VİDEO", "%d' GOL" % int(kl.dakika))
-	await get_tree().process_frame
-	var n := 0
-	var bas_ms := Time.get_ticks_msec()
-	while ana.tekrar.oynuyor and yakala[0]:
-		ana.tekrar.gecis.gec_goster(false)
-		await RenderingServer.frame_post_draw
-		if n % 4 == 0 and kareler.size() < 160:
-			var im := get_viewport().get_texture().get_image()
-			im.resize(480, int(480.0 * im.get_height() / im.get_width()), Image.INTERPOLATE_BILINEAR)
-			im.convert(Image.FORMAT_RGB8)
-			kareler.append(im)
-		n += 1
-	cl.queue_free()
-	# kare süresi gerçek oynatma hızından (telefon yavaş çizse de video gerçek hızda oynar)
-	var gecikme := clampi(roundi(float(Time.get_ticks_msec() - bas_ms) / maxf(kareler.size(), 1.0) / 10.0), 4, 20)
-	# kodlama: arka planda
-	var pcl := CanvasLayer.new(); pcl.layer = 30; get_parent().add_child(pcl)
-	var pk := PanelContainer.new(); pk.add_theme_stylebox_override("panel", Tema.kutu_stil(Tema.PANEL, 16)); pcl.add_child(pk)
-	pk.set_anchors_and_offsets_preset(Control.PRESET_CENTER); pk.custom_minimum_size = Vector2(520, 130)
-	var pv := VBoxContainer.new(); pk.add_child(pv)
-	var pl := Tema.etiket("Gol videosu hazırlanıyor… %0", 26, Tema.YAZI, false, "Bold"); pv.add_child(pl)
-	var pb := ProgressBar.new(); pb.max_value = 1.0; pb.custom_minimum_size = Vector2(480, 24); pb.show_percentage = false; pv.add_child(pb)
-	pk.position = (get_viewport().get_visible_rect().size - Vector2(520, 130)) * 0.5
-	_video_ilerleme = 0.0
-	var sonuc := [PackedByteArray()]
-	var gorev := WorkerThreadPool.add_task(func(): sonuc[0] = GifYazici.yaz(kareler, gecikme, func(x): _video_ilerleme = x))
-	while not WorkerThreadPool.is_task_completed(gorev):
-		pb.value = _video_ilerleme; pl.text = "Gol videosu hazırlanıyor… %%%d" % int(_video_ilerleme * 100.0)
-		await get_tree().create_timer(0.1, true).timeout
-	WorkerThreadPool.wait_for_task_completion(gorev)
-	pcl.queue_free()
-	var ad := "SAHA_FUTBOL_gol_%s.gif" % Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var klasor := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
-	var yol := klasor.path_join("SAHA FUTBOL").path_join(ad) if klasor != "" else "user://" + ad
-	if klasor != "": DirAccess.make_dir_recursive_absolute(klasor.path_join("SAHA FUTBOL"))
-	var f := FileAccess.open(yol, FileAccess.WRITE)
-	if f == null: yol = "user://" + ad; f = FileAccess.open(yol, FileAccess.WRITE)
-	if f: f.store_buffer(sonuc[0]); f.close()
-	visible = true
-	_bilgi.text = ("Gol videosu kaydedildi: Resimler › SAHA FUTBOL › %s (%d KB). Galeriden WhatsApp'a ya da başka uygulamaya gönderebilirsin." % [ad, sonuc[0].size() / 1024]) if f and not yol.begins_with("user://") else ("Gol videosu kaydedildi (uygulama klasörü): " + ad if f else "Gol videosu kaydedilemedi.")
-	son_video = yol
-
-var son_video := ""
 
 # Sonuç metni WhatsApp paylaşımıyla (yüklü değilse tarayıcıda) açılır
 func _paylas(m: Mac):
