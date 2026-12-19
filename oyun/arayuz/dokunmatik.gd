@@ -27,6 +27,8 @@ var fps_gizli := false
 var gizli_dugmeler := false      # tekrar sırasında
 var ruzgar := Vector2.ZERO        # m/s, ekran yönünde (x sağ, y aşağı)
 signal duraklat_istendi
+signal taktik_istendi
+var engel_alanlari: Array = []          # bu dikdörtgenlerdeki dokunuşlar oyuna gitmez (maç içi taktik paneli)
 var skor_yazi := ""
 # Ayrıntılı skorbord (maçta): {ev, dep, ev_renk, dep_renk, skor:[a,b], dk, sn, devre, uzatma, kirmizi:[a,b], son_olay, hakimiyet}
 var skorbord := {}
@@ -61,6 +63,7 @@ func _merkez(d: Array) -> Vector2:
 	var s := get_viewport_rect().size
 	return s - (_yer(d)[0] as Vector2) - Vector2(kenar.z, kenar.w)
 func _duraklat_yeri() -> Vector2: return Vector2(get_viewport_rect().size.x - 44 - kenar.z, 40 + kenar.y)
+func _taktik_yeri() -> Vector2: return _duraklat_yeri() - Vector2(70, 0)
 
 func _duzen_girdi(e: InputEvent):
 	if e is InputEventScreenTouch:
@@ -92,6 +95,10 @@ func _input(e: InputEvent):
 	if e is InputEventScreenTouch:
 		if e.pressed and e.position.distance_to(_duraklat_yeri()) < 36:
 			duraklat_istendi.emit(); return
+		if e.pressed and e.position.distance_to(_taktik_yeri()) < 34:
+			taktik_istendi.emit(); return
+		if e.pressed:
+			for r in engel_alanlari: if (r as Rect2).has_point(e.position): return
 		if e.pressed:
 			for d in DUGMELER:
 				if e.position.distance_to(_merkez(d)) < _yaricap(d) * 1.15:
@@ -251,6 +258,13 @@ func _draw():
 	draw_arc(dk, 28, 0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
 	draw_rect(Rect2(dk + Vector2(-8, -10), Vector2(5, 20)), Color(1, 1, 1))
 	draw_rect(Rect2(dk + Vector2(3, -10), Vector2(5, 20)), Color(1, 1, 1))
+	var tk := _taktik_yeri()                               # maç içi taktik düğmesi (üç kaydırıcı simgesi)
+	draw_circle(tk, 28, Color(0.03, 0.05, 0.09, 0.6))
+	draw_arc(tk, 28, 0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
+	for j in 3:
+		var yy := tk.y - 9 + j * 9
+		draw_line(Vector2(tk.x - 11, yy), Vector2(tk.x + 11, yy), Color(1, 1, 1), 2.0)
+		draw_circle(Vector2(tk.x - 6 + j * 6, yy), 3.5, Tema.VURGU)
 	if not fps_gizli: draw_string(f, Vector2(boy.x - 150 - kenar.z, 46 + kenar.y), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
 	if bilgi_sure > 0.0 and bilgi_goster:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x

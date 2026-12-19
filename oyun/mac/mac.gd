@@ -131,8 +131,32 @@ func _aktif(t: int) -> Array: return takim[t].filter(func(o): return _oyunda(o))
 func _dizilis(t: int) -> Array: return ana.DIZILIS if t == 1 else ana.DIZILIS_DEP
 var agirlik := {1: 0.0, -1: 0.0}     # takım ağırlığı: -1 savunma · 0 dengeli · +1 hücum
 var baski := {1: 1.0, -1: 1.0}       # başlangıç baskısı: 0,6 düşük · 1 orta · 1,4 yüksek
+# Maç içi anlık taktik (2026-12-19): oyun durmadan küçük panelden değişir; yapay zekâ da skora ve süreye göre değiştirir
+var cizgi := {1: 0.0, -1: 0.0}        # defans hattı: -8 (geride) … +8 (önde) m
+var genislik := {1: 1.0, -1: 1.0}     # hücum genişliği: 0,8 dar … 1,25 geniş
+var tempo := {1: 1.0, -1: 1.0}        # tempo: 0,75 sakin (top tutma) … 1,3 hızlı (çabuk karar, çok koşu)
+var _yz_taktik := {}
+var _yz_t := 2.0                   # takım → son yapay zekâ taktik durumu
 var degisiklik := {1: 0, -1: 0}
 func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + devre_tabani(devre) + 1
+
+# Yapay zekâ taktiği: geride kalan takım 60'tan sonra hücuma kalkar (önde hat, yüksek pres, hızlı tempo), önde olan
+# 70'ten sonra kapanır; eksik kalan takım savunmaya çekilir. Değişince kullanıcıya kısa bilgi.
+func yz_taktik():
+	for t in [1, -1]:
+		if t == 1 and not yapay_ev: continue
+		var fark: int = skor[t] - skor[-t]; var dk := dakika()
+		var d := "dengeli"
+		if _kirmizi_say(t) > _kirmizi_say(-t): d = "savunma"
+		elif fark < 0 and dk >= 60: d = "hucum"
+		elif fark > 0 and dk >= 70: d = "savunma"
+		if _yz_taktik.get(t, "") == d: continue
+		_yz_taktik[t] = d
+		match d:
+			"hucum": agirlik[t] = 1.0; baski[t] = 1.3; cizgi[t] = 5.0; genislik[t] = 1.15; tempo[t] = 1.2
+			"savunma": agirlik[t] = -1.0; baski[t] = 0.75; cizgi[t] = -5.0; genislik[t] = 0.9; tempo[t] = 0.85
+			_: agirlik[t] = 0.0; baski[t] = 1.0; cizgi[t] = 0.0; genislik[t] = 1.0; tempo[t] = 1.0
+		if d != "dengeli" or dk > 5: _olay("yz_taktik", null, {"takim": t, "durum": d})
 
 func _yaz(y: String, s := 1.6):
 	if ana.dokunmatik: ana.dokunmatik.bilgi(y, s, false)          # olay yazısı ekranda gösterilmez
@@ -200,6 +224,8 @@ func adim(dt: float, giris):
 			elif not antrenman:
 				sure += dt
 				_sure_kontrol()
+				_yz_t -= dt
+				if _yz_t <= 0.0: _yz_t = 2.0; yz_taktik()
 		"bitti":
 			pass
 	if surucu: ist[_takim(surucu)]["hakimiyet"] += 1
@@ -1586,7 +1612,7 @@ func _yapay_zeka(dt: float):
 			if o == bas1 and surucu and topa.length() < 3.0: istek = istek.limit_length(2.6); o.bakis = topa.normalized()
 			if durum == "duran" or durum == "gol" or durum == "devre_arasi" or durum == "bitti": istek = istek.limit_length(2.0)
 			if _sersem.get(o, 0.0) > 0.0: istek *= 0.35
-			istek *= clampf(zorluk(t), 0.85, 1.1)
+			istek *= clampf(zorluk(t), 0.85, 1.1) * lerpf(0.94, 1.06, clampf((float(tempo[t]) - 0.75) / 0.55, 0.0, 1.0))
 			o.sur(istek * _sakat_carpani(o), dt)
 			if istek.length() < 0.5:
 				var b := top.position - o.position
@@ -1610,7 +1636,7 @@ func _varis(o: Futbolcu) -> float:
 func _savunma_cizgisi(t: int) -> float:
 	# hat: topun 22 m gerisi, kendi ceza sahası ile orta saha arasında; tek çizgi
 	var y := hy(t)
-	var s := clampf(top.position.x * y - 22.0, -Ayar.SAHA_X + 12.0, 8.0)
+	var s := clampf(top.position.x * y - 22.0 + float(cizgi[t]), -Ayar.SAHA_X + 10.0, 14.0)
 	return s * y
 
 func _bolge(i: int, t: int, hucum: bool, savunma_x: float) -> Vector3:
@@ -1618,7 +1644,7 @@ func _bolge(i: int, t: int, hucum: bool, savunma_x: float) -> Vector3:
 	var taban: Vector3 = _dizilis(t)[i] * Vector3(y, 1, y)
 	var kay := clampf(top.position.x * 0.55, -28.0, 28.0)
 	var ileri: float = ((8.0 if hucum else -4.0) + agirlik[t] * 5.0) * y
-	var p := Vector3(taban.x + kay + ileri, 0, taban.z * (1.2 if hucum else 0.8) + top.position.z * 0.25)
+	var p := Vector3(taban.x + kay + ileri, 0, taban.z * (1.2 if hucum else 0.8) * float(genislik[t]) + top.position.z * 0.25)
 	if i >= 1 and i <= 4:                      # savunma dörtlüsü tek çizgi
 		p.x = savunma_x + (6.0 * y if hucum and (i == 1 or i == 4) else 0.0)   # bekler bindirir
 		if hucum and (i == 1 or i == 4): p.z = taban.z * 1.35
@@ -1630,13 +1656,13 @@ func _bolge(i: int, t: int, hucum: bool, savunma_x: float) -> Vector3:
 		var hk := i * 2 + (1 if t == 1 else 0)
 		_ofs_hata[hk] = clampf(float(_ofs_hata.get(hk, -0.8)) + randf_range(-0.06, 0.06), -2.0, 1.8)
 		p.x = (cizgi + _ofs_hata[hk]) * y
-	if (i == 5 or i == 8) and hucum: p.z = signf(taban.z) * 28.0     # kanatlar genişler
+	if (i == 5 or i == 8) and hucum: p.z = signf(taban.z) * 28.0 * clampf(float(genislik[t]), 0.8, 1.15)     # kanatlar genişler
 	p.x = clampf(p.x, -50.0, 50.0); p.z = clampf(p.z, -32.0, 32.0)
 	return p
 
 func _topla_ai(o: Futbolcu, t: int, dt: float):
 	var k := o.get_instance_id()
-	_karar[k] = _karar.get(k, 0.0) - dt
+	_karar[k] = _karar.get(k, 0.0) - dt * float(tempo[t])          # tempo: karar (pas / şut / sürme) sıklığı
 	var kale := _kale(t)
 	var d := kale - o.position; d.y = 0
 	var baski := 99.0

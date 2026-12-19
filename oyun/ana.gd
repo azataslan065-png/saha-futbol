@@ -81,6 +81,8 @@ func _ready():
 	if ag_rol() == "izle" or izleme(): dokunmatik.gizli_dugmeler = true          # izleyici: oyun düğmeleri yok
 	if izleme(): _izleme_hizi_kur(cl)
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
+	taktik_panel = TaktikPanel.new(); add_child(taktik_panel); taktik_panel.kur(self)
+	dokunmatik.taktik_istendi.connect(func(): if ag == null or ag_rol() == "ev": taktik_panel.ac(not taktik_panel.kok.visible))
 	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5, false)
 	_durum_bekci()
 	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
@@ -298,6 +300,7 @@ var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 var _tar := {}                    # taraftar durumu (gölgelendiriciye)
 var _tv_t := 0.0                  # canlı TV ekranı güncelleme sayacı
 var _muzik_acik := false
+var taktik_panel: TaktikPanel
 
 func _takimlar():
 	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
