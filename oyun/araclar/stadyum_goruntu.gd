@@ -21,6 +21,20 @@ func _initialize():
 	a.mac.skor[1] = 2; a.mac.skor[-1] = 1
 	a._tv_t = 0.0
 	for i in 3: await process_frame
+	if ar.has("--canli"):                              # canlı yayın: oyun 1 sn akar, sonra yakın TV görüntüsü
+		a.mac.bekle = false
+		for i in 90: await process_frame
+		a.stadyum.tv_gecikme = 3.0          # görüntü için: kamera TV'ye dönünce ekranda önceki yayın kareleri kalsın
+		a.set_process(false); a.set_physics_process(false); a.dokunmatik.visible = false
+		var cc: Camera3D = a.kamera
+		cc.fov = 34; cc.global_position = Vector3(-15, 16, 0); cc.look_at(Vector3(-75, 18, 0))
+		await _kaydet("s%s_canli" % sv)
+		cc.global_position = Vector3(0, 14, 10); cc.look_at(Vector3(0, 18, -60))
+		await _kaydet("s%s_canli_karsi" % sv)
+		a.set_process(true)
+		for i in 40: await process_frame
+		await _kaydet("s%s_canli_mac" % sv)
+		quit(); return
 	a.set_process(false); a.set_physics_process(false)
 	a.dokunmatik.visible = false
 	var c: Camera3D = a.kamera; c.fov = 50

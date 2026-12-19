@@ -12,11 +12,11 @@ const STADYUM := [
 	{"ad": "İlçe Stadı", "fiyat": 4000, "ana": 9, "karsi": 6, "kale": 0, "cati": [true, false, false], "led": false, "tv": 0, "isik": "direk",
 		"anlat": "Beton ana tribün ve sac çatı (direkli), karşıda açık tribün; boyalı panolar."},
 	{"ad": "Şehir Stadı", "fiyat": 10000, "ana": 14, "karsi": 12, "kale": 8, "cati": [true, true, false], "led": true, "tv": 0, "isik": "kule",
-		"anlat": "Dört tribün, iki yan tribün çatılı, kale arkaları açık; LED panolar ve ışık kuleleri."},
-	{"ad": "Modern Arena", "fiyat": 20000, "ana": 18, "karsi": 18, "kale": 14, "cati": [true, true, true], "led": true, "tv": 1, "isik": "kule",
-		"anlat": "Dört tribün tamamen çatılı, koltuklu; canlı TV ekranı (skor, dakika, takımlar)."},
-	{"ad": "Süper Arena", "fiyat": 35000, "ana": 22, "karsi": 22, "kale": 22, "cati": [true, true, true], "led": true, "tv": 2, "isik": "kule",
-		"anlat": "En büyük kapasite, beyaz membran çatı, renkli cephe, iki canlı TV ekranı."},
+		"anlat": "Dört tribün köşelerde birleşik, iki yan tribün çatılı, kale arkaları açık; LED panolar ve ışık kuleleri."},
+	{"ad": "Modern Arena", "fiyat": 20000, "ana": 18, "karsi": 18, "kale": 14, "cati": [true, true, true], "led": true, "tv": 4, "isik": "kule",
+		"anlat": "Dört tribün tamamen çatılı ve köşeleri kapalı, koltuklu; dört tarafta canlı yayın ekranı (maç 0,3 sn geriden, skor, dakika)."},
+	{"ad": "Süper Arena", "fiyat": 35000, "ana": 22, "karsi": 22, "kale": 22, "cati": [true, true, true], "led": true, "tv": 4, "isik": "kule",
+		"anlat": "En büyük kapasite, köşeleri kapalı tam kase, beyaz membran çatı, renkli cephe, dört tarafta canlı yayın ekranı."},
 ]
 const EN_YUKSEK := 5
 
@@ -36,11 +36,21 @@ static func seviye() -> int: return clampi(int(_ayar().profil.get("stadyum", 1))
 static func tesis(ad: String) -> int: return clampi(int(_ayar().profil.get("tesis", {}).get(ad, 0)), 0, 3)
 
 static func kapasite(s: int) -> int:
+	# stadyum.gd ile aynı hesap: her sıradaki koltuk, köşelerde komşu tribüne doğru uzayan sıralar dahil
 	var d: Dictionary = STADYUM[s]
+	var tr := [[int(d.karsi), true, int(d.kale), int(d.kale)], [int(d.ana), true, int(d.kale), int(d.kale)],
+		[int(d.kale), false, int(d.ana), int(d.karsi)], [int(d.kale), false, int(d.karsi), int(d.ana)]]
 	var n := 0
-	n += int(d.ana) * int((2.0 * 52.5 + 14.0 - 6.0) / 0.55)
-	n += int(d.karsi) * int((2.0 * 52.5 + 14.0 - 6.0) / 0.55)
-	n += 2 * int(d.kale) * int((2.0 * 34.0 + 8.0 - 6.0) / 0.55)
+	for t in tr:
+		var L := (2.0 * 52.5 + 14.0) if t[1] else (2.0 * 34.0 + 8.0)
+		var h0 := (52.5 + 6.0) if t[1] else (34.0 + 7.5)
+		for r in int(t[0]):
+			var uz := 0.0
+			for i in 2:
+				var nb: int = t[2 + i]
+				if nb == 0: uz += L * 0.5 - 3.0
+				else: uz += h0 + (r * 0.85 if r * 0.85 <= nb * 0.85 else nb * 0.85 + 1.5) - 0.5
+			n += int(uz / 0.55)
 	return n
 
 # Maçın oynandığı stadyum seviyesi: kullanıcının iç saha maçı → kendi seviyesi; hazır takım → güce göre 3–5; nötr → 4
