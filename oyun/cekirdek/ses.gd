@@ -17,6 +17,7 @@ func _ready():
 		var p := AudioStreamPlayer.new(); add_child(p); _oynaticilar.append(p)
 	_ugultu = AudioStreamPlayer.new(); add_child(_ugultu)
 	_muzik = AudioStreamPlayer.new(); add_child(_muzik)
+	_muzik.finished.connect(func(): if _muzik_yer != "": _muzik_sonraki())
 	_sentez["duduk"] = _ton([[2900.0, 0.18], [0.0, 0.05], [2900.0, 0.5]], 0.35, true)
 	_sentez["vurus"] = _gurultu(0.06, 0.8, 400.0)
 	_sentez["direk"] = _ton([[1250.0, 0.35]], 0.4, false, 7.0)
@@ -61,10 +62,51 @@ func ugultu(seviye: float):
 
 func ugultu_kapat(): _ugultu.stop()
 
-func muzik(acik: bool):
-	if not acik or not _acik("muzik"): _muzik.stop(); return
-	var s := _kayit("menu_muzigi")
-	if s and not _muzik.playing: _muzik.stream = s; _muzik.volume_db = linear_to_db(Ayar.muzik_duzey); _muzik.play()
+# Arka plan müziği (Z18): Yönetim Paneli → Arka plan müziği listesindeki parçalar (indirilmiş olanlar) yerine göre
+# ("menu" · "mac": maç öncesi ve devre arası) sırayla ya da karışık çalar; parça bitince sıradaki. Liste boşsa menüde
+# eski tek kayıt (ses_menu_muzigi) çalar.
+var _muzik_yer := ""
+var _muzik_sira := 0
+func muzik(acik: bool, yer := "menu"):
+	if not acik or not _acik("muzik"):
+		_muzik.stop(); _muzik_yer = ""; return
+	if _muzik.playing and _muzik_yer == yer: return
+	_muzik_yer = yer
+	_muzik_sonraki()
+
+static func muzik_listesi(yer: String) -> Array:
+	var ham = Ortak.ayar("muzikler", null)
+	if ham is Dictionary: ham = ham.values()
+	var l := []
+	if not (ham is Array): return l
+	for x in ham:
+		if not (x is Dictionary) or x.get("acik", true) == false: continue
+		var url := str(x.get("dosya", "")).strip_edges()
+		if not url.begins_with("http"): continue
+		var y := str(x.get("yer", "menu"))
+		if y != yer and y != "hepsi": continue
+		l.append(url)
+	return l
+
+static func muzik_dosyasi(url: String) -> String: return "user://muzik/%s.ses" % url.md5_text()
+
+func _muzik_sonraki():
+	if _muzik_yer == "": return
+	var l := muzik_listesi(_muzik_yer).filter(func(u): return FileAccess.file_exists(muzik_dosyasi(u)))
+	var s: AudioStream = null
+	if not l.is_empty():
+		var i := _muzik_sira % l.size()
+		if str(Ortak.ayar("muzik_sirasi", "karisik")) == "karisik" and l.size() > 1:
+			i = (i + randi_range(1, l.size() - 1)) % l.size()
+		_muzik_sira = i + 1
+		if not _yuklu.has("m:" + l[i]): _yuklu["m:" + l[i]] = SesCozucu.dosyadan(muzik_dosyasi(l[i]))
+		s = _yuklu["m:" + l[i]]
+		if s is AudioStreamOggVorbis or s is AudioStreamMP3: s.loop = l.size() == 1
+		elif s is AudioStreamWAV and l.size() == 1: (s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	elif _muzik_yer == "menu":
+		s = _kayit("menu_muzigi")
+	if s == null: _muzik.stop(); return
+	_muzik.stream = s; _muzik.volume_db = linear_to_db(Ayar.muzik_duzey * (0.6 if _muzik_yer == "mac" else 1.0)); _muzik.play()
 
 func _kayit(ad: String) -> AudioStream:
 	# önce Yönetim Paneli'nden indirilen kayıt (yönetici bir sesi değiştirdiyse o çalar), yoksa oyundaki özgün ses.

@@ -295,6 +295,7 @@ func _mac_bitti():
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 var _tar := {}                    # taraftar durumu (gölgelendiriciye)
 var _tv_t := 0.0                  # canlı TV ekranı güncelleme sayacı
+var _muzik_acik := false
 
 func _takimlar():
 	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
@@ -559,6 +560,10 @@ func _process(_dt: float):
 			if f == 0 and mac.penalti.size() == 2: f = signi(mac.penalti[0] - mac.penalti[1])
 			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
 		stadyum.taraftar_durum(_tar)
+		# Z18: maç öncesi töreni ve devre arasında arka plan müziği (Yönetim Paneli, yer: maç)
+		var muz: bool = (toren != null and toren.calisiyor() and mac.durum != "oyun") or mac.durum == "devre_arasi"
+		if muz != _muzik_acik:
+			_muzik_acik = muz; Ses.muzik(muz, "mac")
 		_tv_t -= _dt
 		if _tv_t <= 0.0 and not stadyum._tv.is_empty():
 			_tv_t = 0.5

@@ -1,5 +1,5 @@
 {
- "surum": 8,
+ "surum": 9,
  "bolumler": [
   {
    "baslik": "Lig",
@@ -112,20 +112,40 @@
        "Oyuncunun seçimi"
       ],
       [
-       "gunesli",
-       "Güneşli"
+       "acik",
+       "Açık, güneşli"
       ],
       [
-       "bulutlu",
-       "Bulutlu"
+       "parcali",
+       "Parçalı bulutlu"
+      ],
+      [
+       "kapali",
+       "Kapalı"
+      ],
+      [
+       "sisli",
+       "Sisli"
+      ],
+      [
+       "ciseleme",
+       "Çiseleme"
       ],
       [
        "yagmur",
        "Yağmurlu"
       ],
       [
+       "firtina",
+       "Fırtına"
+      ],
+      [
+       "hafif_kar",
+       "Hafif kar"
+      ],
+      [
        "kar",
-       "Karlı"
+       "Yoğun kar"
       ],
       [
        "rastgele",
@@ -146,6 +166,10 @@
       [
        "gunduz",
        "Gündüz"
+      ],
+      [
+       "ikindi",
+       "İkindi"
       ],
       [
        "aksam",
@@ -589,6 +613,74 @@
      "ad": "Menü müziği",
      "tur": "metin",
      "aciklama": "Menüde çalan müzik (MP3 önerilir)."
+    }
+   ]
+  },
+  {
+   "baslik": "Arka plan müziği",
+   "alanlar": [
+    {
+     "anahtar": "muzikler",
+     "ad": "Müzikler",
+     "tur": "liste",
+     "ekle": "Müzik ekle",
+     "en_cok": 20,
+     "aciklama": "MP3, OGG ya da WAV yükle (en çok 12 MB). Oyun açılınca indirir; menüde ve seçilen yerlerde sırayla çalar. Oyuncu Ayarlar → Ses'ten müziği kısabilir ya da kapatabilir.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Parça adı",
+       "tur": "metin"
+      },
+      {
+       "anahtar": "dosya",
+       "ad": "Müzik dosyası",
+       "tur": "muzik",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "yer",
+       "ad": "Nerede çalsın",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "menu",
+         "Menüde"
+        ],
+        [
+         "mac",
+         "Maç öncesi ve devre arasında"
+        ],
+        [
+         "hepsi",
+         "İkisinde de"
+        ]
+       ],
+       "varsayilan": "menu"
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Çalsın",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
+    },
+    {
+     "anahtar": "muzik_sirasi",
+     "ad": "Çalma sırası",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "sirali",
+       "Sırayla"
+      ],
+      [
+       "karisik",
+       "Karışık"
+      ]
+     ],
+     "varsayilan": "karisik"
     }
    ]
   }

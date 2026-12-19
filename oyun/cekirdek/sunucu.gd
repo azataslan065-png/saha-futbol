@@ -124,6 +124,23 @@ func _sesleri_indir() -> void:
 		h.queue_free()
 	var f := FileAccess.open("user://ses/liste.json", FileAccess.WRITE); f.store_string(JSON.stringify(kayitli)); f.close()
 	Ses.yenile()
+	_muzikleri_indir()
+
+# Z18: Yönetim Paneli'ndeki arka plan müzikleri (adres değişmedikçe yeniden inmez)
+func _muzikleri_indir() -> void:
+	DirAccess.make_dir_recursive_absolute("user://muzik")
+	var yeni := false
+	for yer in ["menu", "mac"]:
+		for url in Ses.muzik_listesi(yer):
+			var y: String = Ses.muzik_dosyasi(url)
+			if FileAccess.file_exists(y): continue
+			var h := HTTPRequest.new(); add_child(h); h.timeout = 90.0; h.download_file = y
+			if h.request(url) == OK:
+				var r: Array = await h.request_completed
+				if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] < 400: yeni = true
+				else: DirAccess.remove_absolute(y)
+			h.queue_free()
+	if yeni and Ses._muzik_yer == "menu" and not Ses._muzik.playing: Ses.muzik(true, "menu")
 
 # Çevrimdışı oynanmış lig maçlarını gönderir (her maç yalnız bir kez kaydedilir)
 func lig_bekleyenleri_gonder() -> void:
