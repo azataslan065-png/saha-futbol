@@ -409,6 +409,7 @@ func _lig():
 	for i in tablo.size():
 		var r: Array = tablo[i]
 		_tablo_satiri(tv, [i + 1, r[0], r[1], r[2], r[3], r[4]], false, r[0] == takim, Takimlar.bul(r[0]))
+	_istatistikler(takim)
 	# fikstür: takımın sonraki maçları
 	if takim != "":
 		var sonuc := Lig.sonuclar(); var kalan := []
@@ -429,6 +430,33 @@ func _lig():
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
 
 # Y7: haftanın diğer maçları — izle (yapay zekâlar oynar, hız 1×/2×/4×) ya da hızlı simülasyon; sonuç tabloya işlenir
+# Gol ve asist krallığı (Z15): ilk 10; kullanıcının oyuncuları vurgulu
+var _ist_tur := "gol"
+func _istatistikler(takim: String):
+	var ist := Lig.istatistik()
+	_baslik("İstatistikler · Sezon %d" % Lig.sezon())
+	var kv := _kart(); kv.add_theme_constant_override("separation", 4)
+	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 10); kv.add_child(th)
+	for x in [["gol", "Gol krallığı"], ["asist", "Asist krallığı"], ["sari", "Kartlar"]]:
+		var b := Tema.dugme(x[1], func(): _ist_tur = x[0]; sec("lig"), _ist_tur == x[0], 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(b)
+	var l: Array = ist.get(_ist_tur, [])
+	if l.is_empty():
+		kv.add_child(Tema.etiket("Bu sezon henüz kayıt yok. Maçlar oynandıkça (simüle edilenler dahil) liste dolar.", 20, Tema.SOLUK, true))
+		return
+	for i in mini(10, l.size()):
+		var r: Array = l[i]
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+		var sira := Tema.etiket("%d" % (i + 1), 22, Tema.VURGU if i < 3 else Tema.SOLUK, false, "Bold"); sira.custom_minimum_size = Vector2(36, 0); h.add_child(sira)
+		var ar := Simge.Arma.yeni(Takimlar.bul(str(r[1])), 30); ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ar)
+		var tam := str(r[0])
+		var kd: Array = Kadro.kullanici() if str(r[1]) == takim else Kadro.takim_kadrosu(str(r[1]))
+		for o in kd: if str(o.get("soyad", "")) == tam: tam = "%s %s" % [o.ad, o.soyad]; break
+		var ad := Tema.etiket(tam, 22, Tema.VURGU2 if str(r[1]) == takim else Tema.YAZI, false, "Bold" if str(r[1]) == takim else "")
+		ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ad)
+		h.add_child(Tema.etiket(str(r[1]), 18, Tema.SOLUK))
+		var n := Tema.rozet(str(r[2]), Tema.VURGU if _ist_tur != "sari" else Color(1, 0.85, 0.1), 20); n.custom_minimum_size = Vector2(54, 0); h.add_child(n)
+
 func _diger_maclar(takim: String):
 	var l := Lig.diger_maclar(takim) + Kupa.diger_maclar(takim)
 	if l.is_empty(): return

@@ -96,12 +96,62 @@ static func simule_et(m: Dictionary, rng: RandomNumberGenerator = null) -> Array
 	var oran := pow(ge / gd, 2.5)
 	var skor := [_poisson(1.25 * oran + 0.2, rng), _poisson(1.25 / oran, rng)]
 	var kayit := {"ev": m.ev, "dep": m.dep, "skor": skor, "oyuncu": Ayar.profil.get("kimlik", ""),
-		"zaman": Time.get_unix_time_from_system(), "simule": true, "olaylar": []}
+		"zaman": Time.get_unix_time_from_system(), "simule": true, "olaylar": sim_olaylar(m.ev, m.dep, skor, rng)}
 	var b = _oku("bekleyen", {})
 	if not (b is Dictionary): b = {}
 	b["s%d/%s" % [sezon(), m.id]] = kayit
 	yaz("bekleyen", b)
 	return skor
+
+# Simüle maçın golcüleri ve asistçileri (Z15): mevkiye göre ağırlıklı (forvet > kanat > orta saha > savunma)
+const GOL_AGIRLIK := {"SF": 6.0, "SĞK": 3.0, "SLK": 3.0, "MO": 2.0, "SĞB": 0.7, "SLB": 0.7, "STP": 0.6, "K": 0.0}
+const ASIST_AGIRLIK := {"SF": 2.5, "SĞK": 4.0, "SLK": 4.0, "MO": 4.0, "SĞB": 1.5, "SLB": 1.5, "STP": 0.5, "K": 0.1}
+static func sim_olaylar(ev: String, dep: String, skor: Array, rng: RandomNumberGenerator) -> Array:
+	var l := []
+	for i in 2:
+		var ad: String = ev if i == 0 else dep
+		var k: Array = (Kadro.kullanici() if ad == str(_ayar().profil.get("takim", "")) else Kadro.takim_kadrosu(ad)).slice(0, 11)
+		for g in int(skor[i]):
+			var dk := rng.randi_range(2, 90)
+			var atan := _agirlikli_sec(k, GOL_AGIRLIK, rng, null)
+			if atan.is_empty(): continue
+			l.append([dk, "gol", ad, str(atan.soyad)])
+			if rng.randf() < 0.72:
+				var as_ := _agirlikli_sec(k, ASIST_AGIRLIK, rng, atan)
+				if not as_.is_empty(): l.append([dk, "asist", ad, str(as_.soyad)])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	return l
+
+static func _agirlikli_sec(k: Array, w: Dictionary, rng: RandomNumberGenerator, haric) -> Dictionary:
+	var t := 0.0
+	for o in k: if o != haric: t += float(w.get(str(o.get("mevki", "")), 1.0))
+	if t <= 0.0: return {}
+	var r := rng.randf() * t
+	for o in k:
+		if o == haric: continue
+		r -= float(w.get(str(o.get("mevki", "")), 1.0))
+		if r <= 0.0: return o
+	return k[0]
+
+# Gol ve asist krallığı (Z15): bu sezonun sonuçlarındaki olaylardan; [soyad, takım, sayı] çoktan aza
+static func istatistik() -> Dictionary:
+	var say := {"gol": {}, "asist": {}, "sari": {}}
+	for id in sonuclar():
+		var m = sonuclar()[id]
+		if not (m is Dictionary): continue
+		for o in m.get("olaylar", []):
+			if not (o is Array) or o.size() < 4 or str(o[3]) == "": continue
+			var tur := str(o[1]); if tur == "ikinci_sari": tur = "sari"
+			if not say.has(tur): continue
+			var key := str(o[2]) + "|" + str(o[3])
+			say[tur][key] = int(say[tur].get(key, 0)) + 1
+	var son := {}
+	for tur in say:
+		var l := []
+		for key in say[tur]: l.append([key.get_slice("|", 1), key.get_slice("|", 0), say[tur][key]])
+		l.sort_custom(func(a, b): return a[2] > b[2] or (a[2] == b[2] and str(a[0]) < str(b[0])))
+		son[tur] = l
+	return son
 
 static func _poisson(l: float, rng: RandomNumberGenerator) -> int:
 	var e := exp(-clampf(l, 0.05, 6.0)); var k := 0; var p := 1.0

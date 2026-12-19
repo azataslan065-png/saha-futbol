@@ -200,7 +200,7 @@ func _lig_isle(m: Mac):
 	var kayit := {"ev": biz if ev_biz else rakip, "dep": rakip if ev_biz else biz,
 		"skor": [m.skor[1], m.skor[-1]] if ev_biz else [m.skor[-1], m.skor[1]],
 		"oyuncu": Ayar.profil.kimlik, "zaman": Time.get_unix_time_from_system(), "izlendi": ana.izleme(),
-		"olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "sari", "kirmizi", "ikinci_sari"]).map(func(o): return [o[0], o[1], biz if o[2] == 1 else rakip, o[3]])}
+		"olaylar": m.olaylar.filter(func(o): return o[1] in ["gol", "asist", "sari", "kirmizi", "ikinci_sari"]).map(func(o): return [o[0], o[1], biz if o[2] == 1 else rakip, o[3]])}
 	var b = Lig._oku("bekleyen", {})
 	if not (b is Dictionary): b = {}
 	b["s%d/%s" % [Lig.sezon(), id]] = kayit

@@ -292,6 +292,7 @@ func _sure_kontrol():
 func _olay(tur: String, o, veri: Dictionary):
 	match tur:
 		"gol": _puan(o, -1.0 if veri.get("kendi_kalesine", false) else 1.0)
+		"asist": _puan(o, 0.6)
 		"sari": _puan(o, -0.3)
 		"kirmizi", "ikinci_sari": _puan(o, -1.5)
 	var t: int = _takim(o) if o else 0
@@ -709,6 +710,7 @@ func _pas(o: Futbolcu, yon: Vector3, tur: String):
 	_baraj_list = []
 	_bekleyen_vurus[o] = [0.22, v, Vector3.ZERO, "pas"]
 	ist[t]["pas"] += 1
+	_son_pas = [o, _oyun_t]                          # Z15: asist için son pası atan
 	# ofsayt: pas anında alıcı, sondan ikinci savunmacının ve topun gerisinde değilse
 	_ofsayt_aday = en if en and _ofsayt_konumu(en) else null
 	if _pas_teshis.size() > 0 and en: _pas_teshis["alici_mevki_%d" % (en.get_index() % 11)] = _pas_teshis.get("alici_mevki_%d" % (en.get_index() % 11), 0) + 1; _pas_teshis["ofsayt_aday"] = _pas_teshis.get("ofsayt_aday", 0) + (1 if _ofsayt_aday else 0)
@@ -950,6 +952,7 @@ func _oyundan_cik(o: Futbolcu):
 
 # Yan hakem 40 cm'den dar ofsaytı yarı yarıya kaçırır; o atakta gol olursa VAR inceler ve iptal eder (istem §7.6).
 var _kacan_ofsayt := {}               # {oyuncu, takim, zaman}
+var _son_pas: Array = []               # [pasçı, zaman] (Z15 asist)
 func _ofsayt(o: Futbolcu):
 	var t := _takim(o)
 	if Ayar.var_acik and Ortak.ayar("var_acik", true) != false and _ofsayt_farki(o) < 0.4 and randf() < 0.5:
@@ -1120,6 +1123,9 @@ func _kurallar():
 			_yaz("GOOOL!", 2.8)
 			var atan: Futbolcu = _son_dokunan if _son_dokunan and _takim(_son_dokunan) == _gol_atan else null
 			_olay("gol", atan, {"kendi_kalesine": _son_dokunan != null and _takim(_son_dokunan) != _gol_atan})
+			if atan and not _son_pas.is_empty() and is_instance_valid(_son_pas[0]) and _son_pas[0] != atan and _takim(_son_pas[0]) == _gol_atan and _oyun_t - float(_son_pas[1]) < 10.0:
+				_olay("asist", _son_pas[0], {})
+			_son_pas = []
 			if OS.get_cmdline_user_args().has("--gol-iz"): print("GOL t=%d son=%s (%s) kaleci=%s hiz=%s y=%.2f" % [_gol_atan, _son_dokunan.name if _son_dokunan else "-", _takim(_son_dokunan) if _son_dokunan else 0, _kaleci(_son_dokunan) if _son_dokunan else false, top.hiz.snapped(Vector3.ONE*0.1), p.y])
 			_gol_akis_baslat(atan)
 			return

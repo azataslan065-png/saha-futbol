@@ -169,7 +169,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z12 (KolPoz IK: kulak/tv/işaret; monitör; ofsayt çizgili tekrar; penaltı/kırmızı incelemesi; VAR grafiği) (10) VAR: hakem kulağa dokunur, monitöre gider, izler, karar anı, işaret
 - [x] Z13 (arayuz/basin_toplantisi.gd: 3D salon, sponsor panosu, kürsü, muhabirler, flaş; 3 soru, cevaplar moral/taraftar; moral sonraki maçta ±%4) (5) Basın toplantısı: kamera karşısında teknik direktör, sorular, cevap seçimi, animasyon
 - [x] Z14 (cekirdek/sozlesme.gd: sözleşme sezonu+maaş, uzatma 1-3 sezon, kiralık al/ver, sezon sonu işlemleri) (8) Sözleşme ve kiralık
-- [ ] Z15 (1) Gol/asist krallığı ve istatistik sayfası
+- [x] Z15 (asist kaydı, simüle maç golcü/asistçi, Lig → İstatistikler: gol/asist krallığı, kartlar) (1) Gol/asist krallığı ve istatistik sayfası
 - [ ] Z16 (16) Arkadaş ligi
 - [ ] Z17 (14) Gol klibini video olarak kaydet/paylaş
 - [ ] Z18 Admin arka plan müziği ekleyebilsin
