@@ -39,9 +39,12 @@ static func kayitli_ad(haric: Array = []) -> Dictionary:
 static func kullanici() -> Array:
 	var ayar = Engine.get_main_loop().root.get_node("Ayar")
 	var k = ayar.profil.get("kadro")
-	if k is Array and k.size() >= 18: return k
+	if k is Array and k.size() >= 18:
+		if Sozlesme.hazirla(k): ayar.profil["kadro"] = k; ayar.kaydet()      # Z14: eski kayıtlara sözleşme
+		return k
 	k = LigVerisi.kullanici_kadro()                       # başlangıç kadrosu: oyuna kayıtlı adlar
 	if k.size() < 18: k = olustur(7)
+	Sozlesme.hazirla(k)
 	ayar.profil["kadro"] = k; ayar.kaydet()
 	return k
 
@@ -52,6 +55,13 @@ static func musait(o: Dictionary) -> bool: return int(o.get("ceza", 0)) <= 0 and
 static func durum_yazisi(o: Dictionary) -> String:
 	if int(o.get("sakat", 0)) > 0: return "SAKAT %d" % int(o.sakat)
 	if int(o.get("ceza", 0)) > 0: return "CEZALI %d" % int(o.ceza)
+	return ""
+
+# kadro tablosu rozeti (Z14): kiralık / geçici / sözleşmesi bu sezon biten
+static func sozlesme_rozeti(o: Dictionary) -> String:
+	if o.get("kiralik", "") == "gelen": return "KİRALIK"
+	if o.get("gecici", false): return "GEÇİCİ"
+	if o.has("soz") and int(o.soz) <= Lig.sezon(): return "SON SEZON"
 	return ""
 
 static func _grup(m: String) -> String:

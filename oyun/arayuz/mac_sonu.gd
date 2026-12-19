@@ -167,6 +167,9 @@ func _odul(m: Mac) -> int:
 		var sr := Sponsorluk.mac_sonu(m.skor[b], m.skor[-b])
 		s += int(sr[0]); _sponsor_notlari = sr[1]
 		var tur: String = Ayar.mac.get("tur", "")
+		if tur in ["lig", "kupa"] and m.kullanici_kadrosu:      # Z14: oyuncu maaşları
+			var mt := Sozlesme.toplam_maas()
+			s -= mt; _sponsor_notlari.append("Oyuncu maaşları: -%d SL" % mt)
 		if tur in ["lig", "serbest", "kupa"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
 			var ig := Tesis.ic_saha_geliri()                # Z11: iç saha bilet + mağaza geliri
 			s += int(ig[0]); _sponsor_notlari.append_array(ig[1])

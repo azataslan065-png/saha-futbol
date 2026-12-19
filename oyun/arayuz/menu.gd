@@ -379,7 +379,11 @@ func _lig():
 			var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 12); kv.add_child(sh)
 			var ys := Tema.dugme("Yeni sezonu başlat", func():
 				Tema.onay(self, "Yeni sezon", "Sezon %d başlasın mı? Puan tablosu sıfırlanır (kadron ve SL bakiyen aynı kalır)." % (Lig.sezon() + 1),
-					"Başlat", "Vazgeç", func(): Lig.yeni_sezon(); sec("lig"), func(): pass), true)
+					"Başlat", "Vazgeç", func():
+						Lig.yeni_sezon()
+						var sn := Sozlesme.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
+						sec("lig")
+						if not sn.is_empty(): _mesaj("Sezon %d başladı" % Lig.sezon(), "\n".join(sn)), func(): pass), true)
 			ys.disabled = not Lig.diger_maclar(takim).is_empty(); ys.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(ys)
 			var hz := Tema.dugme("Hazırlık maçı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}), false)
 			hz.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(hz)
@@ -918,6 +922,8 @@ func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 		var dy := Kadro.durum_yazisi(o)
 		if dy != "": h.add_child(Tema.rozet(dy, Tema.KIRMIZI, 15, false))
 		elif int(o.get("sari_birikim", 0)) > 0: h.add_child(Tema.rozet("%d SARI" % int(o.sari_birikim), Color(1, 0.85, 0.1), 15))
+		var sr := Kadro.sozlesme_rozeti(o) if dugme_yazi == "" else ""
+		if sr != "": h.add_child(Tema.rozet(sr, Tema.MAVI if sr != "SON SEZON" else Color(1.0, 0.55, 0.15), 15, false))
 		var gr := Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 20); gr.custom_minimum_size = Vector2(60, 0); gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(gr)
 		for k in ["hiz", "sut", "pas"]:
 			var l := Tema.etiket(str(o[k]), 22, Tema.guc_rengi(int(o[k])).lerp(Tema.YAZI, 0.45)); l.custom_minimum_size = Vector2(50, 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(l)
@@ -930,6 +936,7 @@ func _temizle():
 	_kaydirma_ayarla.call_deferred()
 	for c in icerik.get_children(): c.queue_free()
 
+var _kiralik_modu := false
 func _transfer():
 	_temizle()
 	_baslik("Transfer piyasası")
@@ -940,6 +947,27 @@ func _transfer():
 	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 6); h.add_child(bh)
 	bh.add_child(Simge.yeni("para", 28, Tema.VURGU)); bh.add_child(Tema.etiket(_sayi(int(Ayar.profil.sl)), 30, Tema.VURGU, false, "Bold"))
 	var alinan: Array = Ayar.profil.get("alinan", [])
+	var mh := HBoxContainer.new(); mh.add_theme_constant_override("separation", 10); icerik.add_child(mh)
+	for x in [["Satın al", false], ["Kirala (sezon sonuna kadar)", true]]:
+		var mb := Tema.dugme(x[0], func(): _kiralik_modu = x[1]; _transfer(), _kiralik_modu == x[1], 20)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mh.add_child(mb)
+	if _kiralik_modu:
+		_not("Kiralanan oyuncu sezon sonuna kadar oynar, aynı mevkideki en zayıf oyuncun o süre kadro dışı kalır ve sezon sonunda döner. Bedel: değerin 1/5'i.")
+		_kadro_tablosu(Kadro.piyasa(), func(o: Dictionary, sat: HBoxContainer):
+			var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
+			var bedel := Sozlesme.kiralik_bedel(o)
+			var b := Tema.dugme("Kirala · %s SL" % _sayi(bedel), func():
+				var n := Sozlesme.kirala(o)
+				if n == "": _mesaj("Kiralanamadı", "Bakiye yetersiz ya da uygun yer yok."); return
+				var al: Array = Ayar.profil.get("alinan", []); al.append(anahtar); Ayar.profil["alinan"] = al; Ayar.kaydet()
+				_mesaj("Kiralık oyuncu geldi", n); _transfer(), true, 20)
+			b.custom_minimum_size = Vector2(292, 48)
+			b.disabled = alinan.has(anahtar) or int(Ayar.profil.sl) < bedel
+			if alinan.has(anahtar): b.text = "Alındı"
+			if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
+			sat.add_child(b), "Kirala")
+		icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
+		return
 	_kadro_tablosu(Kadro.piyasa(), func(o: Dictionary, sat: HBoxContainer):
 		var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
 		var fiyat := Kadro.fiyat(o)
@@ -1064,7 +1092,8 @@ func _oyuncu_karti(o: Dictionary):
 	var satirlar := [["Hız", str(o.hiz)], ["Şut", str(o.sut)], ["Pas", str(o.pas)], ["Gelişim", ("%+d" % gel) if gel != 0 else "—"],
 		["Değer", _sayi(deger) + " SL"], ["Maç", str(mac)], ["Ortalama puan", ("%.1f" % ort) if mac > 0 else "—"],
 		["Alış fiyatı", (_sayi(alis) + " SL") if alis > 0 else "Altyapı"], ["Kâr / zarar", (("%+d" % (deger - alis)) + " SL") if alis > 0 else "—"],
-		["Durum", Kadro.durum_yazisi(o) if Kadro.durum_yazisi(o) != "" else "Hazır"]]
+		["Durum", Kadro.durum_yazisi(o) if Kadro.durum_yazisi(o) != "" else "Hazır"],
+		["Sözleşme", Sozlesme.yazi(o)], ["Maaş", "%d SL / maç" % int(o.get("maas", Sozlesme.maas_hesap(o)))]]
 	for sx in satirlar:
 		g.add_child(Tema.etiket(sx[0], 21, Tema.SOLUK))
 		var l := Tema.etiket(sx[1], 23, Tema.YAZI, false, "Bold")
@@ -1084,6 +1113,32 @@ func _oyuncu_karti(o: Dictionary):
 	bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bs.disabled = str(o.mevki) == "K" and k.filter(func(x): return x.mevki == "K").size() < 2
 	b.add_child(bs)
 	if satista.has(int(o.no)): _not("Satışta: kulüplerden gelen teklifler Takım sayfasında görünür.")
+	# Z14: sözleşme uzatma ve kiralık gönderme
+	var kiralik_mi: bool = o.get("kiralik", "") != "" or o.get("gecici", false)
+	if kiralik_mi:
+		bs.disabled = true
+	else:
+		var b2 := HBoxContainer.new(); b2.add_theme_constant_override("separation", 10); icerik.add_child(b2)
+		for yil in [1, 2, 3]:
+			var f := Sozlesme.imza_parasi(o, yil)
+			var bu := Tema.dugme("+%d sezon uzat · %s SL" % [yil, _sayi(f)], func():
+				if Sozlesme.uzat(o, yil):
+					Ayar.profil.kadro = k; Ayar.kaydet()
+					_mesaj("Sözleşme uzatıldı", "%s %s sezon %d sonuna kadar takımda. Yeni maaş: %d SL / maç." % [o.ad, o.soyad, int(o.soz), int(o.maas)])
+					_oyuncu_karti(o)
+				else: _mesaj("Bakiye yetersiz", "İmza parası %s SL." % _sayi(f)), yil == 2, 20)
+			bu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if int(Ayar.profil.sl) < f: bu.modulate = Color(1, 1, 1, 0.5)
+			b2.add_child(bu)
+		var kb := Tema.dugme("Kiralık gönder · +%s SL" % _sayi(Sozlesme.kiraya_bedel(o)), func():
+			Tema.onay(self, "Kiralık gönder", "%s %s sezon sonuna kadar başka kulübe kiralansın mı? Yerine altyapıdan geçici bir oyuncu gelir." % [o.ad, o.soyad],
+				"Gönder", "Vazgeç", func():
+					var n := Sozlesme.kiraya_ver(o)
+					if n != "": _mesaj("Kiralık gitti", n)
+					sec("takim"), func(): pass), false, 20)
+		kb.disabled = str(o.mevki) == "K" or o.get("kaptan", false)
+		icerik.add_child(kb)
+		_not("Sözleşmesi biten oyuncu yeni sezonda ayrılır. Uzatınca imza parası ödenir ve maaş yüzde 10 artar. Takımın toplam maaşı: %d SL / maç (lig ve kupa maçlarından sonra ödenir)." % Sozlesme.toplam_maas())
 	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 # ── Transfer satışı ve teklifleri (istem §6.3) ──
@@ -1170,6 +1225,7 @@ func _satin_al(o: Dictionary, anahtar: String):
 	var giden: Dictionary = kadro[en]
 	var yeni := o.duplicate(); yeni.no = giden.no; yeni.kaptan = giden.get("kaptan", false)
 	yeni["alis"] = int(o.get("teklif_fiyat", Kadro.fiyat(o))); yeni.erase("teklif_fiyat"); yeni.erase("ozel")
+	yeni["soz"] = Lig.sezon() + 2; yeni["maas"] = Sozlesme.maas_hesap(yeni)          # Z14: yeni transfere 3 sezonluk sözleşme
 	kadro[en] = yeni
 	Ayar.profil.sl = int(Ayar.profil.sl) - int(o.get("teklif_fiyat", Kadro.fiyat(o))) + Kadro.fiyat(giden) / 2
 	var alinan: Array = Ayar.profil.get("alinan", []); alinan.append(anahtar); Ayar.profil["alinan"] = alinan
