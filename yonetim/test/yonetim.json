@@ -1,112 +1,9 @@
 {
- "surum": 7,
+ "surum": 8,
  "bolumler": [
   {
    "baslik": "Lig",
    "alanlar": [
-    {
-     "anahtar": "takimlar",
-     "ad": "Takımlar",
-     "tur": "liste",
-     "ekle": "Takım ekle",
-     "en_cok": 20,
-     "aciklama": "Ligdeki ve hızlı maçtaki takımlar. Renkler forma ve şort; güç 40–99 (rakip yapay zekânın oyuncu değerleri). En az 2 takım; boşsa varsayılan 4 takım.",
-     "alt": [
-      {
-       "anahtar": "ad",
-       "ad": "Takım adı",
-       "tur": "metin",
-       "zorunlu": true,
-       "ipucu": "Azatspor FK"
-      },
-      {
-       "anahtar": "kisa",
-       "ad": "Kısaltma (3 harf)",
-       "tur": "metin",
-       "ipucu": "AZA"
-      },
-      {
-       "anahtar": "forma",
-       "ad": "Forma rengi",
-       "tur": "renk",
-       "varsayilan": "#d11a1a"
-      },
-      {
-       "anahtar": "sort",
-       "ad": "Şort rengi",
-       "tur": "renk",
-       "varsayilan": "#f2f2f2"
-      },
-      {
-       "anahtar": "guc",
-       "ad": "Güç",
-       "tur": "sayi",
-       "min": 40,
-       "max": 99,
-       "varsayilan": 72
-      },
-      {
-       "anahtar": "stadyum",
-       "ad": "Stadyum adı",
-       "tur": "metin",
-       "ipucu": "Azatspor Stadı"
-      },
-      {
-       "anahtar": "koltuk",
-       "ad": "Tribün koltuk rengi (boş = forma)",
-       "tur": "renk"
-      },
-      {
-       "anahtar": "ligde",
-       "ad": "Ligde oynasın",
-       "tur": "anahtar",
-       "varsayilan": true
-      }
-     ],
-     "varsayilan": [
-      {
-       "ad": "Azatspor FK",
-       "kisa": "AZA",
-       "forma": "#d11a1a",
-       "sort": "#f2f2f2",
-       "guc": 74,
-       "ligde": true
-      },
-      {
-       "ad": "Fehimspor FK",
-       "kisa": "FEH",
-       "forma": "#1a40cc",
-       "sort": "#f2d91a",
-       "guc": 72,
-       "ligde": true
-      },
-      {
-       "ad": "Mazlumspor FK",
-       "kisa": "MAZ",
-       "forma": "#1a8c3a",
-       "sort": "#ffffff",
-       "guc": 70,
-       "ligde": true
-      },
-      {
-       "ad": "Naimspor FK",
-       "kisa": "NAI",
-       "forma": "#f2a51a",
-       "sort": "#1a1a1a",
-       "guc": 71,
-       "ligde": true
-      }
-     ]
-    },
-    {
-     "anahtar": "lig_sezon",
-     "ad": "Sezon numarası",
-     "tur": "sayi",
-     "min": 1,
-     "max": 999,
-     "varsayilan": 1,
-     "aciklama": "Artırınca yeni sezon başlar: fikstür yeniden kurulur, tablo sıfırdan hesaplanır (eski sezonun sonuçları silinmez)."
-    },
     {
      "anahtar": "sezon_odulleri",
      "ad": "Sezon ödülleri (SL, 1.'den başlayarak, virgülle)",
@@ -114,7 +11,8 @@
      "ipucu": "10000, 6000, 3000, 1000",
      "aciklama": "Fikstür bitince her oyuncu takımının sırasına göre bir kez alır. Sırası listeden uzunsa son tutar."
     }
-   ]
+   ],
+   "aciklama": "Takımlar oyunda sabittir: her oyuncu kendi takımını kurar, ligde 17 hazır takımla (oyuna kayıtlı kadrolar) oynar. Yönetim takım ekleyemez; sezon her oyuncunun kendi sayacıdır."
   },
   {
    "baslik": "Maç",

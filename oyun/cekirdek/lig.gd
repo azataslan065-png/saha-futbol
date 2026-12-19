@@ -1,15 +1,19 @@
-# Lig (istem §6.1): takımlar ve sezon Admin Paneli → SAHA FUTBOL → Oyun ayarları'ndan (lig_takimlar, lig_sezon).
-# Fikstürü oyun kendisi kurar (çift devreli; her cihazda aynı sırayla). Sonuçlar oyunun Firebase'inde
-# lig/s<sezon>/sonuclar/<maç> (her maç yalnız bir kez). Tablo sonuçlardan hesaplanır. Çevrimdışıyken son kopyalar
-# cihazda (user://lig_*.json); oynanan maç bağlantı gelince gönderilir (user://lig_bekleyen.json).
+# Lig (Y8): her oyuncunun kendi kariyer ligi — kendi takımı + oyuna kayıtlı 17 hazır takım = 18 takım, çift devreli
+# 34 hafta. Fikstürü oyun kurar. Sonuçlar cihazda (user://lig_*.json) ve yedek olarak oyunun Firebase'inde
+# kariyer/<uid>/lig/s<sezon>/sonuclar/<maç>; oynanan maç bağlantı gelince gönderilir (user://lig_bekleyen.json).
+# Diğer maçlar izlenir ya da simüle edilir (Y7). Sezon oyuncunun kendi sayacıdır: fikstür bitince "Yeni sezon".
 class_name Lig
 extends RefCounted
 
-const VARSAYILAN := "Azatspor FK, Fehimspor FK, Mazlumspor FK, Naimspor FK"
+static func _ayar(): return Engine.get_main_loop().root.get_node("Ayar")
+static func sezon() -> int: return maxi(1, int(_ayar().profil.get("lig_sezon", 1)))
 
-static func sezon() -> int: return maxi(1, int(Ortak.ayar("lig_sezon", 1)))
+# yeni sezon: sayaç artar, cihazdaki sonuçlar temizlenir (eski sezon sunucuda kalır)
+static func yeni_sezon():
+	var a = _ayar(); a.profil["lig_sezon"] = sezon() + 1; a.kaydet()
+	yaz("sonuclar", {}); yaz("bekleyen", {})
 
-static func takimlar() -> Array: return Takimlar.lig_takimlari()      # Admin Paneli → Takımlar (ligde oynasın)
+static func takimlar() -> Array: return Takimlar.lig_takimlari()      # kullanıcının takımı + 17 hazır takım
 
 static func _oku(ad: String, varsayilan: Variant) -> Variant:
 	var y := "user://lig_%s.json" % ad
@@ -60,7 +64,7 @@ static func tablo() -> Array:
 			var r: Array = t[x[0]]
 			r[1] += 1; r[2] += x[1]; r[3] += x[1] - x[2]; r[4] += 3 if x[1] > x[2] else (1 if x[1] == x[2] else 0)
 	var l: Array = t.values()
-	l.sort_custom(func(a, b): return a[4] > b[4] or (a[4] == b[4] and (a[3] > b[3] or (a[3] == b[3] and a[2] > b[2]))))
+	l.sort_custom(func(a, b): return a[4] > b[4] or (a[4] == b[4] and (a[3] > b[3] or (a[3] == b[3] and (a[2] > b[2] or (a[2] == b[2] and str(a[0]).naturalnocasecmp_to(str(b[0])) < 0))))))
 	return l
 
 static func siradaki(takim: String) -> Dictionary:

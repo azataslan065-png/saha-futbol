@@ -28,6 +28,7 @@ func _ready():
 	var ap := ArkaPlan.yeni(0); ak.add_child(ap); ap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_kur()
 	sec(Ayar.mac.get("donus_sekmesi", "ana"))
+	if str(Ayar.profil.get("takim", "")) == "": _takim_kur.call_deferred()      # (Y8) takımı yoksa önce kurar
 	_davet_bekci()
 	_durum_bekci()
 	Ses.muzik(true)
@@ -294,18 +295,22 @@ func _lig():
 	var tablo := Lig.tablo()
 	if takim == "":
 		var sv := _kart()
-		sv.add_child(Tema.etiket("Lig maçı oynamak için takımını seç", 26, Tema.YAZI, false, "Bold"))
-		var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); sv.add_child(g)
-		for t in tablo:
-			var b := Tema.dugme(t[0], func(): Ayar.profil.takim = t[0]; Ayar.kaydet(); sec("lig"), false, 22); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(b)
+		sv.add_child(Tema.etiket("Lig maçı oynamak için önce takımını kur", 26, Tema.YAZI, false, "Bold"))
+		sv.add_child(Tema.dugme("Takımını kur", _takim_kur, true, 24))
 	var m := Lig.siradaki(takim) if takim != "" else {}
 	if takim != "":
 		var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
 		if m.is_empty():
 			_sezon_odulu(kv, tablo, takim)
 			kv.add_child(Tema.ust_yazi("Fikstür tamamlandı", Tema.VURGU))
-			kv.add_child(Tema.etiket("Oynanacak lig maçın kalmadı. Yeni sezonu yönetim başlatır; bu arada hazırlık maçı oynayabilirsin (sonuç tabloya işlenmez).", 21, Tema.SOLUK, true))
-			kv.add_child(Tema.dugme("Hazırlık maçı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}), true))
+			kv.add_child(Tema.etiket("Oynanacak lig maçın kalmadı. Kalan diğer maçları izleyebilir ya da simüle edebilirsin; hepsi bitince yeni sezonu başlat.", 21, Tema.SOLUK, true))
+			var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 12); kv.add_child(sh)
+			var ys := Tema.dugme("Yeni sezonu başlat", func():
+				Tema.onay(self, "Yeni sezon", "Sezon %d başlasın mı? Puan tablosu sıfırlanır (kadron ve SL bakiyen aynı kalır)." % (Lig.sezon() + 1),
+					"Başlat", "Vazgeç", func(): Lig.yeni_sezon(); sec("lig"), func(): pass), true)
+			ys.disabled = not Lig.diger_maclar(takim).is_empty(); ys.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(ys)
+			var hz := Tema.dugme("Hazırlık maçı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}), false)
+			hz.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(hz)
 		else:
 			var rakip: String = m.dep if m.ev == takim else m.ev
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); kv.add_child(h)
@@ -424,7 +429,7 @@ func _rakibi_incele(rakip: String):
 		fh.add_child(Tema.rozet(x[0], Tema.YESIL if x[0] == "G" else (Tema.VURGU if x[0] == "B" else Tema.KIRMIZI), 20))
 	# ilk 11
 	_baslik("Muhtemel ilk 11")
-	var kadro := Kadro.olustur(Takimlar.kadro_tohumu(rakip), guc).slice(0, 11)
+	var kadro := Kadro.takim_kadrosu(rakip, guc).slice(0, 11)
 	var en: Dictionary = kadro[0]
 	for o in kadro: if int(o.get("guc", 0)) > int(en.get("guc", 0)): en = o
 	var lv := _kart(); lv.add_theme_constant_override("separation", 2)
@@ -767,7 +772,7 @@ func _odaya_katil(kod: String) -> void:
 # ───────── TAKIM ─────────
 func _takim():
 	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); icerik.add_child(g)
-	for d in [["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
+	for d in [["kalkan", "Takımım", "Ad, arma, renkler", Tema.VURGU2, _takim_kur], ["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
 			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar]]:
 		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 128)
 	_teklif_uret()
@@ -952,6 +957,7 @@ func _sat(t: Dictionary):
 		if int(k[i].no) != int(t.no): continue
 		var giden: Dictionary = k[i]
 		var genc: Dictionary = Kadro.olustur(randi())[0].duplicate()
+		genc.merge(Kadro.kayitli_ad(k.map(func(x): return "%s %s" % [x.ad, x.soyad])), true)     # ad oyuna kayıtlı havuzdan
 		var g := randi_range(46, 58)
 		genc.merge({"no": giden.no, "mevki": giden.mevki, "guc": g, "hiz": g + randi_range(-5, 5), "sut": g + randi_range(-5, 5), "pas": g + randi_range(-5, 5), "kaptan": giden.get("kaptan", false)}, true)
 		for key in ["mac", "puan_top", "alis", "gelisim", "ceza", "sakat", "sari_birikim"]: genc.erase(key)
@@ -1021,6 +1027,84 @@ const RENK_ADLARI := {
 const FORMA_PARCA := ["Forma", "İkinci renk", "Şort", "Tozluk", "Numara/isim"]
 var _forma_parca := 0
 var _forma_tur := "forma"                         # forma (iç saha) · forma_dep (deplasman)
+
+# ── Takımını kur / düzenle (Y8): ad, kısaltma, stadyum, forma ve şort rengi, arma (biçim, desen, amblem) ──
+var _tk_taslak := {}
+func _takim_kur():
+	_temizle()
+	var eski := str(Ayar.profil.get("takim", ""))
+	_baslik("Takımını kur" if eski == "" else "Takımım")
+	if _tk_taslak.is_empty():
+		var b = Ayar.profil.get("takim_bilgi", {})
+		var tk := Takimlar.kullanici_takimi()
+		var kad := str(Ayar.profil.get("ad", "")).strip_edges()
+		var oneri := (kad.substr(0, 1).to_upper() + kad.substr(1).replace("I", "ı").replace("İ", "i").to_lower() + "spor FK") if kad != "" else "Yeni Takım FK"
+		_tk_taslak = {"ad": eski if eski != "" else oneri, "kisa": tk.get("kisa", ""), "stadyum": (b as Dictionary).get("stadyum", "") if b is Dictionary else "",
+			"forma": (tk.forma as Color).to_html(false) if not tk.is_empty() else "c8141a", "sort": (tk.sort as Color).to_html(false) if not tk.is_empty() else "ffffff",
+			"arma": (tk.get("arma", {}) as Dictionary).duplicate() if not tk.is_empty() else {}}
+		var ar: Dictionary = _tk_taslak.arma
+		for x in [["sekil", Simge.Arma.SEKILLER], ["desen", Simge.Arma.DESENLER], ["amblem", Simge.Arma.AMBLEMLER]]:
+			if not ar.has(x[0]): ar[x[0]] = x[1][absi(str(_tk_taslak.ad).hash()) % x[1].size()]
+	var t: Dictionary = _tk_taslak
+	var sonuc_var := not Lig.sonuclar().is_empty() and eski != ""
+	var kv := _kart(); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); kv.add_child(h)
+	var onizle := Simge.Arma.yeni({"ad": t.ad, "kisa": t.kisa if t.kisa != "" else str(t.ad).substr(0, 3).to_upper(), "forma": Color(t.forma), "sort": Color(t.sort), "arma": t.arma}, 150)
+	h.add_child(onizle)
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 8); h.add_child(v)
+	var alan := func(etiket: String, anahtar: String, ipucu: String, kilitli := false) -> LineEdit:
+		var r0 := HBoxContainer.new(); r0.add_theme_constant_override("separation", 10); v.add_child(r0)
+		var l := Tema.etiket(etiket, 20, Tema.SOLUK); l.custom_minimum_size = Vector2(130, 0); r0.add_child(l)
+		var e := LineEdit.new(); e.text = str(t[anahtar]); e.placeholder_text = ipucu; e.custom_minimum_size = Vector2(0, 54)
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.editable = not kilitli; r0.add_child(e)
+		e.text_changed.connect(func(s):                   # önizleme anında güncellenir (sayfa yeniden kurulmaz: klavye kapanmasın)
+			t[anahtar] = s
+			onizle.kisa = str(t.kisa).to_upper() if str(t.kisa) != "" else str(t.ad).substr(0, 3).to_upper()
+			onizle.queue_redraw())
+		return e
+	var ad_e: LineEdit = alan.call("Takım adı", "ad", "Örn. Yıldızspor FK", sonuc_var)
+	ad_e.max_length = 24
+	var ks: LineEdit = alan.call("Kısaltma", "kisa", "3 harf (boşsa addan)")
+	ks.max_length = 4
+	alan.call("Stadyum", "stadyum", "Boşsa: <takım> Stadı")
+	if sonuc_var: v.add_child(Tema.etiket("Sezon başladığı için ad bu sezon değiştirilemez (yeni sezonda değişir).", 17, Tema.SOLUK, true))
+	# renkler
+	for x in [["forma", "Forma rengi"], ["sort", "Şort / desen rengi"]]:
+		_baslik(x[1])
+		var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 8); icerik.add_child(rh)
+		for c in RENKLER: rh.add_child(_renk_kutu(c, str(t[x[0]]) == c, func(cc): t[x[0]] = cc; _takim_kur()))
+	# arma seçimleri
+	for x in [["sekil", "Arma biçimi", Simge.Arma.SEKILLER, ["Kalkan", "Yuvarlak", "Sivri", "Altıgen"]],
+			["desen", "Arma deseni", Simge.Arma.DESENLER, ["Çapraz", "Dikey", "Yatay", "Şevron", "Dörtlü", "Düz"]],
+			["amblem", "Amblem", Simge.Arma.AMBLEMLER, ["Yıldız", "Top", "Taç", "Dalga", "Kule"]]]:
+		_baslik(x[1])
+		var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 10); icerik.add_child(ah)
+		for i in x[2].size():
+			var deger: String = x[2][i]
+			var ornek: Dictionary = (t.arma as Dictionary).duplicate(); ornek[x[0]] = deger
+			var kutu := VBoxContainer.new(); kutu.add_theme_constant_override("separation", 2); ah.add_child(kutu)
+			var b := Button.new(); b.custom_minimum_size = Vector2(88, 96); b.flat = true
+			var st := Tema.kutu_stil(Color(1, 1, 1, 0.04), 10, Tema.VURGU if str(t.arma[x[0]]) == deger else Color(1, 1, 1, 0.1))
+			if str(t.arma[x[0]]) == deger: st.border_width_bottom = 4
+			for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
+			var a := Simge.Arma.yeni({"ad": t.ad, "kisa": "", "forma": Color(t.forma), "sort": Color(t.sort), "arma": ornek}, 64)
+			a.position = Vector2(12, 6); b.add_child(a)
+			b.pressed.connect(func(): t.arma[x[0]] = deger; Ses.tus(); _takim_kur())
+			kutu.add_child(b)
+			var l := Tema.etiket(x[3][i], 16, Tema.SOLUK); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; kutu.add_child(l)
+	# kaydet
+	var hata := Tema.etiket("", 19, Tema.KIRMIZI); icerik.add_child(hata)
+	var kd := Tema.dugme("Takımı kaydet", func():
+		var ad := str(t.ad).strip_edges()
+		if ad.length() < 3: hata.text = "Takım adı en az 3 harf olmalı."; return
+		if Takimlar.hazir_ad_mi(ad): hata.text = "Bu ad ligdeki hazır bir takıma ait; başka bir ad seç."; return
+		Ayar.profil["takim"] = ad
+		Ayar.profil["takim_bilgi"] = {"kisa": str(t.kisa).strip_edges().to_upper(), "forma": t.forma, "sort": t.sort, "arma": t.arma,
+			"stadyum": str(t.stadyum).strip_edges()}
+		Ayar.profil.erase("forma"); Ayar.profil.erase("forma_dep")      # maç forması takım renklerinden yeniden
+		Ayar.kaydet(); _tk_taslak = {}
+		_mesaj("Takımın hazır", "%s ligde 17 takımla mücadele edecek. Kadronu Takım sekmesinden yönetebilirsin." % ad); sec("ana"), true, 26)
+	icerik.add_child(kd)
+	if eski != "": icerik.add_child(Tema.dugme("‹ Takım", func(): _tk_taslak = {}; sec("takim")))
 
 func _forma_varsayilan(tur: String) -> Array:
 	var tk := Takimlar.bul(str(Ayar.profil.get("takim", "")))

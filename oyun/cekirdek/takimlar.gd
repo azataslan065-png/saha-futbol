@@ -1,39 +1,32 @@
-# Takımlar (Admin Paneli → SAHA FUTBOL → Oyun ayarları → Lig → Takımlar). Liste alanı: ad, kısa, forma, şort, güç, ligde,
-# stadyum adı, koltuk rengi (boşsa forma rengi).
-# Panelde liste boşsa eski düz metin (lig_takimlar) ya da varsayılan dört takım kullanılır.
+# Takımlar (Y8): ligde 18 takım — kullanıcının kendi kurduğu takım (ad, kısaltma, forma/şort rengi, arma, stadyum;
+# Ayar.profil.takim_bilgi) + oyuna kayıtlı 17 hazır takım (LigVerisi; kadroları rastgele kurulmuş, adları sabit).
+# Yönetici takım ekleyemez / çıkaramaz (Admin Paneli'ndeki takım listesi artık okunmaz).
 class_name Takimlar
 extends RefCounted
 
-const VARSAYILAN := [
-	{"ad": "Azatspor FK", "kisa": "AZA", "forma": "#d11a1a", "sort": "#f2f2f2", "guc": 74, "ligde": true},
-	{"ad": "Fehimspor FK", "kisa": "FEH", "forma": "#1a40cc", "sort": "#f2d91a", "guc": 72, "ligde": true},
-	{"ad": "Mazlumspor FK", "kisa": "MAZ", "forma": "#1a8c3a", "sort": "#ffffff", "guc": 70, "ligde": true},
-	{"ad": "Naimspor FK", "kisa": "NAI", "forma": "#f2a51a", "sort": "#1a1a1a", "guc": 71, "ligde": true}]
-
 static func liste() -> Array:
-	var ham = Ortak.ayar("takimlar", null)
 	var l := []
-	if ham is Dictionary: ham = ham.values()       # Firebase sıralı anahtarlı nesne de döndürebilir
-	if ham is Array:
-		for x in ham:
-			if x is Dictionary and str(x.get("ad", "")).strip_edges() != "": l.append(_duzelt(x))
-	if l.size() < 2:
-		var eski := str(Ortak.ayar("lig_takimlar", ""))
-		if eski != "":
-			l.clear()
-			for i in eski.split(",").size():
-				var a := eski.split(",")[i].strip_edges()
-				if a == "": continue
-				var v: Dictionary = VARSAYILAN[i % VARSAYILAN.size()].duplicate(); v.ad = a; v.kisa = ""
-				l.append(_duzelt(v))
-	if l.size() < 2:
-		l.clear()
-		for v in VARSAYILAN: l.append(_duzelt(v))
-	# aynı ad iki kez olmasın
-	var gorulen := {}; var t := []
-	for x in l:
-		if not gorulen.has(x.ad): gorulen[x.ad] = true; t.append(x)
-	return t
+	var k := kullanici_takimi()
+	if not k.is_empty(): l.append(k)
+	for x in LigVerisi.takimlar():
+		if k.is_empty() or x.ad != k.ad: l.append(_duzelt(x))
+	return l
+
+# kullanıcının takımı (kurmadıysa boş)
+static func kullanici_takimi() -> Dictionary:
+	var ayar = Engine.get_main_loop().root.get_node_or_null("Ayar") if Engine.get_main_loop() else null
+	if ayar == null: return {}
+	var ad := str(ayar.profil.get("takim", "")).strip_edges()
+	if ad == "": return {}
+	var b = ayar.profil.get("takim_bilgi", {})
+	if not (b is Dictionary): b = {}
+	var x: Dictionary = b.duplicate(); x["ad"] = ad
+	if not x.has("guc"): x["guc"] = 72
+	return _duzelt(x)
+
+static func hazir_ad_mi(ad: String) -> bool:
+	for x in LigVerisi.takimlar(): if str(x.ad).to_lower() == ad.strip_edges().to_lower(): return true
+	return false
 
 static func _duzelt(x: Dictionary) -> Dictionary:
 	var ad := str(x.get("ad", "")).strip_edges()
@@ -43,7 +36,8 @@ static func _duzelt(x: Dictionary) -> Dictionary:
 		"sort": _renk(x.get("sort"), Color(0.95, 0.95, 0.95)), "guc": clampi(int(x.get("guc", 70)), 40, 99),
 		"ligde": x.get("ligde", true) != false,
 		"stadyum": str(x.get("stadyum", "")).strip_edges() if str(x.get("stadyum", "")).strip_edges() != "" else ad.replace(" FK", "").replace(" SK", "") + " Stadı",
-		"koltuk": _renk(x.get("koltuk"), _renk(x.get("forma"), Color(0.82, 0.1, 0.1)))}
+		"koltuk": _renk(x.get("koltuk"), _renk(x.get("forma"), Color(0.82, 0.1, 0.1))),
+		"arma": x.get("arma", {}) if x.get("arma", {}) is Dictionary else {}}
 
 # Takımın kadrosu (yapay zekâ): her takımın kendi adından türeyen kalıcı kadrosu (önceden bütün rakipler aynıydı)
 static func kadro_tohumu(ad: String) -> int: return 19 + absi(ad.hash()) % 100000
@@ -57,8 +51,4 @@ static func bul(ad: String) -> Dictionary:
 		if x.ad == ad: return x
 	return {}
 
-static func lig_takimlari() -> Array:
-	var l := []
-	for x in liste():
-		if x.ligde: l.append(x.ad)
-	return l if l.size() >= 2 else liste().map(func(x): return x.ad)
+static func lig_takimlari() -> Array: return liste().map(func(x): return x.ad)

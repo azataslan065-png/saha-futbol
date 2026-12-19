@@ -142,8 +142,14 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y5. Şut anında kalecinin yanlış tepkisi; kaleci/oyuncu davranışının bozulduğu durumlar (şut anında gerçek fizikle varış tahmini, yalnız rakip vuruşuna dalış, dalış konumlanmayla ezilmiyor)
 - [x] Y6. Orta hakem + yan hakemler (koşan) (mac/hakemler.gd: çapraz sistem, ofsayt bayrağı, faul/kart işareti)
 - [x] Y7. Lig maçından sonra diğer fikstür maçları izlenebilir ya da elle simüle edilebilir (Lig sekmesi "Diğer maçlar": İzle — yapay zekâlar, HIZ 1×/2×/4×, tören, tekrarlar; Simüle et / Hepsini simüle et — güce göre Poisson; maç sonunda "Diğer maçlar" düğmesi)
-- [ ] Y8. Kullanıcı kendi takımını kurar/özelleştirir (logo, forma, renk); hazır takımlar kaldırılır, admin takım ekleyemez
+- [x] Y8. Kullanıcı kendi takımını kurar/özelleştirir (logo, forma, renk); hazır takımlar kaldırılır, admin takım ekleyemez → güncel istek: kullanıcı kendi takımını kurar (ad, kısaltma, stadyum, renk, arma) + oyuna kayıtlı 17 hazır takım (rastgele kurulmuş kadrolar) = 18 takım, 34 hafta; bütün oyuncu adları varliklar/veri/lig.json (396 ad, araclar/lig_uret.py), Ses Kaydı\'nda "SAHA FUTBOL oyuncuları" grubu; lig kişisel (kariyer/<uid>), yönetici takım ekleyemez
 - [x] Y9. Taç elle (top baş üstünde tutulur, PAS kısa / ORTA-ŞUT uzun, ≤14 m/sn, ayakla vuruş yok), taçtan doğrudan gol yok (kale vuruşu/korner), taç/korner/kale vuruşundan ofsayt yok, geri pas kuralı (kaleci arkadaş pasını / taçı elle alamaz). Test: araclar/kural_testi.gd
 - [x] Y10. Bütün simge/logolar özgün çizim (hazır emoji yok) (arayuz/simge.gd: 19 simge iki tonlu özgün çizim; armalar biçim/desen/amblem/kurdele — addan türetilir, "arma" alanıyla değiştirilebilir; metinlerdeki emoji ve sistem okları kaldırıldı)
 - [x] Y11. Topa vuruş sesi ve ilgili sesler yeniden (uyumlu) (araclar/ses_uret.py: şut/pas/kafa vuruşu, dokunuş, sekme, tutuş, direk, ağ, düdük tek/devre/maç sonu, tuş; aynı stadyum yankısı; kameraya uzaklıkla kısılma, ±%5 perde)
 - [x] Y12. Kök neden: kabul edilen sponsor sözleşmesi kopya olarak donuyordu → her okumada panel listesiyle eşitlenir (kapatılan/silinen biter); sponsor varken yöneticinin LED yazıları gösterilmiyordu → birlikte
+
+## 2026-12-19 istekleri
+- [x] Geçiş animasyonu: oyun teması + A amblemi, yalnız pozisyon başı/sonu, açı değişiminde yok, yazı yok
+- [x] Maç içi olay yazıları ekranda yok
+- [x] Menü ve giriş arka planı: 2B tema (stadyum kaldırıldı)
+- [ ] Kök: kariyer/<uid> kuralı + yönetim.json (takımlar alanı kaldırıldı) — onayla

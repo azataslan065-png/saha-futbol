@@ -15,17 +15,34 @@ static func olustur(tohum: int, guc := 57) -> Array:
 	var k := []
 	for i in 18:
 		var g := clampi(r.randi_range(guc - 9, guc + 9), 35, 99)    # takımlar düşük güçlü kadrolarla başlar (istem §6.3)
-		k.append({"no": NUMARA[i], "ad": ADLAR[r.randi() % ADLAR.size()], "soyad": SOYADLAR[r.randi() % SOYADLAR.size()],
+		var kayitli: Array = LigVerisi.adlar()             # adlar oyuna kayıtlı listeden (spiker kaydı olsun)
+		var tam: String = kayitli[r.randi() % kayitli.size()] if not kayitli.is_empty() else "%s %s" % [ADLAR[r.randi() % ADLAR.size()], SOYADLAR[r.randi() % SOYADLAR.size()]]
+		k.append({"no": NUMARA[i], "ad": tam.get_slice(" ", 0), "soyad": tam.substr(tam.find(" ") + 1),
 			"mevki": MEVKI[i], "guc": g, "hiz": clampi(g + r.randi_range(-8, 8), 30, 99),
 			"sut": clampi(g + r.randi_range(-8, 8), 30, 99), "pas": clampi(g + r.randi_range(-8, 8), 30, 99), "kaptan": i == 6})
 	return k
+
+# Takımın kadrosu (Y8): hazır takımlar oyuna kayıtlı kadrolarıyla (LigVerisi); bilinmeyen takım (arkadaş maçı vb.)
+# adından türeyen kalıcı kadroyla. Bütün adlar kayıtlı havuzdan gelir.
+static func takim_kadrosu(ad: String, guc := 57) -> Array:
+	var k := LigVerisi.kadro(ad)
+	return k if k.size() >= 18 else olustur(19 + absi(ad.hash()) % 100000, guc)
+
+# Kayıtlı havuzdan ad (altyapıdan gelen oyuncu vb.): kadroda olmayan bir serbest oyuncunun adı
+static func kayitli_ad(haric: Array = []) -> Dictionary:
+	var l: Array = LigVerisi.serbest().filter(func(o): return not haric.has("%s %s" % [o.ad, o.soyad]))
+	if l.is_empty(): l = LigVerisi.serbest()
+	var o: Dictionary = l[randi() % l.size()]
+	return {"ad": o.ad, "soyad": o.soyad}
 
 # Kullanıcının kendi kadrosu (transferlerle değişir); cihazda Ayar.profil.kadro'da tutulur.
 static func kullanici() -> Array:
 	var ayar = Engine.get_main_loop().root.get_node("Ayar")
 	var k = ayar.profil.get("kadro")
 	if k is Array and k.size() >= 18: return k
-	k = olustur(7); ayar.profil["kadro"] = k; ayar.kaydet()
+	k = LigVerisi.kullanici_kadro()                       # başlangıç kadrosu: oyuna kayıtlı adlar
+	if k.size() < 18: k = olustur(7)
+	ayar.profil["kadro"] = k; ayar.kaydet()
 	return k
 
 # ── Ceza ve sakatlık (istem §6.3, §7.5): sonraki maçlara taşınır ──
@@ -112,13 +129,14 @@ static func piyasa() -> Array:
 				"pas": clampi(g + r0.randi_range(-6, 6), 30, 99), "kaptan": false, "ozel": true}
 			if x.get("fiyat") != null and str(x.fiyat) != "": o["fiyat"] = int(x.fiyat)
 			l.append(o)
+	# günlük piyasa: oyuna kayıtlı serbest oyuncu havuzundan her gün 12 kişi (adlar kayıtlı → spiker söyleyebilir)
 	var r := RandomNumberGenerator.new(); r.seed = hash(Time.get_date_string_from_system())
-	for i in 12:
-		var g := r.randi_range(62, 88)
-		l.append({"no": 0, "ad": ADLAR[r.randi() % ADLAR.size()], "soyad": SOYADLAR[r.randi() % SOYADLAR.size()],
-			"mevki": ["K", "STP", "SĞB", "SLB", "MO", "SĞK", "SLK", "SF"][r.randi() % 8], "guc": g,
-			"hiz": clampi(g + r.randi_range(-8, 8), 30, 99), "sut": clampi(g + r.randi_range(-8, 8), 30, 99),
-			"pas": clampi(g + r.randi_range(-8, 8), 30, 99), "kaptan": false})
+	var havuz: Array = LigVerisi.serbest().duplicate()
+	for i in mini(12, havuz.size()):
+		var j := r.randi_range(i, havuz.size() - 1)
+		var x = havuz[i]; havuz[i] = havuz[j]; havuz[j] = x
+		var o: Dictionary = (havuz[i] as Dictionary).duplicate(); o["no"] = 0; o["kaptan"] = false
+		l.append(o)
 	return l
 
 static func fiyat(o: Dictionary) -> int: return int(o.fiyat) if o.has("fiyat") else int(o.guc) * int(o.guc) * 4

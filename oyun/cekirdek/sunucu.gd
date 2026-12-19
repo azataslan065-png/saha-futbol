@@ -100,7 +100,7 @@ func oturum_yenile() -> void:
 func icerik_yukle() -> void:
 	_sesleri_indir()
 	if not cevrimici or kimlik_belirteci == "": return
-	var sn = await oku("lig/s%d/sonuclar" % Lig.sezon())
+	var sn = await oku("kariyer/%s/lig/s%d/sonuclar" % [kullanici_id, Lig.sezon()]) if kullanici_id != "" else null
 	if sn is Dictionary: Lig.yaz("sonuclar", sn)
 	elif son_hata == 0: Lig.yaz("sonuclar", {})
 	await lig_bekleyenleri_gonder()
@@ -128,12 +128,13 @@ func _sesleri_indir() -> void:
 # Çevrimdışı oynanmış lig maçlarını gönderir (her maç yalnız bir kez kaydedilir)
 func lig_bekleyenleri_gonder() -> void:
 	var b = Lig._oku("bekleyen", {})
-	if not (b is Dictionary) or b.is_empty() or not cevrimici or kimlik_belirteci == "": return
+	if not (b is Dictionary) or b.is_empty() or not cevrimici or kimlik_belirteci == "" or kullanici_id == "": return
 	var kalan := {}
 	var sn = Lig._oku("sonuclar", {})
 	if not (sn is Dictionary): sn = {}
 	for anahtar in b:
 		var sezon_id: String = anahtar                 # "s<sezon>/<maç>"
-		if await yaz("lig/%s" % sezon_id.replace("/", "/sonuclar/"), b[anahtar]): sn[sezon_id.get_slice("/", 1)] = b[anahtar]
+		if not sezon_id.begins_with("s%d/" % Lig.sezon()): continue          # eski sezonun bekleyeni düşer
+		if await yaz("kariyer/%s/lig/%s" % [kullanici_id, sezon_id.replace("/", "/sonuclar/")], b[anahtar]): sn[sezon_id.get_slice("/", 1)] = b[anahtar]
 		elif son_hata == -1: kalan[anahtar] = b[anahtar]
 	Lig.yaz("bekleyen", kalan); Lig.yaz("sonuclar", sn)

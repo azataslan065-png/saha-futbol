@@ -146,7 +146,7 @@ func _dokunuldu():
 		_oturum = true
 	if Ayar.profil.ilk_giris:
 		await _tanitim()
-		await _takim_sec()
+		# (Y8) hazır takım seçimi yok: takım menüde "Takımını kur" ekranında kurulur (ilk açılışta kendiliğinden açılır)
 		_bildirim_izni()
 		Ayar.profil.ilk_giris = false
 		if int(Ayar.profil.sl) < 0: Ayar.profil.sl = int(Ortak.ayar("baslangic_sl", 1000))
@@ -286,16 +286,6 @@ func _tanitim_ileri():
 	if _tanitim_i >= TANITIM.size() - 1: _tanitim_bitti = true; return
 	_tanitim_i += 1
 	_tanitim_sayfa()
-
-func _takim_sec() -> void:
-	var bitti := [false]
-	var takimlar := ["Azatspor FK", "Fehimspor FK", "Mazlumspor FK", "Naimspor FK"]   # ileride ligden okunur
-	var v := _bilgi_katmani("Takımını seç", "", [])
-	for t in takimlar:
-		v.add_child(Tema.dugme(t, func(): Ayar.profil.takim = t; bitti[0] = true))
-	v.add_child(Tema.dugme("Sonra seç", func(): bitti[0] = true))
-	while not bitti[0]: await get_tree().process_frame
-	_katman.queue_free()
 
 func _bildirim_izni():
 	if OS.get_name() == "Android":
