@@ -12,6 +12,7 @@ const BASAMAK_D := 0.85        # basamak derinliği
 const BASAMAK_H := 0.42        # basamak yüksekliği
 
 var taraftar_mat: ShaderMaterial
+var _dep_bolum := 0
 var led_mat: ShaderMaterial
 var isik_kafalari: Array[MeshInstance3D] = []
 var kule_yerleri: Array[Vector3] = []
@@ -36,42 +37,59 @@ func kamera_sinir(kp: Vector3) -> Vector3:
 			kp.y = maxf(kp.y, derin / BASAMAK_D * BASAMAK_H + 2.0)
 	return kp
 
-func kur(ev_renk: Color, dep_renk: Color):
-	var beton := _mat(Color(0.42, 0.43, 0.46), 0.92)
-	var koyu := _mat(Color(0.16, 0.17, 0.19), 0.85)
+var seviye := 5                 # Z11: stadyum seviyesi (Tesis.STADYUM)
+var cati_var := true            # çim gölgelendiricisinde çatı gölgesi
+var cati_h := 14.9
+var _tv: Array = []             # [SubViewport, kontrol] canlı TV ekranları
+
+func kur(ev_renk: Color, dep_renk: Color, sv := 5):
+	seviye = clampi(sv, 1, 5)
+	var d: Dictionary = Tesis.STADYUM[seviye]
+	# malzeme: 1 ahşap · 2 eski beton · 3 beton · 4 açık beton · 5 beyaz modern
+	var basamak_renk: Color = [Color(), Color(0.45, 0.32, 0.2), Color(0.36, 0.36, 0.37), Color(0.42, 0.43, 0.46), Color(0.55, 0.56, 0.59), Color(0.78, 0.79, 0.8)][seviye]
+	var beton := _mat(basamak_renk, 0.92)
+	var koyu := _mat([Color(), Color(0.3, 0.22, 0.14), Color(0.26, 0.26, 0.27), Color(0.16, 0.17, 0.19), Color(0.2, 0.22, 0.25), ev_renk.darkened(0.55)][seviye], 0.85)
 	_pist()
-	# dört tribün: [merkez, uzunluk, dönüş (sahaya bakış)]
-	var yanlar := [
-		[Vector3(0, 0, -(Z + PAY)), 2.0 * X + 14.0, 0.0],
-		[Vector3(0, 0, Z + PAY + 1.5), 2.0 * X + 14.0, PI],
-		[Vector3(-(X + PAY), 0, 0), 2.0 * Z + 8.0, PI / 2],
-		[Vector3(X + PAY, 0, 0), 2.0 * Z + 8.0, -PI / 2],
+	# dört tribün: [merkez, uzunluk, dönüş (sahaya bakış), sıra, çatı]
+	var tum := [
+		[Vector3(0, 0, -(Z + PAY)), 2.0 * X + 14.0, 0.0, int(d.karsi), d.cati[1]],
+		[Vector3(0, 0, Z + PAY + 1.5), 2.0 * X + 14.0, PI, int(d.ana), d.cati[0]],
+		[Vector3(-(X + PAY), 0, 0), 2.0 * Z + 8.0, PI / 2, int(d.kale), d.cati[2]],
+		[Vector3(X + PAY, 0, 0), 2.0 * Z + 8.0, -PI / 2, int(d.kale), d.cati[2]],
 	]
+	cati_var = d.cati[0] and d.cati[1]
+	cati_h = int(d.ana) * BASAMAK_H + 5.7
 	var koltuk_yer := []; var kisi_yer := []
-	for y in yanlar:
+	for y in tum:
 		var t := Transform3D(Basis(Vector3.UP, y[2]), y[0])
 		var L: float = y[1]
-		_basamaklar(t, L, beton)
-		# arka duvar ve çatı (çatı, sahaya gölge verir)
-		var arka_z := -(SIRA * BASAMAK_D + 1.5)
-		var ust := SIRA * BASAMAK_H + 1.5
+		var sira: int = y[3]
+		var ana_tribun: bool = y == tum[1]
+		# reklam panoları: saha kenarında, sahaya dönük (ana tribünde tünel için boşluk)
+		var panolar := []
+		if ana_tribun:
+			var ll := (L - 16.0 - 14.0) * 0.5          # 14 m boşluk: pano tünele bitişik değil
+			for sx in [-1.0, 1.0]: panolar.append([t * Transform3D(Basis(), Vector3(sx * (ll * 0.5 + 7.0), 0.5, 3.6)), ll])
+		else:
+			panolar.append([t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0])
+		for pn in panolar: _led(pn[0], pn[1], not d.led)
+		if sira == 0:                                   # tribün yok: tel örgü ve toprak set
+			_cit(t, L)
+			continue
+		_basamaklar(t, L, beton, sira)
+		var arka_z := -(sira * BASAMAK_D + 1.5)
+		var ust := sira * BASAMAK_H + 1.5
 		var grup := Node3D.new(); grup.name = "Ust"; add_child(grup)
 		_ust.append([grup, t.origin, t.basis * Vector3.BACK, L])
-		_kutu(t * Transform3D(Basis(), Vector3(0, ust * 0.5 + 1.0, arka_z)), Vector3(L + 4.0, ust + 2.0, 1.0), koyu).reparent(grup)
-		var cati := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-7)), Vector3(0, ust + 4.2, arka_z * 0.55)), Vector3(L + 4.0, 0.5, -arka_z * 1.15), _mat(Color(0.32, 0.34, 0.38), 0.75))
-		# çatı gölgesi gerçek zamanlı hesaplanmaz (istem: önceden pişirilir) → çim gölgelendiricisinde güneş açısından
-		cati.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cati.reparent(grup)
-		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 18):   # çatı direkleri (arka sırada, görüşü kapatmaz)
-			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu).reparent(grup)
-		# LED pano: saha kenarında, sahaya dönük
-		if y == yanlar[1]:                      # ana tribün: orta çizgi hizasında oyuncu tüneli için boşluk
-			var ll := (L - 16.0 - 14.0) * 0.5          # 14 m boşluk: pano tünele bitişik değil (her yanda ~5 m açıklık)
-			for sx in [-1.0, 1.0]: _led(t * Transform3D(Basis(), Vector3(sx * (ll * 0.5 + 7.0), 0.5, 3.6)), ll)
-		else:
-			_led(t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0)
+		if seviye >= 2:                                 # arka duvar (5: takım renginde cephe)
+			_kutu(t * Transform3D(Basis(), Vector3(0, ust * 0.5 + 1.0, arka_z)), Vector3(L + 4.0, ust + 2.0, 1.0), koyu).reparent(grup)
+		else:                                           # ahşap tribünün arkası: korkuluk
+			_kutu(t * Transform3D(Basis(), Vector3(0, ust + 0.4, arka_z + 0.9)), Vector3(L, 0.08, 0.08), koyu).reparent(grup)
+			for k in range(-int(L / 2.0) + 2, int(L / 2.0), 6):
+				_kutu(t * Transform3D(Basis(), Vector3(k, ust * 0.5 + 0.2, arka_z + 0.9)), Vector3(0.14, ust + 0.4, 0.14), koyu).reparent(grup)
+		if y[4]: _cati(t, L, sira, arka_z, ust, grup, koyu, ev_renk)
 		# koltuk ve taraftar yerleri
-		for r in SIRA:
+		for r in sira:
 			var dz := -(r * BASAMAK_D + BASAMAK_D * 0.5)
 			var yy := r * BASAMAK_H + BASAMAK_H
 			var n := int((L - 6.0) / 0.55)
@@ -80,17 +98,143 @@ func kur(ev_renk: Color, dep_renk: Color):
 				var tr := t * Transform3D(Basis(), Vector3(lx, yy, dz))
 				koltuk_yer.append(tr)
 				kisi_yer.append([tr, r, y[2]])
-	_koltuklar(koltuk_yer, ev_renk)
+	if seviye >= 2: _koltuklar(koltuk_yer, ev_renk if seviye >= 3 else Color(0.55, 0.55, 0.58))
+	_dep_bolum = 0 if int(d.kale) > 0 else (1 if int(d.karsi) > 0 else 2)
 	_taraftarlar(kisi_yer, ev_renk, dep_renk)
 	_kulubeler()
 	_tunel()
 	_kameralar()
-	_isik_kuleleri(beton)
+	if d.isik == "kule": _isik_kuleleri(beton)
+	else: _isik_direkleri(koyu)
+	if seviye <= 3: _kamera_iskelesi(koyu)
+	for i in int(d.tv): _tv_ekrani(-1.0 if i == 0 else 1.0, int(d.kale))
 	# çevre zemini (tribün altı, stadyum dışı)
 	var dis := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(320, 260); dis.mesh = pm
-	dis.position.y = -0.05; dis.material_override = _mat(Color(0.2, 0.21, 0.23), 1.0)
+	dis.position.y = -0.05
+	dis.material_override = _mat(Color(0.2, 0.21, 0.23) if seviye >= 3 else Color(0.27, 0.33, 0.2), 1.0)
 	dis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dis)
+
+# Çatı: seviyeye göre mimari — 2 sac çatı + önde ince direkler · 3 koyu sac, kafes kirişli · 4 çelik, arka direkli ·
+# 5 beyaz membran, ön kenarı ışık şeritli, takım renginde saçak
+func _cati(t: Transform3D, L: float, sira: int, arka_z: float, ust: float, grup: Node3D, koyu: Material, ev_renk: Color):
+	var renk: Color = [Color(), Color(), Color(0.5, 0.52, 0.5), Color(0.26, 0.27, 0.3), Color(0.32, 0.34, 0.38), Color(0.93, 0.94, 0.96)][seviye]
+	var aci := -7.0 if seviye >= 4 else -3.0
+	var cati := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(aci)), Vector3(0, ust + 4.2, arka_z * 0.55)), Vector3(L + 4.0, 0.5 if seviye != 2 else 0.18, -arka_z * 1.15), _mat(renk, 0.75 if seviye < 5 else 0.4))
+	cati.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cati.reparent(grup)
+	var on_z := arka_z * 0.55 - arka_z * 1.15 * 0.5       # çatının ön kenarı (yerel)
+	if seviye == 2:                                        # eski tip: önde görüşü kesen ince direkler
+		for k in range(-int(L / 2.0) + 4, int(L / 2.0) - 2, 14):
+			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, on_z + 0.3)), Vector3(0.22, ust + 4.2, 0.22), koyu).reparent(grup)
+	else:
+		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 18):   # arka sırada direkler (görüşü kapatmaz)
+			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu).reparent(grup)
+	if seviye == 3:                                        # kafes kiriş (çatı altında çapraz çubuklar)
+		for k in range(-int(L / 2.0) + 6, int(L / 2.0) - 4, 9):
+			var b := Basis(Vector3.RIGHT, deg_to_rad(-35.0))
+			_kutu(t * Transform3D(b, Vector3(k, ust + 2.6, arka_z * 0.6)), Vector3(0.16, 0.16, -arka_z * 0.8), koyu).reparent(grup)
+	if seviye == 5:                                        # saçak: takım renginde bant + ışık şeridi
+		var sac := _kutu(t * Transform3D(Basis(), Vector3(0, ust + 4.2 + (on_z - arka_z * 0.55) * tan(deg_to_rad(aci)) * -1.0 - 0.1, on_z)), Vector3(L + 4.0, 1.1, 0.3), _mat(ev_renk, 0.5))
+		sac.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sac.reparent(grup)
+		var ism := _mat(Color(1, 1, 1), 0.3); ism.emission_enabled = true; ism.emission = Color(1, 0.97, 0.9); ism.emission_energy_multiplier = 2.0
+		var ser := _kutu(t * Transform3D(Basis(), sac.transform.origin * 0 + Vector3(0, sac.position.y - t.origin.y - 0.65, on_z + 0.1)), Vector3(L + 4.0, 0.12, 0.12), ism, false)
+		ser.position = t * Vector3(0, ust + 4.2 + (on_z - arka_z * 0.55) * -tan(deg_to_rad(aci)) - 0.75, on_z + 0.1)
+		ser.reparent(grup)
+
+# Tribünü olmayan kenar: tel örgü + toprak set (1–2. seviye)
+func _cit(t: Transform3D, L: float):
+	var direk := _mat(Color(0.5, 0.52, 0.54), 0.6)
+	var tel := StandardMaterial3D.new(); tel.albedo_color = Color(0.7, 0.72, 0.74, 0.16); tel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_kutu(t * Transform3D(Basis(), Vector3(0, 1.5, 1.6)), Vector3(L, 3.0, 0.03), tel, false)
+	for k in range(-int(L / 2.0), int(L / 2.0) + 1, 4):
+		_kutu(t * Transform3D(Basis(), Vector3(k, 1.5, 1.6)), Vector3(0.08, 3.0, 0.08), direk)
+	var set_ := _kutu(t * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(18)), Vector3(0, 0.6, -6.0)), Vector3(L + 20.0, 2.0, 12.0), _mat(Color(0.3, 0.38, 0.2), 1.0), false)
+	set_.name = "Set"
+	# setin üstünde birkaç ağaç
+	var govde := _mat(Color(0.3, 0.2, 0.12), 0.9); var yaprak := _mat(Color(0.16, 0.32, 0.14), 0.9)
+	for k in range(-int(L / 2.0) + 5, int(L / 2.0) - 3, 11):
+		var p := t * Vector3(k + randf_range(-2, 2), 0, -10.0 - randf_range(0, 3))
+		_kutu(Transform3D(Basis(), p + Vector3(0, 2.5, 0)), Vector3(0.4, 5.0, 0.4), govde)
+		var tc := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 2.4; sm.height = 4.4; sm.radial_segments = 10; sm.rings = 6
+		tc.mesh = sm; tc.material_override = yaprak; tc.position = p + Vector3(0, 6.0, 0); add_child(tc)
+
+# Alçak ışık direkleri (1–2. seviye): yan çizgiler boyunca 6 direk
+func _isik_direkleri(mat: Material):
+	for sx in [-1.0, 0.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var p := Vector3(sx * 40.0, 0, sz * (Z + 9.0 + (4.0 if sz > 0 and seviye >= 1 else 0.0)))
+			_kutu(Transform3D(Basis(), p + Vector3(0, 9, 0)), Vector3(0.4, 18, 0.4), mat)
+			var bas := _kutu(Transform3D(Basis(Vector3.UP, atan2(-p.x * 0.0, -p.z)), p + Vector3(0, 18.5, 0)), Vector3(3, 1.2, 0.4), _mat(Color(1, 0.98, 0.9), 0.3))
+			isik_kafalari.append(bas)
+			kule_yerleri.append(p + Vector3(0, 18.5, 0))
+
+# Yayın kamerası iskelesi (küçük stadyumlarda kamera tribün çatısında değil, iskelenin üstünde)
+func _kamera_iskelesi(mat: Material):
+	var c := Vector3(0, 0, Z + PAY + 1.5 + Tesis.STADYUM[seviye].ana * BASAMAK_D + 2.5)
+	for dx in [-1.5, 1.5]:
+		for dz in [-1.5, 1.5]:
+			_kutu(Transform3D(Basis(), c + Vector3(dx, 7.5, dz)), Vector3(0.18, 15.0, 0.18), mat)
+	_kutu(Transform3D(Basis(), c + Vector3(0, 15.1, 0)), Vector3(3.6, 0.2, 3.6), mat)
+	for h in [4.0, 8.0, 12.0]:
+		_kutu(Transform3D(Basis(Vector3.UP, 0.0), c + Vector3(0, h, 1.5)), Vector3(3.0, 0.1, 0.1), mat)
+		_kutu(Transform3D(Basis(Vector3.UP, 0.0), c + Vector3(0, h, -1.5)), Vector3(3.0, 0.1, 0.1), mat)
+
+# ───────── canlı TV ekranı (Z11: 4. seviyeden itibaren; yalnız skor, dakika, takım adları ve armaları) ─────────
+func _tv_ekrani(sx: float, kale_sira: int):
+	var vp := SubViewport.new(); vp.size = Vector2i(768, 288); vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var k := TvEkran.new(); k.size = Vector2(768, 288); vp.add_child(k)
+	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(19.2, 7.2); m.mesh = q
+	var mt := StandardMaterial3D.new(); mt.albedo_texture = vp.get_texture(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.emission_enabled = false
+	m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var derin := kale_sira * BASAMAK_D + 1.5
+	var yuk := kale_sira * BASAMAK_H + 1.5 + 4.2 + 5.6
+	var p := Vector3(sx * (X + PAY + derin * 0.75), yuk, 0)
+	m.transform = Transform3D(Basis(Vector3.UP, -sx * PI / 2), p)
+	add_child(m)
+	var cer := _kutu(Transform3D(Basis(Vector3.UP, -sx * PI / 2), p + Vector3(sx * 0.3, 0, 0)), Vector3(20.2, 8.2, 0.5), _mat(Color(0.08, 0.08, 0.09), 0.5))
+	cer.name = "TvCerceve"
+	for dz in [-7.0, 7.0]:
+		_kutu(Transform3D(Basis(), Vector3(p.x + sx * 0.6, yuk * 0.5 - 2.0, dz)), Vector3(0.6, yuk - 4.0, 0.6), _mat(Color(0.2, 0.2, 0.22), 0.6))
+	_tv.append(k)
+
+func tv_guncelle(ev_ad: String, dep_ad: String, ev_tk: Dictionary, dep_tk: Dictionary, skor_ev: int, skor_dep: int, dk: String):
+	for k in _tv: k.guncelle(ev_ad, dep_ad, ev_tk, dep_tk, skor_ev, skor_dep, dk)
+
+class TvEkran extends Control:
+	var ev_ad := ""; var dep_ad := ""; var se := 0; var sd := 0; var dk := ""
+	var a_ev: Control; var a_dep: Control
+	var _font: Font
+	func _ready():
+		_font = Tema.yazi("Bold")
+	func guncelle(e: String, d: String, et: Dictionary, dt: Dictionary, s1: int, s2: int, m: String):
+		if a_ev == null:
+			a_ev = Simge.Arma.yeni(et, 150); a_ev.position = Vector2(34, 66); add_child(a_ev)
+			a_dep = Simge.Arma.yeni(dt, 150); a_dep.position = Vector2(768 - 34 - 150, 66); add_child(a_dep)
+		if e == ev_ad and d == dep_ad and s1 == se and s2 == sd and m == dk: return
+		ev_ad = e; dep_ad = d; se = s1; sd = s2; dk = m
+		queue_redraw()
+	func _draw():
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06))
+		draw_rect(Rect2(0, 0, size.x, 6), Color(0.95, 0.75, 0.1))
+		var f := _font
+		var sk := "%d - %d" % [se, sd]
+		var w := f.get_string_size(sk, HORIZONTAL_ALIGNMENT_LEFT, -1, 120).x
+		draw_string(f, Vector2((size.x - w) * 0.5, 172), sk, HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Color.WHITE)
+		var dw := f.get_string_size(dk, HORIZONTAL_ALIGNMENT_LEFT, -1, 52).x
+		draw_rect(Rect2((size.x - dw) * 0.5 - 18, 200, dw + 36, 66), Color(0.95, 0.75, 0.1))
+		draw_string(f, Vector2((size.x - dw) * 0.5, 250), dk, HORIZONTAL_ALIGNMENT_LEFT, -1, 52, Color(0.05, 0.05, 0.08))
+		for i in 2:
+			var ad: String = (ev_ad if i == 0 else dep_ad).to_upper()
+			var fs := 40
+			while fs > 18 and f.get_string_size(ad, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > 210: fs -= 2
+			var aw := f.get_string_size(ad, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var cx := 109.0 if i == 0 else size.x - 109.0
+			draw_string(f, Vector2(cx - aw * 0.5, 46), ad, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 # ───────── pist ve kenar ─────────
 func _pist():
@@ -120,9 +264,9 @@ void fragment(){
 	m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
-func _basamaklar(t: Transform3D, L: float, mat: Material):
+func _basamaklar(t: Transform3D, L: float, mat: Material, sira := SIRA):
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in SIRA:
+	for r in sira:
 		var z0 := -r * BASAMAK_D; var z1 := z0 - BASAMAK_D
 		var y0 := r * BASAMAK_H; var y1 := y0 + BASAMAK_H
 		_dortgen(st, Vector3(-L / 2, y0, z0), Vector3(L / 2, y0, z0), Vector3(L / 2, y1, z0), Vector3(-L / 2, y1, z0), Vector3.BACK)   # dik yüz
@@ -165,7 +309,11 @@ func _taraftarlar(yerler: Array, ev: Color, dep: Color):
 		mm.set_instance_transform(i, tr)
 		var p := tr.origin
 		var kale_arkasi := absf(p.x) > X + 2.0
-		var deplasman_bolumu := p.x > X + 2.0 and p.z < 6.0            # bir kale arkasının yarısı: deplasman tribünü
+		var deplasman_bolumu := false                                   # deplasman tribünü: kale arkası yarısı / karşı tribün ucu / ana tribün ucu
+		match _dep_bolum:
+			0: deplasman_bolumu = p.x > X + 2.0 and p.z < 6.0
+			1: deplasman_bolumu = p.z < -Z and p.x > 22.0
+			_: deplasman_bolumu = p.z > Z and p.x > 34.0
 		var r := randf()
 		var takim := 1.0; var c := ev
 		if deplasman_bolumu: takim = 0.0 if r < 0.9 else 1.0
@@ -218,11 +366,23 @@ func _kutu_st(st: SurfaceTool, c: Vector3, s: Vector3, renk: Color):
 			st.set_color(Color.WHITE); st.set_uv(Vector2(renk.r, renk.g)); st.add_vertex(p)
 
 # ───────── LED panolar (kayan reklam; içerik ileride admin panelinden) ─────────
-func _led(t: Transform3D, L: float):
+var _boya_mat: StandardMaterial3D
+func _led(t: Transform3D, L: float, boyali := false):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
 		_led_seridi_kur()
-		_led_medya_bekci()
+		if not boyali: _led_medya_bekci()
+	if boyali:                       # 1–2. seviye: ışıksız, boyalı sac reklam panosu (yazılar sabit)
+		if _boya_mat == null:
+			_boya_mat = StandardMaterial3D.new(); _boya_mat.albedo_texture = led_mat.get_shader_parameter("yazi")
+			_boya_mat.roughness = 0.8; _boya_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_kutu(t, Vector3(L, 0.9, 0.12), _mat(Color(0.12, 0.13, 0.15), 0.8))
+		var on := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(L, 0.86); on.mesh = q
+		var mt: StandardMaterial3D = _boya_mat.duplicate()
+		mt.uv1_scale = Vector3(L / 30.0 * float(led_mat.get_shader_parameter("oran")), 1, 1)
+		on.material_override = mt; on.transform = t * Transform3D(Basis(), Vector3(0, 0, 0.065))
+		on.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(on); return
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(L, 0.9, 0.2); m.mesh = b
 	m.transform = t; m.material_override = led_mat
 	m.set_instance_shader_parameter("uzunluk", L)

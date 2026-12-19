@@ -871,7 +871,7 @@ func _odaya_katil(kod: String) -> void:
 func _takim():
 	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); icerik.add_child(g)
 	for d in [["kalkan", "Takımım", "Ad, arma, renkler", Tema.VURGU2, _takim_kur], ["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
-			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar]]:
+			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar], ["ev", "Stadyum", "Tesisler", Tema.YESIL, _stadyum_sayfasi]]:
 		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 128)
 	_teklif_uret()
 	var tek: Array = Ayar.profil.get("teklifler", [])
@@ -954,6 +954,72 @@ func _transfer():
 		if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
 		sat.add_child(b), "Satın al")
 	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
+
+# ── Stadyum ve tesisler (Z11) ──
+var _st_onizle := 0
+func _stadyum_sayfasi():
+	_temizle()
+	_baslik("Stadyum ve tesisler")
+	var sv := Tesis.seviye()
+	if _st_onizle == 0: _st_onizle = mini(sv + 1, Tesis.EN_YUKSEK)
+	var kv := _kart()
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 10); kv.add_child(ust)
+	var tk := Takimlar.bul(str(Ayar.profil.get("takim", "")))
+	var sad: String = tk.get("stadyum", "Stadyum") if not tk.is_empty() else "Stadyum"
+	var bl := Tema.etiket("%s · %d. seviye: %s · %s kişilik" % [sad, sv, Tesis.STADYUM[sv].ad, _sayi(Tesis.kapasite(sv))], 24, Tema.YAZI, true, "Bold")
+	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(bl)
+	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 6); ust.add_child(bh)
+	bh.add_child(Simge.yeni("para", 28, Tema.VURGU)); bh.add_child(Tema.etiket(_sayi(int(Ayar.profil.sl)), 30, Tema.VURGU, false, "Bold"))
+	# seviye seçici (önizleme)
+	var sec_h := HBoxContainer.new(); sec_h.add_theme_constant_override("separation", 8); kv.add_child(sec_h)
+	for i in range(1, Tesis.EN_YUKSEK + 1):
+		var yazi := "%d · %s" % [i, Tesis.STADYUM[i].ad]
+		var b := Tema.dugme(yazi, func(): _st_onizle = i; _stadyum_sayfasi(), i == _st_onizle, 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 46)
+		if i == sv: b.text = "✓ " + yazi
+		sec_h.add_child(b)
+	var on := StadyumOnizleme.new(); kv.add_child(on)
+	on.goster(_st_onizle, tk.get("koltuk", Color(0.82, 0.08, 0.1)) if not tk.is_empty() else Color(0.82, 0.08, 0.1))
+	var d: Dictionary = Tesis.STADYUM[_st_onizle]
+	kv.add_child(Tema.etiket("%s · %s kişilik%s" % [d.ad, _sayi(Tesis.kapasite(_st_onizle)), " · canlı TV ekranı" if int(d.tv) > 0 else ""], 22, Tema.VURGU, true, "Bold"))
+	kv.add_child(Tema.etiket(d.anlat, 20, Tema.SOLUK, true))
+	if _st_onizle == sv + 1:
+		var f: int = d.fiyat
+		var yb := Tema.dugme("Yükselt · %s SL" % _sayi(f), func():
+			if Tesis.yukselt_stadyum():
+				_st_onizle = mini(Tesis.seviye() + 1, Tesis.EN_YUKSEK); _stadyum_sayfasi()
+				_mesaj("Stadyum yükseltildi", "Yeni stadyumun: %s. İç saha maçlarında bilet geliri de arttı." % Tesis.STADYUM[Tesis.seviye()].ad)
+			else: _mesaj("Bakiye yetersiz", "Bu yükseltme için %s SL gerekiyor." % _sayi(f)), true, 22)
+		yb.custom_minimum_size = Vector2(0, 56)
+		if int(Ayar.profil.sl) < f: yb.modulate = Color(1, 1, 1, 0.5)
+		kv.add_child(yb)
+	elif _st_onizle > sv + 1:
+		kv.add_child(Tema.etiket("Önce %d. seviyeye yükseltmelisin." % (sv + 1), 20, Tema.SOLUK))
+	elif _st_onizle <= sv:
+		kv.add_child(Tema.etiket("Bu seviye açık.", 20, Tema.YESIL))
+	kv.add_child(Tema.etiket("İç saha maçı geliri: bilet +%d SL%s" % [Tesis.kapasite(sv) / 100, (" · mağaza +%d SL" % Tesis.MAGAZA_GELIR[Tesis.tesis("magaza")]) if Tesis.tesis("magaza") > 0 else ""], 20, Tema.SOLUK, true))
+	_baslik("Tesisler")
+	for ad in ["antrenman", "saglik", "magaza"]:
+		var t: Dictionary = Tesis.TESISLER[ad]
+		var s_ := Tesis.tesis(ad)
+		var tv := _kart()
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); tv.add_child(h)
+		h.add_child(Simge.yeni(t.simge, 40, Tema.VURGU2))
+		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v)
+		v.add_child(Tema.etiket("%s  %s" % [t.ad, "●".repeat(s_) + "○".repeat(3 - s_)], 24, Tema.YAZI, false, "Bold"))
+		v.add_child(Tema.etiket("Şimdi: " + t.etki[s_], 19, Tema.SOLUK, true))
+		if s_ < 3:
+			v.add_child(Tema.etiket("Sonraki: " + t.etki[s_ + 1], 19, Tema.YESIL, true))
+			var f2: int = t.fiyat[s_ + 1]
+			var b := Tema.dugme("Yükselt · %s SL" % _sayi(f2), func():
+				if Tesis.yukselt_tesis(ad): _stadyum_sayfasi()
+				else: _mesaj("Bakiye yetersiz", "Bu yükseltme için %s SL gerekiyor." % _sayi(f2)), true, 20)
+			b.custom_minimum_size = Vector2(210, 52)
+			if int(Ayar.profil.sl) < f2: b.modulate = Color(1, 1, 1, 0.5)
+			h.add_child(b)
+		else:
+			h.add_child(Tema.etiket("En üst seviye", 20, Tema.YESIL))
+	icerik.add_child(Tema.dugme("‹ Takım", func(): _st_onizle = 0; sec("takim")))
 
 # ── Oyuncu kartı (istem §6.3) ──
 var _yer_degis := -1

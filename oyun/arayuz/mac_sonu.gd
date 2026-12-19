@@ -152,6 +152,10 @@ func _odul(m: Mac) -> int:
 	if ana.ag == null:                     # sponsor ödemeleri, hedef ilerlemesi ve primler
 		var sr := Sponsorluk.mac_sonu(m.skor[b], m.skor[-b])
 		s += int(sr[0]); _sponsor_notlari = sr[1]
+		var tur: String = Ayar.mac.get("tur", "")
+		if tur in ["lig", "serbest", "kupa"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
+			var ig := Tesis.ic_saha_geliri()                # Z11: iç saha bilet + mağaza geliri
+			s += int(ig[0]); _sponsor_notlari.append_array(ig[1])
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
 	return s
 

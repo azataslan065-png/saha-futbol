@@ -165,7 +165,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z8 (dunya/hava.gd 9 tür, dunya/gok.gdshader bulut/güneş/yıldız/şimşek, sis, karda izler ve biriken kar, rüzgâr seçimi, gök gürültüsü; menüde Maç ayarları ekranı) Hava durumu yeniden ve detaylı + maç öncesi ayarlar (hava, saat…) + (13) kar ve sis
 - [x] Z9 (11) Gol sevinci: kullanıcıya 3 seçenek, sağ kenar ortada dengeli düğmeler; seçmezse sevinç yok
 - [x] Z10 (dunya/taraftar_mesh.gd + taraftar.gdshader: 14.6 bin koltuğun hepsi dolu, eklemli model, atkı/bayrak, oturma-kalkma, gol/üzüntü/maç sonu) (12) Taraftar: her koltukta gerçek taraftar modeli, takım bayrağı/atkı/forma, oturup kalkma, gol/maç sonu tepkileri, koreografi
-- [ ] Z11 (9) Stadyum geliştirme: kötü ve küçük stadyumla başla, bütçeyle stadyum/tesis yükselt, her seviyede farklı mimari, belli seviyeden sonra canlı TV ekranı (skor, dakika, takım adları, logolar)
+- [x] Z11 (cekirdek/tesis.gd, 5 seviye mimari, canlı TV 4+, tesisler, menü Takım → Stadyum) (9) Stadyum geliştirme: kötü ve küçük stadyumla başla, bütçeyle stadyum/tesis yükselt, her seviyede farklı mimari, belli seviyeden sonra canlı TV ekranı (skor, dakika, takım adları, logolar)
 - [ ] Z12 (10) VAR: hakem kulağa dokunur, monitöre gider, izler, karar anı, işaret
 - [ ] Z13 (5) Basın toplantısı: kamera karşısında teknik direktör, sorular, cevap seçimi, animasyon
 - [ ] Z14 (8) Sözleşme ve kiralık

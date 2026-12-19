@@ -59,11 +59,13 @@ func _ready():
 		var ev_tk := Takimlar.bul(ev_sahibi_adi()); var dep_tk := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
 		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
-	stadyum.kur(st_renk[0], st_renk[1])
+	var st_sv := 5 if test_modu else Tesis.mac_seviyesi(ev_sahibi_adi() if Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"] else "")
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--stadyum="): st_sv = int(a.trim_prefix("--stadyum="))
+	stadyum.kur(st_renk[0], st_renk[1], st_sv)
 	if not test_modu:                                  # taraftar atkı / bayraklarında ikinci renk
 		var t_ev := Takimlar.bul(ev_sahibi_adi()); var t_dep := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		stadyum.taraftar_durum({"ev2": t_ev.get("sort", Color.WHITE), "dep2": t_dep.get("sort", Color.WHITE)})
-	isik.cati_golgesi_hesapla(14.9, 39.5, 58.0)
+	if stadyum.cati_var: isik.cati_golgesi_hesapla(stadyum.cati_h, 39.5, 58.0)
 	if saat == "gece":
 		stadyum.gece(true)
 		isik.projektor_kur(stadyum.kule_yerleri)
@@ -166,7 +168,7 @@ func _durum_bekci() -> void:
 
 func ev_sahibi_adi() -> String: return takim_adi(1) if Ayar.mac.get("ev_sahibi", true) else takim_adi(-1)
 func stadyum_adi() -> String:
-	if not (Ayar.mac.get("tur", "") in ["lig", "serbest"]): return "Nötr saha"
+	if not (Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"]): return "Nötr saha"
 	var tk := Takimlar.bul(ev_sahibi_adi())
 	return tk.stadyum if not tk.is_empty() else ""
 
@@ -236,6 +238,7 @@ func _mac_bitti():
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 var _tar := {}                    # taraftar durumu (gölgelendiriciye)
+var _tv_t := 0.0                  # canlı TV ekranı güncelleme sayacı
 
 func _takimlar():
 	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
@@ -492,6 +495,18 @@ func _process(_dt: float):
 			if f == 0 and mac.penalti.size() == 2: f = signi(mac.penalti[0] - mac.penalti[1])
 			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
 		stadyum.taraftar_durum(_tar)
+		_tv_t -= _dt
+		if _tv_t <= 0.0 and not stadyum._tv.is_empty():
+			_tv_t = 0.5
+			var e := ev_t; var dk := "%d'" % mini(mac.dakika(), mac.devre_limiti(mac.devre))
+			if mac.durum == "bitti": dk = "MAÇ SONU"
+			elif mac.durum == "devre_arasi": dk = "DEVRE ARASI"
+			elif mac.devre >= 5 or not mac._ps.is_empty(): dk = "PENALTILAR"
+			var ea := takim_adi(e); var da := takim_adi(-e)
+			var ek := Takimlar.bul(ea); var dkt := Takimlar.bul(da)
+			if ek.is_empty(): ek = {"forma": takim_rengi(e), "sort": Color.WHITE, "kisa": kisa_ad(e)}
+			if dkt.is_empty(): dkt = {"forma": takim_rengi(-e), "sort": Color.WHITE, "kisa": kisa_ad(-e)}
+			stadyum.tv_guncelle(ea, da, ek, dkt, mac.skor[e], mac.skor[-e], dk)
 
 # Üç adlandırılabilir taktik ön ayarı (istem §6.3): varsa yükler, yoksa şimdiki taktiği kaydeder.
 func taktik_on_ayar(i: int):
