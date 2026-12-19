@@ -223,8 +223,11 @@ func _takim_karti(ad: String, ev: bool) -> VBoxContainer:
 func _ana_sayfa():
 	var takim: String = Ayar.profil.takim
 	var m := Lig.siradaki(takim) if takim != "" else {}
-	# sıradaki maç
-	var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
+	# Z20: üstte iki sütun — solda sıradaki maç (geniş), sağda kulüp durumu
+	var ust2 := HBoxContainer.new(); ust2.add_theme_constant_override("separation", 14); icerik.add_child(ust2)
+	var kv := _kart(ust2, Color(0.07, 0.1, 0.17, 0.94))
+	kv.get_parent().size_flags_stretch_ratio = 2.0
+	if takim != "": _kulup_durumu(ust2, takim)
 	var ust := HBoxContainer.new(); kv.add_child(ust)
 	ust.add_child(Tema.ust_yazi(("Sıradaki maç · Lig · %d. hafta" % int(m.get("hafta", 1))) if not m.is_empty() else "Hazırlık maçı", Tema.VURGU))
 	var bs := Control.new(); bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(bs)
@@ -247,18 +250,50 @@ func _ana_sayfa():
 			mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 32)
 	oyna.custom_minimum_size = Vector2(0, 66)
 	kv.add_child(oyna)
-	# kutucuklar
-	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 14); icerik.add_child(g)
-	_kutucuk(g, "top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)}))
-	_kutucuk(g, "arkadas", Tema.VURGU2, "Arkadaşla oyna", "Çevrimiçi davet", func(): sec("arkadas"))
-	_kutucuk(g, "koni", Tema.MAVI, "Antrenman", "15 çalışma modu", func(): sec("antrenman"))
-	# bilgi şeridi: sponsor + transfer
-	var g2 := HBoxContainer.new(); g2.add_theme_constant_override("separation", 14); icerik.add_child(g2)
+	# Z20: kutucuklar — 4 sütunluk ızgara, eşit boy (oyna · kulüp · dünya)
+	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); icerik.add_child(g)
 	var spl := Sponsorluk.hepsi()
 	var tek := sponsor_teklifleri().size()
-	_kutucuk(g2, "sponsor", Tema.VURGU, "Sponsor", ("%d aktif sözleşme" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar)
-	_kutucuk(g2, "transfer", Color(0.75, 0.45, 1.0), "Transfer", "Günlük piyasa", _transfer)
-	_kutucuk(g2, "siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Lig puanı", _siralama)
+	for d in [["top", Tema.KIRMIZI, "Hızlı maç", "Yapay zekâya karşı", func(): mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(takim)})],
+			["arkadas", Tema.VURGU2, "Arkadaşla oyna", "Davet · turnuva · lig", func(): sec("arkadas")],
+			["koni", Tema.MAVI, "Antrenman", "15 çalışma modu", func(): sec("antrenman")],
+			["kupa", Tema.VURGU, "Lig ve kupa", "Tablo · istatistik", func(): sec("lig")],
+			["ev", Tema.YESIL, "Stadyum", "%d. seviye · tesisler" % Tesis.seviye(), _stadyum_sayfasi],
+			["transfer", Color(0.75, 0.45, 1.0), "Transfer", "Satın al · kirala", _transfer],
+			["sponsor", Tema.VURGU, "Sponsor", ("%d aktif" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar],
+			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama]]:
+		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
+
+# Kulüp durumu kartı (Z20): lig sırası ve puan, son 5 maç formu, moral, stadyum, kadro gücü
+func _kulup_durumu(ebeveyn: Control, takim: String):
+	var k := _kart(ebeveyn); k.get_parent().size_flags_stretch_ratio = 1.0
+	k.add_child(Tema.ust_yazi("Kulüp durumu", Tema.VURGU))
+	var tb := Lig.tablo(); var sira := 0; var puan := 0
+	for i in tb.size(): if tb[i][0] == takim: sira = i + 1; puan = int(tb[i][4])
+	var satir := func(ad: String, deger: Control):
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); k.add_child(h)
+		var l := Tema.etiket(ad, 19, Tema.SOLUK); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+		h.add_child(deger)
+	var oynanan := int(tb[sira - 1][1]) if sira > 0 else 0
+	satir.call("Lig sırası", Tema.etiket(("%d. · %d puan" % [sira, puan]) if oynanan > 0 else "Sezon başlamadı", 21, Tema.YAZI, false, "Bold"))
+	# form: son 5 maç (G/B/M)
+	var form := HBoxContainer.new(); form.add_theme_constant_override("separation", 4)
+	var son := []
+	var sn := Lig.sonuclar()
+	for f in Lig.fikstur():
+		if (f.ev == takim or f.dep == takim) and sn.has(f.id) and sn[f.id] is Dictionary and sn[f.id].get("skor") is Array:
+			var sk: Array = sn[f.id].skor
+			var a := int(sk[0]) if f.ev == takim else int(sk[1]); var b := int(sk[1]) if f.ev == takim else int(sk[0])
+			son.append("G" if a > b else ("B" if a == b else "M"))
+	for x in son.slice(maxi(0, son.size() - 5)):
+		form.add_child(Tema.rozet(x, Tema.YESIL if x == "G" else (Tema.KIRMIZI if x == "M" else Color(0.6, 0.62, 0.66)), 16))
+	if son.is_empty(): form.add_child(Tema.etiket("—", 21, Tema.SOLUK))
+	satir.call("Form", form)
+	satir.call("Takım morali", Tema.etiket("%d/100" % int(Ayar.profil.get("moral", 50)), 21, Tema.YAZI, false, "Bold"))
+	satir.call("Stadyum", Tema.etiket(Tesis.STADYUM[Tesis.seviye()].ad, 21, Tema.YAZI, false, "Bold"))
+	var kd := Kadro.kullanici().slice(0, 11); var ort := 0.0
+	for o in kd: ort += float(o.guc)
+	satir.call("İlk 11 gücü", Tema.rozet(str(roundi(ort / maxf(kd.size(), 1))), Tema.guc_rengi(roundi(ort / maxf(kd.size(), 1))), 18))
 
 func _rastgele_rakip(ben: String) -> String:
 	var l: Array = Takimlar.liste().filter(func(x): return x.ad != ben)
@@ -354,6 +389,12 @@ func _lig():
 		var sv := _kart()
 		sv.add_child(Tema.etiket("Lig maçı oynamak için önce takımını kur", 26, Tema.YAZI, false, "Bold"))
 		sv.add_child(Tema.dugme("Takımını kur", _takim_kur, true, 24))
+	# Z20: alt sekmeler (uzun tek sayfa yerine): Maçlar · Puan durumu · İstatistikler · Kupa · Fikstür
+	var sb := HBoxContainer.new(); sb.add_theme_constant_override("separation", 8); icerik.add_child(sb)
+	for x in [["maclar", "Maçlar"], ["tablo", "Puan durumu"], ["istatistik", "İstatistikler"], ["kupa", "Saha Kupası"], ["fikstur", "Fikstür"]]:
+		var b0 := Tema.dugme(x[1], func(): _lig_sekme = x[0]; sec("lig"), _lig_sekme == x[0], 21)
+		b0.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b0.custom_minimum_size = Vector2(0, 52); sb.add_child(b0)
+	var sinir := [icerik.get_child_count()]
 	var m := Lig.siradaki(takim) if takim != "" else {}
 	var km := Kupa.siradaki(takim) if takim != "" else {}
 	if not km.is_empty():                              # sıradaki maç kupa maçıysa önce o (lig haftası arasında)
@@ -401,7 +442,9 @@ func _lig():
 			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
 			b.custom_minimum_size = Vector2(180, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	_diger_maclar(takim)
+	sinir.append(icerik.get_child_count())
 	_kupa_bolumu(takim)
+	sinir.append(icerik.get_child_count())
 	_baslik("Saha Süper Lig · Puan durumu · Sezon %d" % Lig.sezon())
 	var tv := _kart()
 	tv.add_theme_constant_override("separation", 2)
@@ -409,7 +452,9 @@ func _lig():
 	for i in tablo.size():
 		var r: Array = tablo[i]
 		_tablo_satiri(tv, [i + 1, r[0], r[1], r[2], r[3], r[4]], false, r[0] == takim, Takimlar.bul(r[0]))
+	sinir.append(icerik.get_child_count())
 	_istatistikler(takim)
+	sinir.append(icerik.get_child_count())
 	# fikstür: takımın sonraki maçları
 	if takim != "":
 		var sonuc := Lig.sonuclar(); var kalan := []
@@ -427,11 +472,26 @@ func _lig():
 					h.add_child(Tema.rozet("%d – %d" % [int(sk.skor[0]), int(sk.skor[1])], Tema.YAZI, 20))
 				else:
 					h.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
+	sinir.append(icerik.get_child_count())
+	# seçili alt sekmenin dışındaki bölümler kaldırılır (bölüm sınırları: maçlar · kupa · tablo · istatistik · fikstür)
+	var sekmeler := ["maclar", "kupa", "tablo", "istatistik", "fikstur"]
+	var cocuklar := icerik.get_children()
+	for i in sekmeler.size():
+		if sekmeler[i] == _lig_sekme: continue
+		for j in range(sinir[i], sinir[i + 1]): cocuklar[j].queue_free()
+	if _lig_sekme == "maclar":
+		var kalan_kutu := _kart()
+		var tb0 := Lig.tablo(); var sira := 0
+		for i in tb0.size(): if tb0[i][0] == takim: sira = i + 1
+		if sira > 0 and int(tb0[sira - 1][1]) == 0: kalan_kutu.add_child(Tema.etiket("Sezon %d başlıyor: ilk maçını oyna." % Lig.sezon(), 22, Tema.YAZI, true, "Bold"))
+		elif sira > 0: kalan_kutu.add_child(Tema.etiket("Ligde %d. sıradasın · %d puan · %d maç" % [sira, int(tb0[sira - 1][4]), int(tb0[sira - 1][1])], 22, Tema.YAZI, true, "Bold"))
+	if _lig_sekme == "fikstur" and icerik.get_child_count() <= sinir[4] + 1: _not("Takımını kurunca fikstürün burada görünür.")
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
 
 # Y7: haftanın diğer maçları — izle (yapay zekâlar oynar, hız 1×/2×/4×) ya da hızlı simülasyon; sonuç tabloya işlenir
 # Gol ve asist krallığı (Z15): ilk 10; kullanıcının oyuncuları vurgulu
 var _ist_tur := "gol"
+var _lig_sekme := "maclar"
 func _istatistikler(takim: String):
 	var ist := Lig.istatistik()
 	_baslik("İstatistikler · Sezon %d" % Lig.sezon())
@@ -1018,10 +1078,10 @@ func _odaya_katil(kod: String) -> void:
 
 # ───────── TAKIM ─────────
 func _takim():
-	var g := HBoxContainer.new(); g.add_theme_constant_override("separation", 12); icerik.add_child(g)
+	var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); icerik.add_child(g)
 	for d in [["kalkan", "Takımım", "Ad, arma, renkler", Tema.VURGU2, _takim_kur], ["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
-			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar], ["ev", "Stadyum", "Tesisler", Tema.YESIL, _stadyum_sayfasi]]:
-		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 128)
+			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar], ["ev", "Stadyum", "Tesisler · %d. seviye" % Tesis.seviye(), Tema.YESIL, _stadyum_sayfasi]]:
+		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 116)
 	_teklif_uret()
 	var tek: Array = Ayar.profil.get("teklifler", [])
 	if not tek.is_empty():
