@@ -188,8 +188,11 @@ func _process(dt):
 	if _kenar_t <= 0.0: _kenar_t = 1.0; kenar = Tema.guvenli_kenar()
 	queue_redraw()
 
-func bilgi(y: String, s := 2.0):
-	bilgi_yazi = y; bilgi_sure = s
+# goster=false: maç olayı (GOL, FAUL, KORNER…) — ekranda yazılmaz (istek: maç içinde olay yazısı yok); metin yine
+# tutulur, çünkü çevrimiçi maçta karşı cihaza ses ve anlatım için gönderilir
+var bilgi_goster := true
+func bilgi(y: String, s := 2.0, goster := true):
+	bilgi_yazi = y; bilgi_sure = s; bilgi_goster = goster
 
 # Maç içi düğmeler (yeniden tasarım): koyu cam daire + renkli halka + kalın etiket; basılıyken renkle dolar.
 # ŞUT gücü düğmenin çevresinde yay olarak dolar (sarıdan kırmızıya). Çubuk: halkalı taban, yön çizgileri, parlak topuz.
@@ -249,7 +252,7 @@ func _draw():
 	draw_rect(Rect2(dk + Vector2(-8, -10), Vector2(5, 20)), Color(1, 1, 1))
 	draw_rect(Rect2(dk + Vector2(3, -10), Vector2(5, 20)), Color(1, 1, 1))
 	if not fps_gizli: draw_string(f, Vector2(boy.x - 150 - kenar.z, 46 + kenar.y), fps_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75))
-	if bilgi_sure > 0.0:
+	if bilgi_sure > 0.0 and bilgi_goster:
 		var g2 := f.get_string_size(bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		draw_string(f, Vector2((boy.x - g2) * 0.5, boy.y * 0.3), bilgi_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(1, 1, 1, minf(bilgi_sure, 1.0)))
 

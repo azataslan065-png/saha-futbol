@@ -40,13 +40,13 @@ func _unhandled_input(e: InputEvent):
 	if oynuyor and ((e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed)): _atla = true
 
 # Kareleri oynatır. kameralar: [["yayin"|"kale"|"yan", hız], ...]
-func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
+func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
 	if kareler.size() < 10: return
 	oynuyor = true; _atla = false
 	var gizliydi: bool = ana.dokunmatik != null and ana.dokunmatik.gizli_dugmeler    # izleyicide düğmeler zaten gizli
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = true
 	var son: Array = kareler[kareler.size() - 1]
-	await gecis.kapat("TEKRAR")                      # canlı → tekrar: şeritler ekranı örter, arkada sahne değişir
+	await gecis.kapat()                              # pozisyon başı: amblem geçişi (arkada sahne değişir)
 	top.set_physics_process(false)
 	ana.halka.visible = false; ana.ok.visible = false
 	var ilk := true
@@ -55,19 +55,18 @@ func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
 		var tur: String = k[0]; var hiz: float = k[1]
 		var bas := 0 if tur == "yayin" else maxi(0, kareler.size() - 210)
 		var t := float(bas)
-		if not ilk: await gecis.kapat("AĞIR ÇEKİM" if hiz < 1.0 else "TEKRAR")   # açı değişimi de geçişle
-		_uygula(kareler[bas]); _kamera(tur, kareler, bas)
-		await get_tree().physics_frame
-		gecis.rozet_yazi = "AĞIR ÇEKİM" if hiz < 1.0 else "TEKRAR"
-		gecis.ac()
-		ilk = false
-		if ana.dokunmatik: ana.dokunmatik.bilgi(yazi + ("  ·  AĞIR ÇEKİM" if hiz < 1.0 else ""), (kareler.size() - bas) / 60.0 / hiz)
+		_uygula(kareler[bas]); _kamera(tur, kareler, bas)   # açı değişimi: geçişsiz, doğrudan kesme
+		if ilk:
+			await get_tree().physics_frame
+			gecis.rozet_yazi = "TEKRAR"
+			gecis.ac()
+			ilk = false
 		while t < kareler.size() - 1 and not _atla:
 			_uygula(kareler[int(t)])
 			_kamera(tur, kareler, int(t))
 			await get_tree().physics_frame
 			t += hiz
-	await gecis.kapat("CANLI")                       # tekrar → canlı
+	await gecis.kapat()                              # pozisyon sonu: amblem geçişi → canlı
 	gecis.rozet_yazi = ""
 	_uygula(son)
 	top.set_physics_process(true)

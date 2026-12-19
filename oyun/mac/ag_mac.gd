@@ -196,7 +196,7 @@ func _oynat(dt: float):
 	ana.mac.kontrol = ana.oyuncular[kd] if kd >= 0 else null
 	var yz := str(_simdiki.get("yz", ""))
 	if yz != "" and yz != _son_yz:
-		d.bilgi(yz, 2.0)
+		d.bilgi(yz, 2.0, false)
 		if ana.anlatici: ana.anlatici.uzak_yazi(yz)
 		if yz.begins_with("GO"): Ses.cal("ag", 1.0)
 		elif yz in ["FAUL", "OFSAYT", "SARI KART", "KIRMIZI KART"]: Ses.cal("duduk", 0.9)

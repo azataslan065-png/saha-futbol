@@ -75,7 +75,7 @@ func _ready():
 	if ag_rol() == "izle" or izleme(): dokunmatik.gizli_dugmeler = true          # izleyici: oyun düğmeleri yok
 	if izleme(): _izleme_hizi_kur(cl)
 	dokunmatik.duraklat_istendi.connect(func(): menu.ac(false))
-	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5)
+	if Ayar.mac.get("tur", "") != "antrenman" and stadyum_adi() != "": dokunmatik.bilgi(stadyum_adi(), 3.5, false)
 	_durum_bekci()
 	var cl2 := CanvasLayer.new(); cl2.layer = 5; cl2.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(cl2)
 	menu = Duraklat.new(); menu.ana = self; cl2.add_child(menu)
@@ -186,7 +186,7 @@ func _gol_tekrari(veri: Dictionary):
 
 func ag_bitti():
 	if ag and ag.rol == "izle":                # izleyici: ödül/kadro işlemi yok, sonuç yazısı ve menüye dönüş
-		dokunmatik.bilgi("MAÇ SONU  %s %d - %d %s" % [kisa_ad(1), mac.skor[1], mac.skor[-1], kisa_ad(-1)], 6.0)
+		dokunmatik.bilgi("MAÇ SONU  %s %d - %d %s" % [kisa_ad(1), mac.skor[1], mac.skor[-1], kisa_ad(-1)], 6.0, false)
 		await get_tree().create_timer(6.0).timeout
 		ust_menu(); return
 	_mac_bitti()

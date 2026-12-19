@@ -1,18 +1,20 @@
-# Tekrar geçişi (Y2): yayındaki gibi eğik şeritler ekranı soldan sağa süpürür; ekran tamamen kapalıyken ortada
-# SAHA amblemi (özgün çizim: top deseni + yazı) belirir, arkasındaki görüntü değişir, şeritler sağdan çıkar.
-#  await kapat()  → ekran kapanır (bu sırada sahne değiştirilir)  ·  await ac() → ekran açılır
-# Ayrıca tekrar sürerken sol üstte "TEKRAR" rozeti (ağır çekimde "AĞIR ÇEKİM") yanıp söner.
+# Tekrar geçişi (Y2, yeniden): yayın tarzı amblem geçişi — oyun teması (koyu lacivert + SAHA sarısı) ve "A" amblemi.
+#  Kapanış (~0,9 sn): yanlardan yuvarlak uçlu lacivert çubuklar ve çapraz kıymıklar kayar; ortada sarı "A" amblemi
+#   dönerek büyür, kolları ve ortadaki çubuğu ekranı keser; lacivert bantlar kalınlaşır, ekran sarıyla tamamen dolar.
+#  Açılış (~0,4 sn): sarı perde sağa doğru çekilir, yeni görüntü soldan açılır.
+# Yalnız tekrarın başında ve sonunda oynar; tekrar içindeki açı değişimlerinde kullanılmaz ve hiçbir yazı göstermez.
+#  await kapat() → ekran tamamen kapalı (bu sırada sahne değiştirilir) · await ac() → ekran açılır
 class_name TekrarGecis
 extends CanvasLayer
 
-const SURE := 0.3                    # kapanış ve açılış süresi
-const GECIKME := 0.08                # şeritler arası
-const RENKLER := [Color(0.92, 0.27, 0.27), Color(1.0, 0.78, 0.16), Color(1, 1, 1), Color(0.035, 0.055, 0.09)]
-var _f := 0.0                         # 0 açık · 1 kapalı · 2 yeniden açık
-var _yazi := "TEKRAR"
+const KAPANIS := 0.9
+const ACILIS := 0.4
+const LACI := Color(0.035, 0.055, 0.12)
+const SARI := Color(1.0, 0.78, 0.16)
+var _f := 0.0                         # 0 açık · 1 tam kapalı · 1..2 açılış
 var _cizim: Control
 var _rozet: Control
-var rozet_yazi := ""                  # "" gizli
+var rozet_yazi := ""                  # tekrar sürerken sol üstte küçük "TEKRAR" etiketi ("" gizli)
 
 func _ready():
 	layer = 20
@@ -29,80 +31,98 @@ func _ready():
 func _process(_dt):
 	if rozet_yazi != "": _rozet.queue_redraw()
 
-func kapat(yazi := "TEKRAR") -> void:
-	_yazi = yazi
+func kapat() -> void:
 	var tw := create_tween(); tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_method(_ayarla, 0.0, 1.0, SURE + GECIKME * 3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.1)
+	tw.tween_method(_ayarla, 0.0, 1.0, KAPANIS)
+	tw.tween_interval(0.08)
 	await tw.finished
 
 func ac() -> void:
 	var tw := create_tween(); tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_method(_ayarla, 1.0, 2.0, SURE + GECIKME * 3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(_ayarla, 1.0, 2.0, ACILIS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_ayarla(0.0)
 
 func _ayarla(f: float):
 	_f = f; _cizim.queue_redraw()
 
+static func _ara(f: float, a: float, b: float) -> float:          # f'nin [a,b] içindeki yumuşak ilerlemesi
+	var x := clampf((f - a) / (b - a), 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
 func _ciz():
 	if _f <= 0.0 or _f >= 2.0: return
 	var w := _cizim.size.x; var h := _cizim.size.y
-	var s := h * 0.36                                  # eğim (≈20°)
-	var l := w + 2.0 * s
-	var n := RENKLER.size()
-	var toplam := 1.0 + GECIKME * 3 / SURE
-	for i in n:
-		# kapanırken alttan üste, açılırken üstteki (koyu) önce çıkar
-		var p: float
-		if _f <= 1.0: p = clampf(_f * toplam - i * GECIKME / SURE, 0.0, 1.0)
-		else: p = 1.0 + clampf((_f - 1.0) * toplam - (n - 1 - i) * GECIKME / SURE, 0.0, 1.0)
-		if p <= 0.0 or p >= 2.0: continue
-		var a := (p - 1.0) * l; var b := p * l
-		var c: Color = RENKLER[i]
-		_cizim.draw_colored_polygon(PackedVector2Array([Vector2(a, 0), Vector2(b, 0), Vector2(b - s, h), Vector2(a - s, h)]), c)
-	# amblem: koyu şerit merkezi örttüğü sürece
-	var koyu_p: float = clampf(_f * toplam - (n - 1) * GECIKME / SURE, 0.0, 1.0) if _f <= 1.0 else 1.0 + clampf((_f - 1.0) * toplam, 0.0, 1.0)
-	var orta_x := w * 0.5
-	var a2 := (koyu_p - 1.0) * l; var b2 := koyu_p * l
-	if orta_x > a2 - s * 0.5 + 120.0 and orta_x < b2 - s * 0.5 - 120.0:
-		var olcek := clampf(1.0 - absf(koyu_p - 1.0) * 1.5, 0.6, 1.0)
-		_amblem(Vector2(orta_x, h * 0.5), h * 0.13 * olcek)
-
-func _amblem(m: Vector2, r: float):
 	var c := _cizim
-	# top: beyaz daire, ortada koyu beşgen, beşgen köşelerinden kenara dikişler ve kenarda yarım beşgenler
-	c.draw_circle(m, r * 1.08, RENKLER[1])
-	c.draw_circle(m, r, Color(1, 1, 1))
-	var koyu := Color(0.06, 0.08, 0.12)
-	var bes := PackedVector2Array()
-	for i in 5: bes.append(m + Vector2.from_angle(-PI / 2 + i * TAU / 5) * r * 0.36)
-	c.draw_colored_polygon(bes, koyu)
-	for i in 5:
-		var aci := -PI / 2 + i * TAU / 5
-		var u := m + Vector2.from_angle(aci) * r * 0.36
-		var d := m + Vector2.from_angle(aci) * r * 0.72
-		c.draw_line(u, d, koyu, maxf(r * 0.05, 1.5), true)
-		var kp := PackedVector2Array()                   # kenardaki parça (dairenin içinde kalan beşgen kesiti)
-		for j in 5:
-			var aj := aci + PI / 5 * (j - 2) * 0.42
-			var rj := r * (0.72 if j == 0 or j == 4 else (0.86 if j == 1 or j == 3 else 0.99))
-			kp.append(m + Vector2.from_angle(aj) * rj)
-		kp.append(m + Vector2.from_angle(aci) * r * 0.99)
-		c.draw_colored_polygon(_dis_bukey(kp, m), koyu)
-	# yazı
-	var f := Tema.yazi("Bold")
-	var boy := int(r * 0.62)
-	var yazi := "SAHA"
-	var gen := f.get_string_size(yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x
-	c.draw_string(f, m + Vector2(-r * 1.3 - gen, boy * 0.35), yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, Color(1, 1, 1))
-	c.draw_string(f, m + Vector2(r * 1.3, boy * 0.35), _yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, boy, RENKLER[1])
+	if _f > 1.0:                                       # açılış: sarı perde sağa çekilir
+		var x := lerpf(0.0, w + 20.0, _f - 1.0)
+		c.draw_rect(Rect2(x, 0, w - x + 20.0, h), SARI)
+		c.draw_rect(Rect2(x - 6.0, 0, 6.0, h), LACI)   # perdenin ince lacivert kenarı
+		return
+	var f := _f
+	# 1) yanlardan kayan yuvarlak uçlu lacivert çubuklar (farklı yükseklik, kalınlık ve gecikme)
+	var cubuklar := [[0.58, 0.075, 0.00, -1], [0.22, 0.05, 0.06, 1], [0.78, 0.045, 0.10, 1], [0.36, 0.03, 0.14, -1], [0.66, 0.025, 0.18, 1], [0.12, 0.02, 0.2, -1]]
+	for cb in cubuklar:
+		var p := _ara(f, cb[2], cb[2] + 0.4)
+		if p <= 0.0: continue
+		var kal: float = h * cb[1] * (1.0 + _ara(f, 0.55, 0.85) * 3.0)
+		var y: float = h * cb[0]
+		var uz := w * 0.75 * p
+		var x0: float = -w * 0.1 if cb[3] < 0 else w * 1.1 - uz
+		_kapsul(Rect2(x0, y - kal * 0.5, uz + w * 0.1, kal), LACI)
+	# 2) sağ üstten ve alttan çapraz lacivert kıymıklar (V biçimi)
+	var k := _ara(f, 0.12, 0.5)
+	if k > 0.0:
+		var m := Vector2(w * 0.62, h * 0.5)
+		for yon in [-1.0, 1.0]:
+			var bas := m + Vector2(w * 0.5, yon * h * 0.9) * (1.0 - k)
+			var q := PackedVector2Array([bas + Vector2(-h * 0.1, 0), bas + Vector2(h * 0.12, 0), bas + Vector2(w * 0.32, yon * h * 0.7), bas + Vector2(w * 0.32 - h * 0.22, yon * h * 0.7)])
+			c.draw_colored_polygon(q, LACI)
+	# 3) "A" amblemi: dönerek büyür
+	var b := _ara(f, 0.1, 0.78)
+	if b > 0.0:
+		var r := lerpf(h * 0.04, h * 1.25, b * b)
+		var aci := lerpf(-0.9, 0.0, _ara(f, 0.1, 0.55))
+		_a_amblem(Vector2(w * 0.5, h * 0.5), r, aci)
+	# 4) lacivert ve sarı bantlarla tam kapanış
+	var l := _ara(f, 0.62, 0.85)
+	if l > 0.0:
+		var yy := h * 0.5 * l
+		c.draw_rect(Rect2(0, 0, w, yy), LACI); c.draw_rect(Rect2(0, h - yy, w, yy), LACI)
+	var s := _ara(f, 0.74, 1.0)
+	if s > 0.0:
+		var yy2 := h * 0.5 * s
+		c.draw_rect(Rect2(0, h * 0.5 - yy2, w, yy2 * 2.0), SARI)
 
-# çokgeni merkeze göre açısal sıraya koyar (dışbükey çizim için)
-func _dis_bukey(p: PackedVector2Array, m: Vector2) -> PackedVector2Array:
-	var l := Array(p)
-	l.sort_custom(func(x, y): return (x - m).angle() < (y - m).angle())
-	return PackedVector2Array(l)
+# yuvarlak uçlu dikdörtgen
+func _kapsul(r: Rect2, renk: Color):
+	_kapsul_c(_cizim, r, renk)
+
+static func _kapsul_c(c: CanvasItem, r: Rect2, renk: Color):
+	var yr := r.size.y * 0.5
+	c.draw_rect(Rect2(r.position.x + yr, r.position.y, maxf(r.size.x - 2.0 * yr, 0.0), r.size.y), renk)
+	c.draw_circle(Vector2(r.position.x + yr, r.position.y + yr), yr, renk)
+	c.draw_circle(Vector2(r.end.x - yr, r.position.y + yr), yr, renk)
+
+# SAHA "A" amblemi: kalın iki kol (üstte birleşir), ortada taşan yatay çubuk, çevresinde iki parçalı halka
+func _a_amblem(m: Vector2, r: float, aci: float):
+	var c := _cizim
+	var don := func(v: Vector2) -> Vector2: return m + v.rotated(aci) * r
+	var cizp := func(noktalar: Array, renk: Color):
+		var p := PackedVector2Array()
+		for n in noktalar: p.append(don.call(Vector2(n[0], n[1])))
+		c.draw_colored_polygon(p, renk)
+	var hk := maxf(r * 0.16, 2.0)
+	c.draw_arc(m, r * 1.05, aci + PI * 0.62, aci + PI * 1.32, 32, SARI, hk, true)
+	c.draw_arc(m, r * 1.05, aci - PI * 0.32, aci + PI * 0.38, 32, SARI, hk, true)
+	cizp.call([[-0.08, -0.95], [0.08, -0.95], [-0.42, 0.78], [-0.72, 0.78]], SARI)
+	cizp.call([[-0.08, -0.95], [0.08, -0.95], [0.72, 0.78], [0.42, 0.78]], SARI)
+	cizp.call([[-0.14, -0.95], [0.14, -0.95], [0.1, -0.8], [-0.1, -0.8]], SARI)
+	var u1: Vector2 = don.call(Vector2(-1.25, 0.18)); var u2: Vector2 = don.call(Vector2(1.25, 0.18))
+	var kal := r * 0.3
+	c.draw_line(u1, u2, SARI, kal, true)
+	c.draw_circle(u1, kal * 0.5, SARI); c.draw_circle(u2, kal * 0.5, SARI)
+	c.draw_line(don.call(Vector2(-1.1, 0.04)), don.call(Vector2(1.1, 0.04)), LACI, maxf(r * 0.04, 1.0), true)
 
 func _rozet_ciz():
 	if rozet_yazi == "": return
@@ -111,9 +131,9 @@ func _rozet_ciz():
 	var kenar: Vector4 = Tema.guvenli_kenar()
 	var p := Vector2(24 + kenar.x, 96 + kenar.y)
 	var gen := f.get_string_size(rozet_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var kutu := Rect2(p, Vector2(gen + 58, 40))
-	c.draw_rect(kutu, Color(0.035, 0.055, 0.09, 0.82))
-	c.draw_colored_polygon(PackedVector2Array([kutu.position, kutu.position + Vector2(8, 0), kutu.position + Vector2(8, 40), kutu.position + Vector2(0, 40)]), RENKLER[0])
-	var yanip := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-	c.draw_circle(p + Vector2(26, 20), 7, Color(RENKLER[0], 0.35 + 0.65 * yanip))
-	c.draw_string(f, p + Vector2(42, 28), rozet_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1))
+	_kapsul_c(c, Rect2(p, Vector2(gen + 64, 40)), Color(LACI, 0.9))
+	var m := p + Vector2(24, 20)                       # küçük "A" işareti
+	c.draw_colored_polygon(PackedVector2Array([m + Vector2(-1, -11), m + Vector2(1, -11), m + Vector2(-5, 9), m + Vector2(-9, 9)]), SARI)
+	c.draw_colored_polygon(PackedVector2Array([m + Vector2(-1, -11), m + Vector2(1, -11), m + Vector2(9, 9), m + Vector2(5, 9)]), SARI)
+	c.draw_line(m + Vector2(-10, 3), m + Vector2(10, 3), SARI, 3.0, true)
+	c.draw_string(f, p + Vector2(46, 28), rozet_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1))

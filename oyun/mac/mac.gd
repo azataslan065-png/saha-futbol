@@ -125,7 +125,7 @@ var degisiklik := {1: 0, -1: 0}
 func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + (1 if devre == 1 else 46)
 
 func _yaz(y: String, s := 1.6):
-	if ana.dokunmatik: ana.dokunmatik.bilgi(y, s)
+	if ana.dokunmatik: ana.dokunmatik.bilgi(y, s, false)          # olay yazısı ekranda gösterilmez
 
 # Başlama vuruşu dizilişi: oyuncu → yer (tören, devre dönüşü ve başlama vuruşu aynı yerleri kullanır)
 func baslama_yerleri(t: int) -> Dictionary:

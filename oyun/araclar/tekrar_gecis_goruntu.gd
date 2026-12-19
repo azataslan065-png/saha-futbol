@@ -1,32 +1,24 @@
-# Tekrar geçişi görüntüleri: şeritler kapanırken, amblem (tam kapalı), tekrar sırasında rozet, ağır çekim geçişi
+# Tekrar geçişi kareleri: kapanış ve açılış (f = 0..2) şerit olarak
 extends SceneTree
-var k := ""
-func _kaydet(ad: String):
-	await RenderingServer.frame_post_draw
-	root.get_viewport().get_texture().get_image().save_jpg(k + "/" + ad + ".jpg", 0.85)
-	print("KARE ", ad)
 func _initialize():
-	create_timer(400).timeout.connect(func(): quit(1))
-	k = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().size() - 1]
+	create_timer(300).timeout.connect(func(): quit(1))
+	var k: String = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().size() - 1]
 	await process_frame
 	var ayar = root.get_node("Ayar")
 	ayar.mac = {"tur": "serbest", "hava": "gunesli", "saat": "gunduz", "rakip_adi": "DEP"}
 	var a: Node3D = load("res://ana.tscn").instantiate(); root.add_child(a)
 	a.mac.bekle = false
-	for i in 300: await physics_frame
-	var tk = a.tekrar; var g = tk.gecis
-	tk.gol_klibi_sakla("deneme", 12)
-	tk.oynat(tk.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  12'  deneme")
-	var alinan := {}
-	var n := 0
-	while tk.oynuyor or g._f > 0.0:
-		await process_frame; n += 1
-		var f: float = g._f
-		if f > 0.35 and f < 0.75 and not alinan.has("a"): alinan["a"] = 1; await _kaydet("1_kapaniyor")
-		elif f >= 1.0 and f < 1.05 and not alinan.has("b"): alinan["b"] = 1; await _kaydet("2_amblem")
-		elif f > 1.3 and f < 1.7 and not alinan.has("c"): alinan["c"] = 1; await _kaydet("3_aciliyor")
-		elif f == 0.0 and g.rozet_yazi == "TEKRAR" and not alinan.has("d") and n > 60: alinan["d"] = 1; await _kaydet("4_tekrar_rozet")
-		elif f == 0.0 and g.rozet_yazi == "AĞIR ÇEKİM" and not alinan.has("e"): alinan["e"] = 1; await _kaydet("5_agir_cekim")
-		if n > 6000: break
-	print("bitti oynuyor=", tk.oynuyor)
+	for i in 200: await physics_frame
+	var g = a.tekrar.gecis
+	var i := 0
+	for f in [0.08, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.76, 0.84, 0.95, 1.3, 1.7]:
+		g._ayarla(f)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_jpg(k + "/g%02d.jpg" % i, 0.85); i += 1
+	g._ayarla(0.0); g.rozet_yazi = "TEKRAR"
+	for j in 3: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_jpg(k + "/rozet.jpg", 0.85)
+	print("KARELER tamam")
 	quit()
