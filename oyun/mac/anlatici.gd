@@ -112,7 +112,7 @@ func _process(dt: float):
 		_sessiz = -randf_range(5.0, 15.0)
 		var r := randf()
 		if r < 0.3: Anlatim.soyle("hava_" + str(Ayar.mac.get("saat", "aksam")), ["durgun"])
-		elif r < 0.5: Anlatim.yorum("hava_" + str(Ayar.mac.get("hava", "gunesli")) + "Y")
+		elif r < 0.5: Anlatim.yorum("hava_" + preload("res://dunya/hava.gd").anlatim_turu(str(Ayar.mac.get("hava_gercek", "acik"))) + "Y")
 		elif r < 0.6 and Anlatim.diyalog("durgun", 1.0, 2): pass
 		else: Anlatim.soyle("durgun")
 

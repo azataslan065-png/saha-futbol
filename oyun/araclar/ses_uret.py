@@ -111,6 +111,14 @@ def duduk(parcalar):                 # parcalar: [(süre, ara), ...]
         x = np.concatenate([x, (ton + nefes) * z, np.zeros(int(ara * HZ))])
     return bitir(x, 0.6, len(x) / HZ + 0.4, 0.8)
 
+def gok_gurultusu():                 # uzak gök gürültüsü: alçak, yuvarlanan gürleme (3,5 sn)
+    t = t_(3.5); n = len(t)
+    g = alcak(gurultu(n), 160, 2) * 1.0
+    zarf_ = np.exp(-t / 1.1) * (1 - np.exp(-t / 0.05))
+    dalga = 0.55 + 0.45 * np.abs(np.sin(2 * np.pi * 1.3 * t + 0.6 * np.sin(2 * np.pi * 0.37 * t)))
+    catir = bant(gurultu(n), 300, 1400) * np.exp(-t / 0.18) * 0.35
+    return bitir(g * zarf_ * dalga + catir, 0.4, 3.5)
+
 def tus():
     t = t_(0.05)
     x = np.sin(2 * np.pi * 2100 * t) * zarf(t, 0.0005, 0.006) + alcak(gurultu(len(t)), 6000) * zarf(t, 0, 0.0015) * 0.3
@@ -136,3 +144,4 @@ if __name__ == "__main__":
     yaz("duduk_devre", duduk([(0.35, 0.18), (0.8, 0)]))                # devre arası: kısa + uzun
     yaz("duduk_son", duduk([(0.3, 0.16), (0.3, 0.16), (1.0, 0)]))      # maç sonu: kısa + kısa + uzun
     yaz("tus", tus())
+    yaz("gok_gurultusu", gok_gurultusu())

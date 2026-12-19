@@ -13,12 +13,26 @@ var gunes: DirectionalLight3D
 var ortam: Environment
 var zemin_mat: ShaderMaterial
 
+# Saat ön ayarları (hava sistemi): gök üst / ufuk renkleri, güneş açısı (yükseklik, azimut), enerji, renk, ortam ışığı
+const SAATLER := {
+	"gunduz": {"ust": Color(0.28, 0.48, 0.8), "ufuk": Color(0.68, 0.77, 0.87), "aci": Vector2(-50, 155), "enerji": 1.7, "renk": Color(1.0, 0.96, 0.9), "ortam": 0.9, "yildiz": 0.0},
+	"ikindi": {"ust": Color(0.3, 0.47, 0.75), "ufuk": Color(0.82, 0.78, 0.7), "aci": Vector2(-30, 130), "enerji": 1.45, "renk": Color(1.0, 0.88, 0.72), "ortam": 0.8, "yildiz": 0.0},
+	"aksam": {"ust": Color(0.22, 0.3, 0.55), "ufuk": Color(0.95, 0.6, 0.35), "aci": Vector2(-14, 112), "enerji": 1.1, "renk": Color(1.0, 0.7, 0.48), "ortam": 0.65, "yildiz": 0.05},
+	"gece": {"ust": Color(0.01, 0.015, 0.04), "ufuk": Color(0.05, 0.06, 0.1), "aci": Vector2(-60, 40), "enerji": 0.06, "renk": Color(0.6, 0.7, 1.0), "ortam": 0.25, "yildiz": 1.0},
+}
+var gok_mat: ShaderMaterial
+var saat_ayar := {}
+
 func kur(saat: String):
 	ortam = Environment.new()
-	var gok := Sky.new(); var gm := ProceduralSkyMaterial.new()
-	gm.sky_top_color = Color(0.28, 0.48, 0.8); gm.sky_horizon_color = Color(0.68, 0.77, 0.87)
-	gm.ground_horizon_color = Color(0.5, 0.55, 0.58); gm.ground_bottom_color = Color(0.16, 0.18, 0.2)
-	gok.sky_material = gm; ortam.sky = gok; ortam.background_mode = Environment.BG_SKY
+	var gok := Sky.new(); gok_mat = ShaderMaterial.new(); gok_mat.shader = load("res://dunya/gok.gdshader")
+	saat_ayar = SAATLER.get(saat, SAATLER.gunduz)
+	gok_mat.set_shader_parameter("ust", saat_ayar.ust); gok_mat.set_shader_parameter("ufuk", saat_ayar.ufuk)
+	gok_mat.set_shader_parameter("alt", Color(0.16, 0.18, 0.2) if saat != "gece" else Color(0.0, 0.0, 0.0))
+	gok_mat.set_shader_parameter("gunes_renk", saat_ayar.renk)
+	gok_mat.set_shader_parameter("yildiz", saat_ayar.yildiz)
+	gok_mat.set_shader_parameter("bulut_renk", Color(0.95, 0.96, 0.98) if saat in ["gunduz", "ikindi"] else (Color(0.95, 0.72, 0.6) if saat == "aksam" else Color(0.12, 0.13, 0.17)))
+	gok.sky_material = gok_mat; ortam.sky = gok; ortam.background_mode = Environment.BG_SKY
 	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; ortam.ambient_light_energy = 0.9
 	ortam.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	ortam.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -27,17 +41,11 @@ func kur(saat: String):
 	var we := WorldEnvironment.new(); we.environment = ortam; add_child(we)
 
 	gunes = DirectionalLight3D.new(); gunes.name = "Gunes"
-	# maç saatine göre sabit güneş açısı (yükseklik, azimut)
-	if saat == "gece":
-		gm.sky_top_color = Color(0.01, 0.015, 0.04); gm.sky_horizon_color = Color(0.05, 0.06, 0.1)
-		gm.ground_horizon_color = Color(0.03, 0.03, 0.04); gm.ground_bottom_color = Color(0.0, 0.0, 0.0)
-		ortam.ambient_light_energy = 0.25
-	elif saat == "aksam":
-		gm.sky_top_color = Color(0.22, 0.3, 0.55); gm.sky_horizon_color = Color(0.95, 0.6, 0.35)
-	var aci: Vector2 = {"gunduz": Vector2(-48, 155), "aksam": Vector2(-18, 115), "gece": Vector2(-60, 40)}.get(saat, Vector2(-48, 155))
+	ortam.ambient_light_energy = saat_ayar.ortam
+	var aci: Vector2 = saat_ayar.aci
 	gunes.rotation_degrees = Vector3(aci.x, aci.y, 0)
-	gunes.light_energy = {"gunduz": 1.7, "aksam": 1.15, "gece": 0.06}.get(saat, 1.7)
-	gunes.light_color = {"gunduz": Color(1.0, 0.96, 0.9), "aksam": Color(1.0, 0.72, 0.5), "gece": Color(0.6, 0.7, 1.0)}.get(saat, Color.WHITE)
+	gunes.light_energy = saat_ayar.enerji
+	gunes.light_color = saat_ayar.renk
 	add_child(gunes)
 	_golge(Ayar.kalite)
 	if saat == "gece": gunes.shadow_enabled = false     # gece gölgeleri projektörlerden
@@ -58,12 +66,31 @@ func projektor_kur(yerler: Array[Vector3]):
 		s.shadow_bias = 0.03; s.shadow_normal_bias = 0.8; s.shadow_blur = 1.5     # çoklu yumuşak gölge
 		projektorler.append(s)
 
-func bulut(gunes_carpan: float):
-	gunes.light_energy *= gunes_carpan
-	var gm: ProceduralSkyMaterial = ortam.sky.sky_material
-	gm.sky_top_color = gm.sky_top_color.lerp(Color(0.55, 0.58, 0.62), 0.7)
-	gm.sky_horizon_color = gm.sky_horizon_color.lerp(Color(0.7, 0.72, 0.75), 0.7)
-	gunes.shadow_blur = 2.5
+# Hava sistemi: bulut kaplaması / koyuluk, sis. Kapalı havada güneş kısılır, gölgeler yumuşar, gök griye döner.
+var gunes_taban := 1.0
+func hava_uygula(bulut: float, koyu: float, sis: float, akis: Vector2):
+	gok_mat.set_shader_parameter("bulut", bulut); gok_mat.set_shader_parameter("koyu", koyu)
+	gok_mat.set_shader_parameter("akis", akis)
+	var kapali := clampf((bulut - 0.5) * 2.0, 0.0, 1.0)
+	var gri := Color(0.5, 0.53, 0.57).lerp(Color(0.2, 0.22, 0.25), koyu)
+	if saat_ayar.yildiz < 0.5:
+		gok_mat.set_shader_parameter("ust", (saat_ayar.ust as Color).lerp(gri, kapali * 0.85))
+		gok_mat.set_shader_parameter("ufuk", (saat_ayar.ufuk as Color).lerp(gri.lightened(0.15), kapali * 0.8))
+	gunes.light_energy = saat_ayar.enerji * lerpf(1.0, 0.32, kapali) * (1.0 - koyu * 0.25)
+	gunes_taban = gunes.light_energy
+	gunes.shadow_blur = lerpf(1.0, 3.0, kapali)
+	ortam.ambient_light_energy = saat_ayar.ortam * lerpf(1.0, 0.85, kapali)
+	if sis > 0.0:
+		ortam.fog_enabled = true; ortam.fog_density = sis
+		ortam.fog_light_color = Color(0.74, 0.77, 0.82).lerp(Color(0.33, 0.35, 0.39), koyu) if saat_ayar.yildiz < 0.5 else Color(0.1, 0.11, 0.14)
+		ortam.fog_sky_affect = lerpf(0.8, 0.35, koyu); ortam.fog_aerial_perspective = 0.2
+
+# geriye uyum: eski çağrı
+func bulut(gunes_carpan: float): hava_uygula(0.9 if gunes_carpan < 0.5 else 0.6, 0.3, 0.0, Vector2(0.6, 0.2))
+
+func simsek(g: float):                                # fırtınada anlık parlama (0..1)
+	gok_mat.set_shader_parameter("simsek", g)
+	gunes.light_energy = gunes_taban + g * 3.0
 
 func _golge(k: String):
 	var p: Dictionary = PROFIL.get(k, PROFIL["orta"])

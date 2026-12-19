@@ -12,6 +12,7 @@ uniform vec3 cizgi_rengi : source_color = vec3(0.93, 0.94, 0.92);
 uniform float asinma : hint_range(0.0, 1.0) = 0.0;     // maç ilerledikçe artar
 uniform float islak : hint_range(0.0, 1.0) = 0.0;      // yağmur
 uniform float kar : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D iz : filter_linear, repeat_disable;   // karda oyuncu / top izleri (r: iz yoğunluğu), saha 128 × 80 m
 uniform vec4 temas[24];
 // Tribün çatısının sahaya düşen gölgesi (önceden hesaplanır, güneş açısından): her kenar için gölge sınırı
 // x: -z tribünü (sınırdan küçük z gölgede), y: +z tribünü, z: -x tribünü, w: +x tribünü
@@ -32,21 +33,26 @@ void fragment(){
 	// aşınma: kale ağzı, penaltı noktası, orta saha
 	float a = smoothstep(0.25, 0.9, m.g * asinma * 1.6);
 	c = mix(c, asinmis * (0.8 + 0.4 * l1.g), a);
+	// ıslak çim biraz koyulaşır
+	c *= 1.0 - islak * 0.14;
+	// karda izler: oyuncuların geçtiği yerde kar ezilir, çim seçilir
+	float izv = kar > 0.0 ? texture(iz, (xz + vec2(64.0, 40.0)) / vec2(128.0, 80.0)).r : 0.0;
+	float kk = kar * (1.0 - izv * 0.72);
 	// çizgi (kar örtünce kısmen kaybolur)
-	float cz = m.r * (1.0 - kar * 0.45);
+	float cz = m.r * (1.0 - kk * 0.45);
 	c = mix(c, cizgi_rengi, cz);
-	c = mix(c, vec3(0.86, 0.88, 0.92), kar * 0.8 * (1.0 - cz));
-	c = mix(c, vec3(0.55, 0.62, 0.7), kar * cz * 0.6);   // karda çizgiler mavimsi gri, kısmen seçilir
+	c = mix(c, vec3(0.86, 0.88, 0.92), kk * 0.8 * (1.0 - cz));
+	c = mix(c, vec3(0.55, 0.62, 0.7), kk * cz * 0.6);   // karda çizgiler mavimsi gri, kısmen seçilir
 	float g = smoothstep(cati_golge.x + 1.5, cati_golge.x - 1.5, xz.y) + smoothstep(cati_golge.y - 1.5, cati_golge.y + 1.5, xz.y)
 		+ smoothstep(cati_golge.z + 1.5, cati_golge.z - 1.5, xz.x) + smoothstep(cati_golge.w - 1.5, cati_golge.w + 1.5, xz.x);
 	c *= 1.0 - 0.45 * clamp(g, 0.0, 1.0);
 	ALBEDO = c;
-	ROUGHNESS = mix(mix(0.92, 0.75, cz), 0.25, islak);
-	SPECULAR = mix(0.3, 0.6, islak);
+	ROUGHNESS = mix(mix(0.92, 0.75, cz), 0.38, islak);
+	SPECULAR = mix(0.3, 0.5, islak);
 	vec3 n1 = texture(lif_normal, xz * 1.0).rgb;
 	vec3 n2 = texture(lif_normal, xz * 3.7 + 0.31).rgb;
 	NORMAL_MAP = normalize(mix(n1, n2, 0.5) - 0.5) * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = mix(0.6, 0.15, kar);
+	NORMAL_MAP_DEPTH = mix(0.6, 0.15, kk);
 	float ao = 1.0;
 	for (int i = 0; i < 24; i++) {
 		vec4 t = temas[i];

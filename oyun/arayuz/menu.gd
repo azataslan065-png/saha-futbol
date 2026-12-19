@@ -265,7 +265,10 @@ func _rastgele_rakip(ben: String) -> String:
 	return l[randi() % l.size()].ad if not l.is_empty() else "DEP"
 
 func mac_baslat(tur: String, ek := {}):
-	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
+	# maç öncesi ayarlar (hava, saat, rüzgâr): antrenman, çevrimiçi ve rastgele maç dışında her maçta sorulur
+	if tur in ["serbest", "lig", "kupa"] and not ek.has("ag_rol") and not ek.has("rastgele") and not ek.get("ayar_tamam", false):
+		_mac_ayarlari(tur, ek); return
+	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "ruzgar": Ayar.ruzgar, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
 	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
 	if ph != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
@@ -273,6 +276,60 @@ func mac_baslat(tur: String, ek := {}):
 	if ek.has("ag_rol"): Ayar.mac.hava = "gunesli"; Ayar.mac.saat = "aksam"     # iki cihazda aynı sahne
 	Ses.muzik(false)
 	get_tree().change_scene_to_file("res://ana.tscn")
+
+# ───────── MAÇ ÖNCESİ AYARLAR ─────────
+# Hava (9 tür + rastgele, her birinin kısa açıklaması), saat (gündüz, ikindi, akşam, gece), rüzgâr. Seçimler bir
+# sonraki maç için hatırlanır. Yönetim Paneli havayı / saati sabitlediyse o satır kilitli gösterilir.
+const HAVA_ACIKLAMA := {"rastgele": "Her maçta farklı hava", "acik": "Bulutsuz gök, keskin gölgeler", "parcali": "Akan bulutlar, yer yer gölge",
+	"kapali": "Gri gök, yumuşak ışık", "sisli": "Uzak kale puslu; görüş azalır", "ciseleme": "Hafif yağmur, nemli zemin; top biraz kayar",
+	"yagmur": "Islak zemin: top hızlı kayar, oyuncular geç durur", "firtina": "Sağanak, şimşek ve gök gürültüsü, sert rüzgâr",
+	"hafif_kar": "Kar yağar, zemin yavaş beyazlar; top ağırlaşır", "kar": "Yoğun kar: çizgiler örtülür, karda izler kalır, top yavaş"}
+func _mac_ayarlari(tur: String, ek: Dictionary):
+	if is_instance_valid(_katman): _katman.queue_free()
+	_katman = ColorRect.new(); (_katman as ColorRect).color = Color(0, 0, 0, 0.75)
+	ui.add_child(_katman); _katman.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); p.custom_minimum_size = Vector2(1060, 0)
+	_katman.add_child(p); p.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH; p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	v.add_child(Tema.etiket("Maç ayarları", 30, Tema.VURGU, false, "Bold"))
+	var ph := str(Ortak.ayar("varsayilan_hava", "oyuncu")); var ps := str(Ortak.ayar("varsayilan_saat", "oyuncu"))
+	var secim := {"hava": Ayar.hava if Ayar.hava in HAVA_ACIKLAMA else "rastgele", "saat": Ayar.saat, "ruzgar": Ayar.ruzgar}
+	var aciklama := Tema.etiket("", 19, Tema.SOLUK, true)
+	var satir := func(baslik: String, anahtar: String, degerler: Array, adlar: Array, kilitli: bool) -> HBoxContainer:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6)
+		var l := Tema.etiket(baslik, 20, Tema.SOLUK); l.custom_minimum_size = Vector2(110, 0); h.add_child(l)
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var dugmeler := []
+		for i in degerler.size():
+			var b := Button.new(); b.text = adlar[i]; b.toggle_mode = true; b.custom_minimum_size = Vector2(0, 50)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_override("font", Tema.yazi("Bold")); b.add_theme_font_size_override("font_size", 17)
+			b.button_pressed = secim[anahtar] == degerler[i]; b.disabled = kilitli
+			for d in ["normal", "hover", "focus", "disabled"]: b.add_theme_stylebox_override(d, Tema.kutu_stil(Color(1, 1, 1, 0.05), 10, Color(1, 1, 1, 0.12)))
+			for d in ["pressed", "hover_pressed"]: b.add_theme_stylebox_override(d, Tema.kutu_stil(Color(Tema.VURGU, 0.22), 10, Tema.VURGU))
+			b.pressed.connect(func():
+				secim[anahtar] = degerler[i]
+				for x in dugmeler: x.button_pressed = x == b
+				if anahtar == "hava": aciklama.text = HAVA_ACIKLAMA.get(degerler[i], "")
+				Ses.tus())
+			dugmeler.append(b); h.add_child(b)
+		return h
+	var hv := ["rastgele", "acik", "parcali", "kapali", "sisli", "ciseleme", "yagmur", "firtina", "hafif_kar", "kar"]
+	var hv_ad := ["Rastgele", "Açık", "Parçalı", "Kapalı", "Sisli", "Çisenti", "Yağmur", "Fırtına", "Hafif kar", "Kar"]
+	v.add_child(satir.call("Hava", "hava", hv.slice(0, 5), hv_ad.slice(0, 5), ph != "oyuncu"))
+	v.add_child(satir.call("", "hava", hv.slice(5), hv_ad.slice(5), ph != "oyuncu"))
+	aciklama.text = HAVA_ACIKLAMA.get(secim.hava, "") if ph == "oyuncu" else "Hava bu dönem Yönetim tarafından sabitlendi."
+	v.add_child(aciklama)
+	v.add_child(satir.call("Saat", "saat", ["gunduz", "ikindi", "aksam", "gece"], ["Gündüz", "İkindi", "Akşam", "Gece"], ps != "oyuncu"))
+	v.add_child(satir.call("Rüzgâr", "ruzgar", ["rastgele", "yok", "hafif", "orta", "sert"], ["Rastgele", "Yok", "Hafif", "Orta", "Sert"], false))
+	var alt := HBoxContainer.new(); alt.add_theme_constant_override("separation", 12); v.add_child(alt)
+	var vaz := Tema.dugme("Vazgeç", func(): _katman.queue_free(), false, 22); vaz.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(vaz)
+	var bas := Tema.dugme("Maça başla", func():
+		Ayar.hava = secim.hava; Ayar.saat = secim.saat; Ayar.ruzgar = secim.ruzgar; Ayar.kaydet()
+		var e := ek.duplicate(); e["ayar_tamam"] = true
+		mac_baslat(tur, e), true, 24)
+	bas.size_flags_horizontal = Control.SIZE_EXPAND_FILL; alt.add_child(bas)
 
 # ───────── LİG ─────────
 # tablo satırı: sıra, arma, takım, O, AG, Av, P (kullanıcının takımı vurgulu)
@@ -1360,8 +1417,8 @@ func _serbest_mac_sec():
 	icerik.add_child(Tema.dugme("‹ Antrenman", func(): sec("antrenman")))
 
 func _rastgele_mac():
-	var hv: Array = ["gunesli", "bulutlu", "yagmur", "kar"]; var sa: Array = ["gunduz", "aksam", "gece"]
-	mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim), "hava": hv[randi() % hv.size()], "saat": sa[randi() % sa.size()], "rastgele": true})
+	var sa: Array = ["gunduz", "ikindi", "aksam", "gece"]
+	mac_baslat("serbest", {"rakip_adi": _rastgele_rakip(Ayar.profil.takim), "hava": "rastgele", "saat": sa[randi() % sa.size()], "ruzgar": "rastgele", "rastgele": true})
 
 # Dokunmatik düğme yerleşimi: düğmeleri sürükle, seçili düğmenin boyunu ayarla; Kaydet / Varsayılan / Vazgeç
 func _yerlesim_duzenle():
@@ -1412,10 +1469,7 @@ func _ayarlar():
 	_ek(Tema.secenek("Kamera", ["Yayın", "Geniş", "Yakın", "Dikey"], km.find(Ayar.kamera), func(i): Ayar.kamera = km[i]; Ayar.kaydet()))
 	_ek(Tema.kaydirici("Kamera yüksekliği", Ayar.kamera_yukseklik, -1.0, 1.0, func(v): Ayar.kamera_yukseklik = v; Ayar.kaydet()))
 	_ek(Tema.kaydirici("Kamera yakınlığı", Ayar.kamera_yakinlik, -1.0, 1.0, func(v): Ayar.kamera_yakinlik = v; Ayar.kaydet()))
-	var hv := ["rastgele", "gunesli", "bulutlu", "yagmur", "kar"]
-	_ek(Tema.secenek("Hava (hızlı maç)", ["Rastgele", "Güneşli", "Bulutlu", "Yağmur", "Kar"], hv.find(Ayar.hava), func(i): Ayar.hava = hv[i]; Ayar.kaydet()))
-	var sa := ["gunduz", "aksam", "gece"]
-	_ek(Tema.secenek("Saat", ["Gündüz", "Akşam", "Gece"], sa.find(Ayar.saat), func(i): Ayar.saat = sa[i]; Ayar.kaydet()))
+	_not("Hava, saat ve rüzgâr her maçtan önce Maç ayarları ekranında seçilir.")
 	_ek(Tema.anahtar("Çubuğu sonuna itince koş", Ayar.kos_cubukla, func(v): Ayar.kos_cubukla = v; Ayar.kaydet()))
 	_ek(Tema.dugme("Düğme yerleşimini düzenle", _yerlesim_duzenle, false, 22))
 	_ek(Tema.etiket("Oyun kolu: sol çubuk hareket · A pas · X şut · B/Y orta · RB/RT koş · Start duraklat", 18, Tema.SOLUK, true))

@@ -44,8 +44,7 @@ func _ready():
 	if not test_modu:
 		saat = Ayar.mac.get("saat", Ayar.saat) if Ayar.mac.get("saat", "") != "" else Ayar.saat
 		var hv: String = Ayar.mac.get("hava", Ayar.hava)
-		if hv == "" or hv == "rastgele": hv = ["gunesli", "gunesli", "bulutlu", "yagmur", "kar"][randi() % 5]
-		hava_turu = hv
+		hava_turu = Hava.tur_coz(hv)
 		kamera_turu = Ayar.kamera if Ayar.kamera != "dikey" else "yayin"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--saat="): saat = a.trim_prefix("--saat=")
@@ -55,7 +54,7 @@ func _ready():
 	isik.zemin_mat = saha.zemin_mat
 	stadyum = Stadyum.new(); stadyum.name = "Stadyum"; add_child(stadyum)
 	var st_renk := [Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8)]
-	if not test_modu and Ayar.mac.get("tur", "") in ["lig", "serbest"]:
+	if not test_modu and Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"]:
 		# takım stadyumları (arkadaş maçı ve turnuva nötr stadyumda): maç ev sahibinin stadında; tribün koltukları ve taraftar çoğunluğu onun renginde
 		var ev_tk := Takimlar.bul(ev_sahibi_adi()); var dep_tk := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
@@ -303,7 +302,9 @@ func _takimlar():
 	toren = Toren.new(); toren.name = "Toren"; add_child(toren); toren.kur(self)
 	tekrar = Tekrar.new(); tekrar.name = "Tekrar"; add_child(tekrar); tekrar.kur(self, oyuncular + hakemler.hepsi, top)
 	hava = Hava.new(); hava.name = "Hava"; add_child(hava)
-	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera)
+	hava.kur(hava_turu, saha.zemin_mat, isik, top, kamera, str(Ayar.mac.get("ruzgar", Ayar.ruzgar)))
+	hava_turu = hava.tur
+	Ayar.mac["hava_gercek"] = hava.tur
 
 func _physics_process(dt: float):
 	if test_modu or mac == null: return
