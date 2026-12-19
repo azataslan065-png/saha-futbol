@@ -1,5 +1,5 @@
 # Ana menü (istem §6): alt sekmeler Lig · Arkadaş maçı · Takım · Antrenman · Ayarlar; Lig sekmesinde açılır.
-# Arkada canlı 3D stadyum (hafif dönen kamera). Üst çubukta kullanıcı adı, SL bakiyesi, bildirim zili.
+# Arkada oyunun arka plan teması (ArkaPlan, tur 0). Üst çubukta kullanıcı adı, SL bakiyesi, bildirim zili.
 extends Node3D
 const Dokunmatik = preload("res://arayuz/dokunmatik.gd")
 
@@ -7,8 +7,6 @@ const Isik = preload("res://dunya/isik.gd")
 const Saha = preload("res://dunya/saha.gd")
 const Stadyum = preload("res://dunya/stadyum.gd")
 
-var kamera: Camera3D
-var isik
 var ui: Control
 var icerik: VBoxContainer
 var sekme_dugmeleri := {}
@@ -26,10 +24,8 @@ const SEKMELER := [["ana", "Ana sayfa", "ev"], ["lig", "Lig", "kupa"], ["arkadas
 	["takim", "Takım", "forma"], ["antrenman", "Antrenman", "koni"], ["ayarlar", "Ayarlar", "ayar"]]
 
 func _ready():
-	isik = Isik.new(); add_child(isik); isik.kur("aksam")
-	var saha = Saha.new(); add_child(saha); saha.kur(); isik.zemin_mat = saha.zemin_mat
-	var st = Stadyum.new(); add_child(st); st.kur(Color(0.95, 0.45, 0.08), Color(0.1, 0.25, 0.8))
-	kamera = Camera3D.new(); kamera.fov = 50; add_child(kamera); kamera.current = true
+	var ak := CanvasLayer.new(); ak.layer = -1; add_child(ak)          # arka plan teması (stadyum yerine)
+	var ap := ArkaPlan.yeni(0); ak.add_child(ap); ap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_kur()
 	sec(Ayar.mac.get("donus_sekmesi", "ana"))
 	_davet_bekci()
@@ -59,10 +55,6 @@ func _yarim_mac_sor():
 
 func _process(dt: float):
 	_t += dt
-	var a := _t * 0.04
-	kamera.position = Vector3(cos(a) * 48.0, 16.0, sin(a) * 34.0)
-	kamera.look_at(Vector3(0, 0, 0))
-	isik.odakla(kamera, Vector3.ZERO)
 
 # güvenli alan: menünün kökü çentik / köşe payları kadar içeri çekilir (arka plan 3B sahne kenara kadar görünür)
 func _guvenli_uygula():
@@ -74,10 +66,10 @@ func _ui_kur():
 	ui = Control.new(); cl.add_child(ui); ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_guvenli_uygula()
 	var gt_z := Timer.new(); gt_z.wait_time = 1.0; gt_z.autostart = true; add_child(gt_z); gt_z.timeout.connect(_guvenli_uygula)
-	# okunurluk geçişi: solda koyu, sağda stadyum görünür
+	# okunurluk geçişi: solda biraz daha koyu (arka plan teması kendi tonunda)
 	var gec := TextureRect.new(); ui.add_child(gec); gec.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var gt := GradientTexture2D.new(); var gr := Gradient.new()
-	gr.set_color(0, Color(0.02, 0.035, 0.06, 0.94)); gr.set_color(1, Color(0.02, 0.035, 0.06, 0.55))
+	gr.set_color(0, Color(0.02, 0.035, 0.06, 0.45)); gr.set_color(1, Color(0.02, 0.035, 0.06, 0.0))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(1, 0); gt.width = 64; gt.height = 4
 	gec.texture = gt; gec.stretch_mode = TextureRect.STRETCH_SCALE; gec.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var kok := HBoxContainer.new(); ui.add_child(kok); kok.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

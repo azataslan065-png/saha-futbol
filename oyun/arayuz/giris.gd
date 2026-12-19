@@ -1,6 +1,6 @@
 # İlk açılış ve giriş ekranı (istem §5):
-#  - Tam ekran giriş görseli: canlı 3D sahne (stadyum, turuncu formalı topla koşan futbolcu) + "SAHA FUTBOL" yazısı,
-#    hafif kamera kaydırma ve ışık parlaması. (Admin görseli değiştirince varliklar/giris_gorseli.png gösterilir.)
+#  - Tam ekran giriş görseli: oyunun arka plan teması (ArkaPlan tur 1: "A" amblemi silüeti, file deseni, sarı ışıma)
+#    + "SAHA FUTBOL" yazısı ve ışık parlaması. (Admin görseli değiştirince varliklar/giris_gorseli.png gösterilir.)
 #  - "Başlamak için dokun", kayıtlı kullanıcının adı ve avatarı; ana ekranda giriş düğmesi yok, bir dokunuş yeter.
 #  - İsim/şifre ve Google hesabı cihazda bir kez; hesap ayarları sağ alttaki üç çizgili menüde.
 #  - Bağlantı hatası, BAKIM MODU, zorunlu güncelleme, ilk girişte tanıtım + "Takımını seç" + bildirim izni,
@@ -25,14 +25,8 @@ var _durum := {}
 var _katman: Control
 
 func _ready():
-	isik = Isik.new(); add_child(isik); isik.kur("aksam")
-	var saha = Saha.new(); add_child(saha); saha.kur(); isik.zemin_mat = saha.zemin_mat
-	var st = Stadyum.new(); add_child(st); st.kur(Color(0.95, 0.45, 0.08), Color(0.1, 0.25, 0.8))
-	oyuncu = Futbolcu.new(); add_child(oyuncu); oyuncu.kur()
-	oyuncu.forma(Color(0.98, 0.5, 0.08), Color(0.1, 0.1, 0.12), Color(0.1, 0.1, 0.12), Color(0.98, 0.5, 0.08))
-	oyuncu.kimlik({"no": 10, "soyad": "SAHA"}, Color(0.08, 0.08, 0.1))
-	top = Top.new(); add_child(top)
-	kamera = Camera3D.new(); kamera.fov = 38; add_child(kamera); kamera.current = true
+	var ak := CanvasLayer.new(); ak.layer = -1; add_child(ak)          # giriş arka planı: "A" amblemi, file, ışıma
+	var ap := ArkaPlan.yeni(1); ak.add_child(ap); ap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ui_kur()
 	Ses.muzik(true)
 	_baslat()
@@ -56,7 +50,7 @@ func _ui_kur():
 	alt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# başlık
 	_baslik = Tema.etiket("SAHA FUTBOL", 96, Color(1, 1, 1))
-	_baslik.add_theme_color_override("font_outline_color", Color(0.98, 0.5, 0.08))
+	_baslik.add_theme_color_override("font_outline_color", Color(0.035, 0.055, 0.12))
 	_baslik.add_theme_constant_override("outline_size", 10)
 	_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(_baslik); _baslik.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -129,23 +123,11 @@ func _baslat():
 
 func _process(dt: float):
 	_t += dt
-	# topla koşan futbolcu (çember üzerinde), top önünde
-	var r := 16.0; var w := 0.28
-	var a := _t * w
-	var hedef := Vector3(cos(a) * r, 0, sin(a) * r * 0.6)
-	var ileri := Vector3(-sin(a), 0, cos(a) * 0.6).normalized()
-	oyuncu.sur((hedef - oyuncu.position) * 2.0 + ileri * 5.0, dt)
-	top.position = oyuncu.position + oyuncu.global_transform.basis.z * (0.9 + 0.3 * sin(_t * 6.0)) + Vector3(0, Top.R, 0)
-	# hafif kamera kaydırma
-	var k := oyuncu.position + Vector3(6.0 * cos(_t * 0.1) - 4.0, 2.2, 9.0 + 1.5 * sin(_t * 0.13))
-	kamera.position = kamera.position.lerp(k, clampf(dt * 1.5, 0.0, 1.0))
-	kamera.look_at(oyuncu.position + Vector3(0, 1.1, 0))
-	isik.odakla(kamera, oyuncu.position)
 	# yazı ışık parlaması ve ipucu yanıp sönmesi
 	var bs := _baslik.get_global_rect()
 	var p := fmod(_t * 0.45, 1.6)
 	_parilti.position = Vector2(bs.position.x - 80 + p * (bs.size.x + 160), bs.position.y - 20)
-	_parilti.color = Color(1, 0.95, 0.8, 0.35 * clampf(1.0 - absf(p - 0.6), 0.0, 1.0))
+	_parilti.color = Color(1, 0.95, 0.8, 0.0)        # (eski parlama şeridi kapalı: yeni arka planda gri kutu gibi duruyordu)
 	_ipucu.modulate.a = 0.55 + 0.45 * sin(_t * 3.0)
 
 func _unhandled_input(e: InputEvent):

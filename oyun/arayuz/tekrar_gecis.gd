@@ -104,7 +104,7 @@ static func _kapsul_c(c: CanvasItem, r: Rect2, renk: Color):
 	c.draw_circle(Vector2(r.position.x + yr, r.position.y + yr), yr, renk)
 	c.draw_circle(Vector2(r.end.x - yr, r.position.y + yr), yr, renk)
 
-# SAHA "A" amblemi: kalın iki kol (üstte birleşir), ortada taşan yatay çubuk, çevresinde iki parçalı halka
+# SAHA "A" amblemi: kalın iki kol (üstte birleşir), ortada taşan yatay çubuk, bacakların arasında top
 func _a_amblem(m: Vector2, r: float, aci: float):
 	var c := _cizim
 	var don := func(v: Vector2) -> Vector2: return m + v.rotated(aci) * r
@@ -112,9 +112,12 @@ func _a_amblem(m: Vector2, r: float, aci: float):
 		var p := PackedVector2Array()
 		for n in noktalar: p.append(don.call(Vector2(n[0], n[1])))
 		c.draw_colored_polygon(p, renk)
-	var hk := maxf(r * 0.16, 2.0)
-	c.draw_arc(m, r * 1.05, aci + PI * 0.62, aci + PI * 1.32, 32, SARI, hk, true)
-	c.draw_arc(m, r * 1.05, aci - PI * 0.32, aci + PI * 0.38, 32, SARI, hk, true)
+	# bacakların arasında top (çerçeve halkası yok: halkalı A başka bir simgeye benzemesin)
+	var tm: Vector2 = don.call(Vector2(0.0, 0.55))
+	c.draw_circle(tm, r * 0.22, SARI)
+	var b5 := PackedVector2Array()
+	for i in 5: b5.append(tm + Vector2.from_angle(aci - PI / 2 + i * TAU / 5) * r * 0.09)
+	c.draw_colored_polygon(b5, LACI)
 	cizp.call([[-0.08, -0.95], [0.08, -0.95], [-0.42, 0.78], [-0.72, 0.78]], SARI)
 	cizp.call([[-0.08, -0.95], [0.08, -0.95], [0.72, 0.78], [0.42, 0.78]], SARI)
 	cizp.call([[-0.14, -0.95], [0.14, -0.95], [0.1, -0.8], [-0.1, -0.8]], SARI)
