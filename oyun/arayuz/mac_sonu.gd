@@ -90,6 +90,7 @@ func goster(a: Node3D):
 	if not pf.is_empty(): v.add_child(Tema.etiket("Performans: ortalama %d FPS · en kötü %%1 dilimde %d FPS" % [roundi(pf[0]), roundi(pf[1])], 18, Tema.SOLUK))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
 	if Ayar.mac.get("tur", "") == "kupa": _kupa_isle(m)
+	if Ayar.mac.get("tur", "") == "avrupa": _avrupa_isle(m)
 	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
 	if Ayar.mac.has("arkadas_ligi") and ana.ag_rol() == "ev": _arkadas_ligi_isle(v, m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
@@ -99,7 +100,8 @@ func goster(a: Node3D):
 	# düğmeler
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); v.add_child(d)
 	var ikinci: Array = ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false]
-	var diger := (Lig.diger_maclar(str(Ayar.profil.get("takim", ""))) + Kupa.diger_maclar(str(Ayar.profil.get("takim", "")))) if Ayar.mac.get("tur", "") in ["lig", "kupa"] else []
+	var bn := str(Ayar.profil.get("takim", ""))
+	var diger := (Lig.diger_maclar(bn) + Kupa.diger_maclar(bn)) if Ayar.mac.get("tur", "") in ["lig", "kupa", "avrupa"] else []
 	if ana.izleme() or not diger.is_empty():           # lig: haftanın diğer maçları (izle / simüle et) Lig sekmesinde
 		ikinci = ["Diğer maçlar (%d)" % diger.size() if not diger.is_empty() else "Lige dön", func(): Ayar.mac["donus_sekmesi"] = "lig"; ana.ust_menu(), not diger.is_empty()]
 	for b in [["Golleri izle", _golleri_izle, false], ikinci,
@@ -109,7 +111,7 @@ func goster(a: Node3D):
 	var d2 := HBoxContainer.new(); d2.add_theme_constant_override("separation", 12); v.add_child(d2)
 	var bk := Tema.dugme("Sonucu görsel olarak kaydet", func(): _gorsel_kaydet(), false, 22); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bk)
 	var bp := Tema.dugme("Paylaş", func(): _paylas(m), false, 22); bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bp)
-	if ana.ag == null and not ana.izleme() and Ayar.mac.get("tur", "") in ["lig", "kupa", "serbest"]:
+	if ana.ag == null and not ana.izleme() and Ayar.mac.get("tur", "") in ["lig", "kupa", "avrupa", "serbest"]:
 		var bb := Tema.dugme("Basın toplantısı", func(): _basin(), true, 22); bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bb)
 		_basin_dugme = bb
 	if ana.ag != null:
@@ -168,10 +170,10 @@ func _odul(m: Mac) -> int:
 		var sr := Sponsorluk.mac_sonu(m.skor[b], m.skor[-b])
 		s += int(sr[0]); _sponsor_notlari = sr[1]
 		var tur: String = Ayar.mac.get("tur", "")
-		if tur in ["lig", "kupa"] and m.kullanici_kadrosu:      # Z14: oyuncu maaşları
+		if tur in ["lig", "kupa", "avrupa"] and m.kullanici_kadrosu:      # Z14: oyuncu maaşları
 			var mt := Sozlesme.toplam_maas()
 			s -= mt; _sponsor_notlari.append("Oyuncu maaşları: -%d SL" % mt)
-		if tur in ["lig", "serbest", "kupa"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
+		if tur in ["lig", "serbest", "kupa", "avrupa"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
 			var ig := Tesis.ic_saha_geliri()                # Z11: iç saha bilet + mağaza geliri
 			s += int(ig[0]); _sponsor_notlari.append_array(ig[1])
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
@@ -198,6 +200,15 @@ func _kupa_isle(m: Mac):
 	var pen := m.penalti.duplicate()
 	if pen.size() == 2 and not ev_biz: pen = [pen[1], pen[0]]
 	Kupa.sonuc_yaz(id, skor, pen)
+
+func _avrupa_isle(m: Mac):
+	var id: String = Ayar.mac.get("avrupa_id", "")
+	if id == "": return
+	var ev_biz: bool = Ayar.mac.get("ev_sahibi", true) or ana.izleme()
+	var skor := [m.skor[1], m.skor[-1]] if ev_biz else [m.skor[-1], m.skor[1]]
+	var pen := m.penalti.duplicate()
+	if pen.size() == 2 and not ev_biz: pen = [pen[1], pen[0]]
+	Avrupa.sonuc_yaz(id, skor, pen)
 
 func _lig_isle(m: Mac):
 	var id: String = Ayar.mac.get("fikstur_id", "")

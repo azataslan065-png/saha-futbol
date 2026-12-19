@@ -94,6 +94,7 @@ func _yollari_yurut(dt: float) -> bool:          # true: hepsi vardı
 func mac_oncesi():
 	_kisiler = _kisiler_al() + (ana.hakemler.hepsi if ana.hakemler else [])
 	_baslat("tunel")
+	if str(Ayar.mac.get("tur", "")) == "avrupa": Ses.cal("avrupa_marsi", 0.95, "muzik")     # Avrupa Kupası marşı (çıkışta)
 	m.top.position = Vector3(0, Top.R, 0); m.top.vur(Vector3.ZERO)
 	var g := 0.0
 	# hakemler önde: orta hakem ortada, yan hakemler iki yanında
@@ -411,7 +412,7 @@ func _sahne_kur():
 	arka.position = SAHNE + Vector3(0, 2.1, 1.7)
 	var arm := StandardMaterial3D.new(); arm.albedo_color = Color(0.035, 0.055, 0.12); arka.material_override = arm
 	_sahne.add_child(arka)
-	var yazi := Label3D.new(); yazi.text = "SAHA KUPASI · SEZON %d" % Lig.sezon(); yazi.font_size = 140; yazi.pixel_size = 0.006
+	var yazi := Label3D.new(); yazi.text = "%s · SEZON %d" % [("SAHA AVRUPA KUPASI" if str(Ayar.mac.get("tur", "")) == "avrupa" else "SAHA KUPASI"), Lig.sezon()]; yazi.font_size = 140; yazi.pixel_size = 0.006
 	yazi.modulate = Color(1.0, 0.78, 0.16); yazi.position = SAHNE + Vector3(0, 2.9, 1.55); yazi.rotation.y = PI
 	yazi.font = Tema.yazi("Bold"); _sahne.add_child(yazi)
 	var sp := Label3D.new(); sp.text = "ŞAMPİYON · " + ana.takim_adi(_kazanan_t).to_upper(); sp.font_size = 110; sp.pixel_size = 0.006

@@ -59,11 +59,13 @@ static func kume_degisimi() -> Array:
 	var t_bir: Array = t_ben if tk == "bir" else t_diger
 	var dusen: Array = t_sup.slice(t_sup.size() - DUSME).map(func(r): return str(r[0]))
 	var cikan: Array = t_bir.slice(0, DUSME).map(func(r): return str(r[0]))
+	Avrupa.katilim_yaz(sezon() + 1, t_sup.map(func(r): return str(r[0])))     # Avrupa Kupası: Süper Lig'in ilk 4'ü
 	var u := _uyelik()
 	for d in dusen: (u.super as Array).erase(d); (u.bir as Array).append(d)
 	for c in cikan: (u.bir as Array).erase(c); (u.super as Array).append(c)
 	_ayar().profil["lig_uyelik"] = u; _ayar().kaydet()
 	var n := ["%s şampiyonu: %s" % [LIG_ADI.super, t_sup[0][0]], "%s şampiyonu: %s" % [LIG_ADI.bir, t_bir[0][0]],
+		"Avrupa Kupası'na katılan: " + ", ".join(t_sup.slice(0, 4).map(func(r): return str(r[0]))),
 		"Süper Lig'e çıkan: " + ", ".join(cikan), "1. Lig'e düşen: " + ", ".join(dusen)]
 	if dusen.has(ben): n.push_front("Takımın 1. Lig'e düştü. Yeni sezonda Süper Lig'e dönmek için ilk 3'e gir!")
 	elif cikan.has(ben): n.push_front("Tebrikler! Takımın Saha Süper Lig'e yükseldi.")

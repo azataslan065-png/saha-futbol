@@ -84,9 +84,38 @@ for ad, kisa, forma, sort in ALT_TAKIMLAR:
         "arma": {"sekil": R.choice(SEKIL), "desen": R.choice(DESEN), "amblem": R.choice(AMBLEM)},
         "kadro": kadro(guc - 15)})
 
-adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar + alt_takimlar for o in t["kadro"]} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
+# Avrupa Kupası (2026-12-19): 12 yabancı kulüp (kurgusal adlar) ve yabancı oyuncu adları — en sonda üretilir
+Y_ADLAR = """Lucas Marco Luca Jonas Mats Erik Pablo Diego Hugo Tiago Rafael Bruno Nico Matteo Lorenzo Jan Pieter Sven Lars Henrik
+Tomas Milan Marek Pavel Andrei Bogdan Dimitri Nikola Luka Ivan Kevin Thomas Julian Felix Leon Oscar Adrien Bastien Enzo Mathis
+Joao Andre Sergio Alvaro Iker Unai Kasper Mikkel Oskar Viktor Stefan Dario Filip Gabriel Samuel Noah Elias Liam Ruben Jesper""".split()
+Y_SOYADLAR = """Moreau Lefevre Dubois Laurent Rossi Bianchi Romano Ferrari Costa Silva Santos Pereira Almeida Fernandes Garcia Lopez Navarro
+Ortega Romero Muller Schmidt Wagner Becker Hoffmann Richter Jansen DeVries Bakker Visser Smit Larsen Nielsen Hansen Lindqvist
+Berg Novak Horvat Kovac Popescu Ionescu Petrov Ivanov Markovic Jovanovic Nowak Kowalski Dvorak Svoboda Esposito Conti Marino
+Gallo Fontaine Mercier Girard Leclerc Ramos Vidal Castro Blanco Vogel Keller Kruger Bergstrom Holm Andersen Lund Eriksen""".split()
+Y_TAKIMLAR = [
+    ("Nordhavn FC", "NOR", "#0b3d91", "#ffffff"), ("Real Montaro", "RMO", "#f8f9fa", "#c9a227"), ("Porto Azul", "PAZ", "#1c4fc4", "#f1f3f5"),
+    ("Sporting Vella", "SVE", "#0f9d58", "#ffffff"), ("Dynamo Karvel", "DYK", "#1e3a8a", "#e5e7eb"), ("Atletico Serrano", "ATS", "#c1121f", "#ffffff"),
+    ("Olympique Lisle", "OLL", "#4dabf7", "#ffffff"), ("Inter Castellana", "INC", "#111111", "#1971c2"), ("Rapid Valdora", "RVA", "#2f9e44", "#ffffff"),
+    ("Ajax Brummel", "AJB", "#ffffff", "#e03131"), ("Celtic Dunmore", "CDU", "#2b8a3e", "#ffffff"), ("Union Saint-Roch", "USR", "#fcc419", "#1d3557"),
+]
+y_kullanilan = set()
+def y_ad():
+    while True:
+        a, s = R.choice(Y_ADLAR), R.choice(Y_SOYADLAR)
+        if (a, s) not in y_kullanilan: y_kullanilan.add((a, s)); return a, s
+yabanci = []
+for ad, kisa, forma, sort in Y_TAKIMLAR:
+    guc = R.randint(70, 88)
+    k = []
+    for i in range(18):
+        a, so = y_ad(); g = max(35, min(99, guc - 15 + R.randint(-9, 9))); f = lambda: max(30, min(99, g + R.randint(-8, 8)))
+        k.append({"no": NUMARA[i], "ad": a, "soyad": so, "mevki": MEVKI[i], "guc": g, "hiz": f(), "sut": f(), "pas": f(), "kaptan": i == 6})
+    yabanci.append({"ad": ad, "kisa": kisa, "forma": forma, "sort": sort, "guc": guc, "lig": "yabanci",
+        "stadyum": ad.split(" ")[-1] + " Arena", "arma": {"sekil": R.choice(SEKIL), "desen": R.choice(DESEN), "amblem": R.choice(AMBLEM)}, "kadro": k})
+
+adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar + alt_takimlar + yabanci for o in t["kadro"]} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
 os.makedirs(KOK, exist_ok=True)
-json.dump({"surum": 2, "takimlar": takimlar, "alt_takimlar": alt_takimlar, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
+json.dump({"surum": 2, "takimlar": takimlar, "alt_takimlar": alt_takimlar, "yabanci_takimlar": yabanci, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
           open(os.path.join(KOK, "lig.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
 open(os.path.join(KOK, "oyuncu_adlari.txt"), "w", encoding="utf8").write("\n".join(adlar) + "\n")
 print("takım", len(takimlar), "· oyuncu adı", len(adlar))

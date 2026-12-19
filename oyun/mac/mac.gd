@@ -75,7 +75,7 @@ func _anlat(tur: String, o = null, veri := {}):
 
 func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 	ana = a; takim[1] = ev; takim[-1] = dep; top = t
-	kupa = str(Ayar.mac.get("tur", "")) == "kupa"
+	kupa = str(Ayar.mac.get("tur", "")) == "kupa" or (str(Ayar.mac.get("tur", "")) == "avrupa" and bool(Ayar.mac.get("eleme", false)))
 	for tt in [1, -1]:
 		for k in ["pas", "pas_isabet", "sut", "isabetli", "kurtaris", "gol", "faul", "sari", "kirmizi", "ofsayt", "korner", "hakimiyet"]:
 			ist[tt][k] = 0

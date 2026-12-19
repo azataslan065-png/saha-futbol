@@ -12,6 +12,14 @@ const ACILIS := 0.4
 const LACI := Color(0.035, 0.055, 0.12)
 const SARI := Color(1.0, 0.78, 0.16)
 var _f := 0.0                         # 0 açık · 1 tam kapalı · 1..2 açılış
+# tema (2026-12-19): "lig" (lacivert + sarı, A amblemi, yandan kayan çubuklar) · "kupa" (Saha Kupası: bordo + altın,
+# kupa amblemi, üstten ve alttan inen sütunlar) · "avrupa" (Avrupa Kupası: gece mavisi + gümüş, yıldız halkası,
+# dairesel iris kapanışı)
+var tema := "lig"
+const BORDO := Color(0.42, 0.04, 0.08)
+const ALTIN := Color(1.0, 0.8, 0.32)
+const GECE := Color(0.02, 0.05, 0.2)
+const GUMUS := Color(0.86, 0.9, 1.0)
 var _cizim: Control
 var _rozet: Control
 # tekrar sürerken sol üstte küçük "TEKRAR" etiketi ("" gizli). Değişince hemen yeniden çizilir (önceden boşaltılınca
@@ -73,6 +81,8 @@ func _ciz():
 	if _f <= 0.0 or _f >= 2.0: return
 	var w := _cizim.size.x; var h := _cizim.size.y
 	var c := _cizim
+	if tema == "kupa": _ciz_kupa(w, h); return
+	if tema == "avrupa": _ciz_avrupa(w, h); return
 	if _f > 1.0:                                       # açılış: sarı perde sağa çekilir
 		var x := lerpf(0.0, w + 20.0, _f - 1.0)
 		c.draw_rect(Rect2(x, 0, w - x + 20.0, h), SARI)
@@ -112,6 +122,99 @@ func _ciz():
 	if s > 0.0:
 		var yy2 := h * 0.5 * s
 		c.draw_rect(Rect2(0, h * 0.5 - yy2, w, yy2 * 2.0), SARI)
+
+# Saha Kupası geçişi: üstten ve alttan bordo sütunlar sırayla iner/çıkar, altın kupa amblemi dönerek büyür,
+# altın perde ortadan iki yana açılır
+func _ciz_kupa(w: float, h: float):
+	var c := _cizim
+	if _f > 1.0:
+		var a := _ara(_f - 1.0, 0.0, 1.0)
+		var yari := w * 0.5 * (1.0 - a)
+		c.draw_rect(Rect2(0, 0, yari, h), ALTIN); c.draw_rect(Rect2(w - yari, 0, yari, h), ALTIN)
+		c.draw_rect(Rect2(yari - 6.0, 0, 6.0, h), BORDO); c.draw_rect(Rect2(w - yari, 0, 6.0, h), BORDO)
+		return
+	var f := _f
+	var n := 9
+	for i in n:
+		var p := _ara(f, i * 0.035, i * 0.035 + 0.45)
+		if p <= 0.0: continue
+		var x := w * (i + 0.5) / n
+		var gen := w / n * 0.55
+		var uz := h * 0.62 * p
+		var x0 := x - gen * 0.5; var x1 := x + gen * 0.5
+		if i % 2 == 0:                                   # üstten inen sütun, ucu eğik kesik
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, uz), Vector2(x0, uz - gen * 0.6)]), BORDO)
+			c.draw_line(Vector2(x0, uz - gen * 0.6), Vector2(x1, uz), ALTIN, 4.0, true)
+		else:                                            # alttan çıkan sütun
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x0, h - uz + gen * 0.6), Vector2(x1, h - uz), Vector2(x1, h), Vector2(x0, h)]), BORDO)
+			c.draw_line(Vector2(x0, h - uz + gen * 0.6), Vector2(x1, h - uz), ALTIN, 4.0, true)
+	var b := _ara(f, 0.1, 0.78)
+	if b > 0.0: _kupa_amblem(Vector2(w * 0.5, h * 0.5), lerpf(h * 0.05, h * 1.2, b * b), lerpf(0.7, 0.0, _ara(f, 0.1, 0.6)))
+	var l := _ara(f, 0.6, 0.86)
+	if l > 0.0: c.draw_rect(Rect2(0, 0, w, h), Color(BORDO, l))
+	var s := _ara(f, 0.74, 1.0)
+	if s > 0.0:
+		var xx := w * 0.5 * s
+		c.draw_rect(Rect2(w * 0.5 - xx, 0, xx * 2.0, h), ALTIN)
+
+func _kupa_amblem(m: Vector2, r: float, aci: float):
+	var c := _cizim
+	var don := func(v: Vector2) -> Vector2: return m + v.rotated(aci) * r
+	var cizp := func(noktalar: Array, renk: Color):
+		var p := PackedVector2Array()
+		for nn in noktalar: p.append(don.call(Vector2(nn[0], nn[1])))
+		c.draw_colored_polygon(p, renk)
+	cizp.call([[-0.5, -0.8], [0.5, -0.8], [0.42, -0.25], [0.2, 0.05], [-0.2, 0.05], [-0.42, -0.25]], ALTIN)       # kase
+	cizp.call([[-0.08, 0.05], [0.08, 0.05], [0.12, 0.45], [-0.12, 0.45]], ALTIN)                                  # sap
+	cizp.call([[-0.38, 0.45], [0.38, 0.45], [0.42, 0.72], [-0.42, 0.72]], ALTIN)                                  # kaide
+	for sx in [-1.0, 1.0]:                                                                                       # kulplar
+		var p0: Vector2 = don.call(Vector2(sx * 0.48, -0.66)); var p1: Vector2 = don.call(Vector2(sx * 0.78, -0.5))
+		var p2: Vector2 = don.call(Vector2(sx * 0.42, -0.24))
+		c.draw_polyline(PackedVector2Array([p0, p1, p2]), ALTIN, r * 0.09, true)
+	var y: Vector2 = don.call(Vector2(0.0, -0.45))                                                                 # kasede yıldız
+	var yp := PackedVector2Array()
+	for i in 10: yp.append(y + Vector2.from_angle(aci - PI / 2 + i * PI / 5) * r * (0.16 if i % 2 == 0 else 0.07))
+	c.draw_colored_polygon(yp, BORDO)
+
+# Avrupa Kupası geçişi: gece mavisi iris ekranı daire biçiminde kapatır, gümüş yıldız halkası dönerek büyür,
+# açılışta iris ortadan genişleyerek görüntüyü açar
+func _ciz_avrupa(w: float, h: float):
+	var c := _cizim
+	var mrk := Vector2(w * 0.5, h * 0.5)
+	var ryari := Vector2(w, h).length() * 0.5 + 4.0
+	if _f > 1.0:
+		var a := _ara(_f - 1.0, 0.0, 1.0)
+		_iris(mrk, ryari * a, ryari + 4.0, GECE)
+		c.draw_arc(mrk, ryari * a, 0, TAU, 96, GUMUS, 6.0, true)
+		return
+	var f := _f
+	var ic := lerpf(ryari, 0.0, _ara(f, 0.0, 0.85))
+	_iris(mrk, ic, ryari + 4.0, GECE)
+	for i in 3:                                                  # gümüş halka dalgaları
+		var p := _ara(f, i * 0.12, i * 0.12 + 0.5)
+		if p > 0.0 and p < 1.0: c.draw_arc(mrk, ryari * (1.0 - p), 0, TAU, 96, Color(GUMUS, 0.6 * (1.0 - p)), 4.0, true)
+	var b := _ara(f, 0.12, 0.8)
+	if b > 0.0:
+		var r := lerpf(h * 0.06, h * 0.95, b * b)
+		var aci := lerpf(-1.4, 0.0, _ara(f, 0.12, 0.7))
+		for i in 12:
+			var yp: Vector2 = mrk + Vector2.from_angle(aci + i * TAU / 12) * r
+			_yildiz(yp, r * 0.13, aci, GUMUS)
+		c.draw_circle(mrk, r * 0.42, GUMUS)
+		var b5 := PackedVector2Array()
+		for i in 5: b5.append(mrk + Vector2.from_angle(aci - PI / 2 + i * TAU / 5) * r * 0.16)
+		c.draw_colored_polygon(b5, GECE)
+	var s := _ara(f, 0.82, 1.0)
+	if s > 0.0: c.draw_rect(Rect2(0, 0, w, h), Color(GECE, s))
+
+func _iris(m: Vector2, ic: float, dis: float, renk: Color):
+	if ic >= dis: return
+	_cizim.draw_arc(m, (ic + dis) * 0.5, 0.0, TAU, 96, renk, dis - ic + 2.0, false)
+
+func _yildiz(m: Vector2, r: float, aci: float, renk: Color):
+	var p := PackedVector2Array()
+	for i in 10: p.append(m + Vector2.from_angle(aci - PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * 0.42))
+	_cizim.draw_colored_polygon(p, renk)
 
 # yuvarlak uçlu dikdörtgen
 func _kapsul(r: Rect2, renk: Color):

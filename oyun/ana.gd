@@ -54,12 +54,12 @@ func _ready():
 	isik.zemin_mat = saha.zemin_mat
 	stadyum = Stadyum.new(); stadyum.name = "Stadyum"; add_child(stadyum)
 	var st_renk := [Color(0.82, 0.08, 0.1), Color(0.1, 0.25, 0.8)]
-	if not test_modu and Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"]:
+	if not test_modu and Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa", "avrupa"]:
 		# takım stadyumları (arkadaş maçı ve turnuva nötr stadyumda): maç ev sahibinin stadında; tribün koltukları ve taraftar çoğunluğu onun renginde
 		var ev_tk := Takimlar.bul(ev_sahibi_adi()); var dep_tk := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
 		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
-	var st_sv := 5 if test_modu else Tesis.mac_seviyesi(ev_sahibi_adi() if Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"] else "")
+	var st_sv := 5 if test_modu else Tesis.mac_seviyesi(ev_sahibi_adi() if Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa", "avrupa"] else "")
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--stadyum="): st_sv = int(a.trim_prefix("--stadyum="))
 	stadyum.kur(st_renk[0], st_renk[1], st_sv)
 	if not test_modu:                                  # taraftar atkı / bayraklarında ikinci renk
@@ -174,7 +174,7 @@ func _durum_bekci() -> void:
 
 func ev_sahibi_adi() -> String: return takim_adi(1) if Ayar.mac.get("ev_sahibi", true) else takim_adi(-1)
 func stadyum_adi() -> String:
-	if not (Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa"]): return "Nötr saha"
+	if not (Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa", "avrupa"]): return "Nötr saha"
 	var tk := Takimlar.bul(ev_sahibi_adi())
 	return tk.stadyum if not tk.is_empty() else ""
 
@@ -561,7 +561,7 @@ func _process(_dt: float):
 			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
 		stadyum.taraftar_durum(_tar)
 		# Z18: maç öncesi töreni ve devre arasında arka plan müziği (Yönetim Paneli, yer: maç)
-		var muz: bool = (toren != null and toren.calisiyor() and mac.durum != "oyun") or mac.durum == "devre_arasi"
+		var muz: bool = ((toren != null and toren.calisiyor() and mac.durum != "oyun") or mac.durum == "devre_arasi") and str(Ayar.mac.get("tur", "")) != "avrupa"
 		if muz != _muzik_acik:
 			_muzik_acik = muz; Ses.muzik(muz, "mac")
 		_tv_t -= _dt

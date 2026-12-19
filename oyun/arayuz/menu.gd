@@ -301,7 +301,7 @@ func _rastgele_rakip(ben: String) -> String:
 
 func mac_baslat(tur: String, ek := {}):
 	# maç öncesi ayarlar (hava, saat, rüzgâr): antrenman, çevrimiçi ve rastgele maç dışında her maçta sorulur
-	if tur in ["serbest", "lig", "kupa"] and not ek.has("ag_rol") and not ek.has("rastgele") and not ek.get("ayar_tamam", false):
+	if tur in ["serbest", "lig", "kupa", "avrupa"] and not ek.has("ag_rol") and not ek.has("rastgele") and not ek.get("ayar_tamam", false):
 		_mac_ayarlari(tur, ek); return
 	Ayar.mac = {"tur": tur, "hava": Ayar.hava, "saat": Ayar.saat, "ruzgar": Ayar.ruzgar, "rakip": ek.get("rakip", "DEP"), "donus_sekmesi": secili}
 	for k in ek: Ayar.mac[k] = ek[k]
@@ -391,12 +391,29 @@ func _lig():
 		sv.add_child(Tema.dugme("Takımını kur", _takim_kur, true, 24))
 	# Z20: alt sekmeler (uzun tek sayfa yerine): Maçlar · Puan durumu · İstatistikler · Kupa · Fikstür
 	var sb := HBoxContainer.new(); sb.add_theme_constant_override("separation", 8); icerik.add_child(sb)
-	for x in [["maclar", "Maçlar"], ["tablo", "Puan durumu"], ["istatistik", "İstatistikler"], ["kupa", "Saha Kupası"], ["fikstur", "Fikstür"]]:
+	for x in [["maclar", "Maçlar"], ["tablo", "Puan durumu"], ["istatistik", "İstatistikler"], ["kupa", "Saha Kupası"], ["avrupa", "Avrupa"], ["fikstur", "Fikstür"]]:
 		var b0 := Tema.dugme(x[1], func(): _lig_sekme = x[0]; sec("lig"), _lig_sekme == x[0], 21)
 		b0.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b0.custom_minimum_size = Vector2(0, 52); sb.add_child(b0)
 	var sinir := [icerik.get_child_count()]
 	var m := Lig.siradaki(takim) if takim != "" else {}
+	if takim != "": Avrupa.gecmisi_simule(takim)       # kullanıcının olmadığı Avrupa maçları kendiliğinden sonuçlanır
 	var km := Kupa.siradaki(takim) if takim != "" else {}
+	var am := Avrupa.siradaki(takim) if takim != "" and km.is_empty() else {}
+	if not am.is_empty():                              # Avrupa Kupası maçı (kendi teması)
+		var ak := _kart(null, Color(Avrupa.RENK, 0.96))
+		var aks := (ak.get_parent().get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		aks.border_color = Avrupa.RENK2; aks.set_border_width_all(2); ak.get_parent().add_theme_stylebox_override("panel", aks)
+		var rakip_a: String = am.dep if am.ev == takim else am.ev
+		var ah := HBoxContainer.new(); ah.add_theme_constant_override("separation", 16); ak.add_child(ah)
+		ah.add_child(AvrupaAmblem.yeni(64))
+		var av := VBoxContainer.new(); av.size_flags_horizontal = Control.SIZE_EXPAND_FILL; av.add_theme_constant_override("separation", 0); ah.add_child(av)
+		av.add_child(Tema.ust_yazi("%s · %s · %s" % [Avrupa.AD, Avrupa.tur_adi(am), "iç saha" if am.ev == takim else "deplasman"], Avrupa.RENK2))
+		av.add_child(Tema.etiket("%s – %s" % [am.ev, am.dep], 28, Tema.YAZI, false, "Bold"))
+		av.add_child(Tema.etiket("Tek maç · beraberlikte uzatma ve penaltılar" if Avrupa.eleme_mi(am) else "Grup maçı · ilk 2 çeyrek finale", 18, Tema.SOLUK))
+		var ab := Tema.dugme("OYNA", func(): mac_baslat("avrupa", {"rakip_adi": rakip_a, "avrupa_id": str(am.id), "ev_sahibi": am.ev == takim, "eleme": Avrupa.eleme_mi(am), "final": Avrupa.final_mi(am)}), true, 28)
+		ab.custom_minimum_size = Vector2(180, 60); ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ah.add_child(ab)
+		m = {}
+		if not Lig.siradaki(takim).is_empty(): ak.add_child(Tema.etiket("Lig maçın bu Avrupa maçından sonra oynanır.", 18, Tema.SOLUK))
 	if not km.is_empty():                              # sıradaki maç kupa maçıysa önce o (lig haftası arasında)
 		var kk := _kart(null, Color(0.12, 0.09, 0.03, 0.94))
 		var rakip_k: String = km.dep if km.ev == takim else km.ev
@@ -411,7 +428,7 @@ func _lig():
 		m = {}                                         # lig maçı kupa maçından sonra
 		if Lig.siradaki(takim).is_empty() == false:
 			kk.add_child(Tema.etiket("Lig maçın bu kupa maçından sonra oynanır.", 18, Tema.SOLUK))
-	if takim != "" and km.is_empty():
+	if takim != "" and km.is_empty() and am.is_empty():
 		var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
 		if m.is_empty():
 			_sezon_odulu(kv, tablo, takim)
@@ -444,6 +461,8 @@ func _lig():
 	_diger_maclar(takim)
 	sinir.append(icerik.get_child_count())
 	_kupa_bolumu(takim)
+	sinir.append(icerik.get_child_count())
+	_avrupa_bolumu(takim)
 	sinir.append(icerik.get_child_count())
 	# puan durumu: kendi ligin ya da diğer lig (simüle)
 	var pk := HBoxContainer.new(); pk.add_theme_constant_override("separation", 8); icerik.add_child(pk)
@@ -486,7 +505,7 @@ func _lig():
 					h.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
 	sinir.append(icerik.get_child_count())
 	# seçili alt sekmenin dışındaki bölümler kaldırılır (bölüm sınırları: maçlar · kupa · tablo · istatistik · fikstür)
-	var sekmeler := ["maclar", "kupa", "tablo", "istatistik", "fikstur"]
+	var sekmeler := ["maclar", "kupa", "avrupa", "tablo", "istatistik", "fikstur"]
 	var cocuklar := icerik.get_children()
 	for i in sekmeler.size():
 		if sekmeler[i] == _lig_sekme: continue
@@ -497,7 +516,7 @@ func _lig():
 		for i in tb0.size(): if tb0[i][0] == takim: sira = i + 1
 		if sira > 0 and int(tb0[sira - 1][1]) == 0: kalan_kutu.add_child(Tema.etiket("Sezon %d başlıyor: ilk maçını oyna." % Lig.sezon(), 22, Tema.YAZI, true, "Bold"))
 		elif sira > 0: kalan_kutu.add_child(Tema.etiket("Ligde %d. sıradasın · %d puan · %d maç" % [sira, int(tb0[sira - 1][4]), int(tb0[sira - 1][1])], 22, Tema.YAZI, true, "Bold"))
-	if _lig_sekme == "fikstur" and icerik.get_child_count() <= sinir[4] + 1: _not("Takımını kurunca fikstürün burada görünür.")
+	if _lig_sekme == "fikstur" and icerik.get_child_count() <= sinir[5] + 1: _not("Takımını kurunca fikstürün burada görünür.")
 	_not("Çevrimdışıyken maç sonucu cihazda bekler, bağlantı gelince gönderilir.")
 
 # Y7: haftanın diğer maçları — izle (yapay zekâlar oynar, hız 1×/2×/4×) ya da hızlı simülasyon; sonuç tabloya işlenir
@@ -561,6 +580,48 @@ func _simule_yazi(f: Dictionary) -> String:
 		return "%s %d – %d %s%s" % [f.ev, sk[0], sk[1], f.dep, (" (pen. %d-%d)" % [sk[2][0], sk[2][1]]) if (sk[2] as Array).size() == 2 else ""]
 	var s := Lig.simule_et(f); Sunucu.lig_bekleyenleri_gonder()
 	return "%s %d – %d %s" % [f.ev, s[0], s[1], f.dep]
+
+# Avrupa Kupası bölümü: 4 grup tablosu (ilk 2 geçer), grup maçları, eleme turları, şampiyon — kendi teması
+func _avrupa_bolumu(takim: String):
+	var v := Avrupa.veri()
+	var bas := _kart(null, Color(Avrupa.RENK, 0.96))
+	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 14); bas.add_child(bh)
+	bh.add_child(AvrupaAmblem.yeni(70))
+	var bv := VBoxContainer.new(); bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bh.add_child(bv)
+	bv.add_child(Tema.etiket(Avrupa.AD.to_upper() + " · SEZON %d" % Lig.sezon(), 26, Avrupa.RENK2, false, "Bold"))
+	var kat := Avrupa.katiliyor(takim)
+	bv.add_child(Tema.etiket("Takımın bu sezon katılıyor." if kat else "Takımın bu sezon katılmıyor: Süper Lig'i ilk 4'te bitiren sonraki sezon katılır.", 19, Tema.SOLUK, true))
+	var sp := Avrupa.sampiyon()
+	if sp != "": bv.add_child(Tema.etiket("ŞAMPİYON: " + sp, 24, Tema.VURGU, false, "Bold"))
+	var gg := GridContainer.new(); gg.columns = 2; gg.add_theme_constant_override("h_separation", 14); gg.add_theme_constant_override("v_separation", 14); icerik.add_child(gg)
+	for g in Avrupa.GRUPLAR:
+		var k := _kart(gg, Color(Avrupa.RENK, 0.9)); k.add_theme_constant_override("separation", 2)
+		k.add_child(Tema.ust_yazi("%s GRUBU" % g, Avrupa.RENK2))
+		var tb := Avrupa.grup_tablosu(g)
+		for i in tb.size():
+			var r: Array = tb[i]
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); k.add_child(h)
+			h.add_child(Tema.etiket("%d" % (i + 1), 18, Avrupa.RENK2 if i < 2 else Tema.SOLUK, false, "Bold"))
+			h.add_child(Simge.Arma.yeni(Takimlar.bul(r[0]), 26))
+			var e := Tema.etiket(str(r[0]), 19, Tema.VURGU if r[0] == takim else Tema.YAZI, false, "Bold" if r[0] == takim else ""); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.clip_text = true; h.add_child(e)
+			h.add_child(Tema.etiket("%d  %+d  %d P" % [r[1], r[7], r[8]], 18, Tema.SOLUK))
+	# eleme turları
+	for e in v.eleme:
+		_baslik("%s · ligin %d. haftasından sonra" % [e.ad, int(e.hafta)])
+		var ek := _kart(null, Color(Avrupa.RENK, 0.9)); ek.add_theme_constant_override("separation", 4)
+		if (e.maclar as Array).is_empty(): ek.add_child(Tema.etiket("Eşleşmeler önceki tur bitince belli olur.", 19, Tema.SOLUK)); continue
+		for m in e.maclar:
+			var sk := "%d – %d" % [int(m.skor[0]), int(m.skor[1])] if m.has("skor") else "–"
+			if m.has("pen") and (m.pen as Array).size() == 2: sk += " (pen. %d-%d)" % [int(m.pen[0]), int(m.pen[1])]
+			ek.add_child(Tema.etiket("%s  %s  %s" % [m.ev, sk, m.dep], 20, Tema.VURGU if (m.ev == takim or m.dep == takim) else Tema.YAZI))
+	# takımın grup maçları
+	if kat:
+		_baslik("Grup maçların")
+		var fk := _kart(null, Color(Avrupa.RENK, 0.9)); fk.add_theme_constant_override("separation", 4)
+		for m in v.maclar:
+			if m.ev != takim and m.dep != takim: continue
+			var sk2 := "%d – %d" % [int(m.skor[0]), int(m.skor[1])] if m.has("skor") else "ligin %d. haftasından sonra" % int(m.hafta)
+			fk.add_child(Tema.etiket("%d. maç · %s – %s · %s" % [int(m.gun), m.ev, m.dep, sk2], 19, Tema.YAZI))
 
 # Saha Kupası bölümü: turlar, sonuçlar, elenenler; şampiyon
 func _kupa_bolumu(takim: String):

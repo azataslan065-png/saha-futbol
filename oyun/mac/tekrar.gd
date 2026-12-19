@@ -19,7 +19,9 @@ var gecis: TekrarGecis
 func kur(a: Node3D, liste: Array, t: Top):
 	ana = a; oyuncular = liste; top = t
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	gecis = TekrarGecis.new(); gecis.name = "TekrarGecis"; add_child(gecis)
+	gecis = TekrarGecis.new(); gecis.name = "TekrarGecis"
+	gecis.tema = {"kupa": "kupa", "avrupa": "avrupa"}.get(str(Ayar.mac.get("tur", "")), "lig")     # turnuvaya göre geçiş
+	add_child(gecis)
 
 func kaydet():
 	if oynuyor: return

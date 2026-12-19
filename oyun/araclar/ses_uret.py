@@ -119,6 +119,37 @@ def gok_gurultusu():                 # uzak gök gürültüsü: alçak, yuvarlan
     catir = bant(gurultu(n), 300, 1400) * np.exp(-t / 0.18) * 0.35
     return bitir(g * zarf_ * dalga + catir, 0.4, 3.5)
 
+def avrupa_marsi():                  # Avrupa Kupası marşı (~20 sn): koro benzeri dolgun akorlar, bakır ezgi, timpani
+    # Re majör ilerleme; her akor 2,5 sn. Koro: ayarı hafif kaydırılmış testere dalgalar + alçak geçiren + vibrato.
+    sure = 20.0; t = t_(sure); x = np.zeros_like(t)
+    akorlar = [[62, 66, 69], [59, 62, 67], [57, 62, 66], [55, 59, 62], [62, 66, 69], [64, 67, 71], [57, 61, 64], [62, 66, 69, 74]]
+    nota = lambda n: 440.0 * 2 ** ((n - 69) / 12)
+    for i, ak in enumerate(akorlar):
+        b = i * 2.5; e = b + (3.2 if i < 7 else 4.5)
+        m = (t >= b) & (t < e); tt = t[m] - b
+        env = np.minimum(1, tt / 0.35) * np.minimum(1, (e - b - tt) / 0.6)
+        for n in ak + [ak[0] - 12]:
+            f = nota(n)
+            for det in (-0.004, 0.0, 0.005):
+                ff = f * (1 + det) * (1 + 0.004 * np.sin(2 * np.pi * 5.2 * tt + n))
+                faz = 2 * np.pi * np.cumsum(ff) / HZ
+                x[m] += 0.05 * env * (2 * ((faz / (2 * np.pi)) % 1) - 1)
+    x = alcak(x, 2600)
+    # bakır ezgi (tepe notalar)
+    ezgi = [(0, 74, 1.2), (1.25, 76, 1.2), (2.5, 78, 2.4), (5, 76, 1.2), (6.25, 74, 1.2), (7.5, 71, 2.4), (10, 74, 1.2), (11.25, 76, 1.2),
+            (12.5, 79, 2.4), (15, 76, 1.2), (16.25, 73, 1.2), (17.5, 74, 2.5)]
+    for b, n, d in ezgi:
+        m = (t >= b) & (t < b + d); tt = t[m] - b
+        env = np.minimum(1, tt / 0.06) * np.exp(-tt * 0.6) * np.minimum(1, (d - tt) / 0.15)
+        f = nota(n); faz = 2 * np.pi * f * tt
+        x[m] += 0.16 * env * (np.sin(faz) + 0.5 * np.sin(2 * faz) + 0.3 * np.sin(3 * faz) + 0.15 * np.sin(4 * faz))
+    # timpani: akor başlarında
+    for i in range(8):
+        b = i * 2.5; m = (t >= b) & (t < b + 1.6); tt = t[m] - b
+        x[m] += 0.35 * np.exp(-tt * 3.5) * np.sin(2 * np.pi * (nota(38 if i % 2 == 0 else 45)) * tt) * (1 + 0.3 * np.exp(-tt * 30))
+    x *= np.minimum(1, (sure - t) / 1.5)
+    return bitir(x, yanki=1.6)
+
 def tus():
     t = t_(0.05)
     x = np.sin(2 * np.pi * 2100 * t) * zarf(t, 0.0005, 0.006) + alcak(gurultu(len(t)), 6000) * zarf(t, 0, 0.0015) * 0.3
@@ -145,3 +176,4 @@ if __name__ == "__main__":
     yaz("duduk_son", duduk([(0.3, 0.16), (0.3, 0.16), (1.0, 0)]))      # maç sonu: kısa + kısa + uzun
     yaz("tus", tus())
     yaz("gok_gurultusu", gok_gurultusu())
+    yaz("avrupa_marsi", avrupa_marsi())
