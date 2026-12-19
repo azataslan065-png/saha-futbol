@@ -135,7 +135,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 # Yeni iş listesi (AZAT, 2026-12-18 22:37) — Google girişinden sonra, sırayla
 - [x] G. Google ile giriş (CI: oyun anahtarı geçişi + şifresiz giriş geçti; kök için kural: oyunAnahtar/$uid yalnız sahibi okur, googleDonus — köke geçişte eklenecek) (ekosistem google-giris.html + oturum kodu ile dönüş; oyun anahtarı ile oyun veritabanı). FCM İPTAL.
 - [x] Y1. Maç öncesi seremoni (detaylı), devre arası soyunma odasına gidiş / dönüş, maç sonu skora göre tepkiler (tünel, diziliş, selamlaşma, dağılış; devre arası tünele gidiş-dönüş; maç sonu tepkileri; atlanabilir)
-- [ ] Y2. Pozisyon tekrarına geçiş efekti
+- [x] Y2. Pozisyon tekrarına geçiş efekti (arayuz/tekrar_gecis.gd: eğik şerit süpürme + SAHA amblemi, açı değişiminde ve canlıya dönüşte de; TEKRAR / AĞIR ÇEKİM rozeti)
 - [x] Y3. Kök neden: sürüş dokunuşu oyuncunun istenen hıza çıkacağını varsayıp topu 10 m/sn itiyordu → en çok oyuncu hızı + 3,5 m/sn (maçta 3 m+ kaçan kare 10 → 0)
 - [~] Y4. Donma kök nedeni: pas/şut animasyonu ~1,5 sn sonuna kadar oynuyor + kullanıcı %35 hıza düşüyordu → vuruştan sonra koşuya döner, yalnız vuruş anı %60. (kaleci kısmı Y5 ile)
       Ayrıca taç sonsuz döngüsü (Y9 hatası) düzeltildi.

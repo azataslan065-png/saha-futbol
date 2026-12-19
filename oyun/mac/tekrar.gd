@@ -14,10 +14,12 @@ var _atla := false
 var klipler: Array = []              # gol klipleri: {dakika, yazi, kareler}
 var kamera_yer := Vector3.ZERO
 var kamera_bak := Vector3.ZERO
+var gecis: TekrarGecis
 
 func kur(a: Node3D, liste: Array, t: Top):
 	ana = a; oyuncular = liste; top = t
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	gecis = TekrarGecis.new(); gecis.name = "TekrarGecis"; add_child(gecis)
 
 func kaydet():
 	if oynuyor: return
@@ -43,22 +45,34 @@ func oynat(kareler: Array, kameralar: Array, yazi := "TEKRAR") -> void:
 	oynuyor = true; _atla = false
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = true
 	var son: Array = kareler[kareler.size() - 1]
+	await gecis.kapat("TEKRAR")                      # canlı → tekrar: şeritler ekranı örter, arkada sahne değişir
 	top.set_physics_process(false)
+	ana.halka.visible = false; ana.ok.visible = false
+	var ilk := true
 	for k in kameralar:
 		if _atla: break
 		var tur: String = k[0]; var hiz: float = k[1]
 		var bas := 0 if tur == "yayin" else maxi(0, kareler.size() - 210)
 		var t := float(bas)
+		if not ilk: await gecis.kapat("AĞIR ÇEKİM" if hiz < 1.0 else "TEKRAR")   # açı değişimi de geçişle
+		_uygula(kareler[bas]); _kamera(tur, kareler, bas)
+		await get_tree().physics_frame
+		gecis.rozet_yazi = "AĞIR ÇEKİM" if hiz < 1.0 else "TEKRAR"
+		gecis.ac()
+		ilk = false
 		if ana.dokunmatik: ana.dokunmatik.bilgi(yazi + ("  ·  AĞIR ÇEKİM" if hiz < 1.0 else ""), (kareler.size() - bas) / 60.0 / hiz)
 		while t < kareler.size() - 1 and not _atla:
 			_uygula(kareler[int(t)])
 			_kamera(tur, kareler, int(t))
 			await get_tree().physics_frame
 			t += hiz
+	await gecis.kapat("CANLI")                       # tekrar → canlı
+	gecis.rozet_yazi = ""
 	_uygula(son)
 	top.set_physics_process(true)
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = false
 	oynuyor = false
+	await gecis.ac()
 
 func _uygula(k: Array):
 	var p: PackedFloat32Array = k[0]
