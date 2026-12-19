@@ -113,9 +113,13 @@ for ad, kisa, forma, sort in Y_TAKIMLAR:
     yabanci.append({"ad": ad, "kisa": kisa, "forma": forma, "sort": sort, "guc": guc, "lig": "yabanci",
         "stadyum": ad.split(" ")[-1] + " Arena", "arma": {"sekil": R.choice(SEKIL), "desen": R.choice(DESEN), "amblem": R.choice(AMBLEM)}, "kadro": k})
 
-adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar + alt_takimlar + yabanci for o in t["kadro"]} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
+# Altyapı ve gözlemci (2026-12-19): genç oyuncu ad havuzları (kayıtlı) — yurt içi 120, yurt dışı 80
+genc_yurtici = [list(yeni_ad()) for _ in range(120)]
+genc_yurtdisi = [list(y_ad()) for _ in range(80)]
+
+adlar = sorted({"%s %s" % (o["ad"], o["soyad"]) for t in takimlar + alt_takimlar + yabanci for o in t["kadro"]} | {"%s %s" % (a, b) for a, b in genc_yurtici + genc_yurtdisi} | {"%s %s" % (o["ad"], o["soyad"]) for o in kullanici + serbest})
 os.makedirs(KOK, exist_ok=True)
-json.dump({"surum": 2, "takimlar": takimlar, "alt_takimlar": alt_takimlar, "yabanci_takimlar": yabanci, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
+json.dump({"surum": 2, "takimlar": takimlar, "alt_takimlar": alt_takimlar, "yabanci_takimlar": yabanci, "genc_yurtici": genc_yurtici, "genc_yurtdisi": genc_yurtdisi, "kullanici_kadro": kullanici, "serbest": serbest, "adlar": adlar},
           open(os.path.join(KOK, "lig.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1)
 open(os.path.join(KOK, "oyuncu_adlari.txt"), "w", encoding="utf8").write("\n".join(adlar) + "\n")
 print("takım", len(takimlar), "· oyuncu adı", len(adlar))

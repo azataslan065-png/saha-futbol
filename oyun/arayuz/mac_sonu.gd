@@ -102,6 +102,8 @@ func goster(a: Node3D):
 			var kazandi: bool = m.skor[1] > m.skor[-1] or (m.skor[1] == m.skor[-1] and m.penalti.size() == 2 and m.penalti[0] > m.penalti[1])
 			elendi = not kazandi; p_ = 3 if kazandi else 0
 		for n in Kariyer.mac_sonu(tr_, p_, elendi): v.add_child(Tema.etiket(n, 20, Tema.KIRMIZI if Kariyer.kovuldu() else Tema.SOLUK, true))
+		if tr_ == "lig":
+			for n in Akademi.mac_sonu(): v.add_child(Tema.etiket(n, 20, Tema.VURGU, true))
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
 		for n in Kadro.mac_sonu_isle(m.kadro_olaylari()):

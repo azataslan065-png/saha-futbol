@@ -267,6 +267,82 @@ func _ana_sayfa():
 			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama]]:
 		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
 
+# ── Altyapı akademisi ve gözlemci ──
+func _akademi_sayfasi():
+	_temizle(); _baslik("Altyapı akademisi")
+	var g := Akademi.gencler()
+	var k := _kart(); k.add_theme_constant_override("separation", 6)
+	k.add_child(Tema.etiket("%d / %d genç · potansiyel gözlemci tahminidir (gözlemci seviyesi %d)" % [g.size(), Akademi.EN_COK, Akademi.gozlemci_seviye()], 19, Tema.SOLUK, true))
+	var kd: Array = Kadro.kullanici()
+	for i in g.size():
+		var o: Dictionary = g[i]
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); k.add_child(h)
+		h.add_child(Tema.rozet(str(o.mevki), Tema.mevki_rengi(str(o.mevki)), 16))
+		var e := Tema.etiket("%s %s · %d yaş" % [o.ad, o.soyad, int(o.yas)], 21, Tema.YAZI, false, "Bold"); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e)
+		h.add_child(Tema.etiket("güç", 16, Tema.SOLUK)); h.add_child(Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 18))
+		h.add_child(Tema.etiket("pot.", 16, Tema.SOLUK)); h.add_child(Tema.etiket(Akademi.tahmin(o), 20, Tema.VURGU, false, "Bold"))
+		var adlar := []
+		for j in kd.size(): adlar.append("%s · %s %s (%d)" % [kd[j].mevki, kd[j].ad, kd[j].soyad, int(kd[j].guc)])
+		var ab := Tema.dugme("A takıma al", func():
+			_liste_sec("Kim kulüpten ayrılsın?", adlar, func(j):
+				var n := Akademi.a_takima_al(i, j)
+				_mesaj("Akademi", n); _akademi_sayfasi()), true, 18)
+		ab.custom_minimum_size = Vector2(170, 48); h.add_child(ab)
+		var sb := Tema.dugme("Bırak", func(): Tema.onay(self, "Serbest bırak", "%s %s akademiden ayrılsın mı?" % [o.ad, o.soyad], "Bırak", "Vazgeç", func(): Akademi.serbest_birak(i); _akademi_sayfasi(), func(): pass), false, 18)
+		sb.custom_minimum_size = Vector2(100, 48); h.add_child(sb)
+	_not("Gençler lig maçlarından sonra potansiyellerine doğru gelişir (antrenman merkezi hızlandırır). 20 yaşına giren genç A takıma alınmazsa ayrılır. Her yeni sezon altyapıdan 2 genç gelir.")
+	_baslik("Gözlemci")
+	var gk := _kart()
+	var gv := Akademi.gozlem()
+	if not gv.is_empty() and int(gv.get("kalan", 0)) > 0:
+		gk.add_child(Tema.etiket("Gözlemci %s bölgesinde: %d lig maçı sonra rapor gelir." % [Akademi.BOLGELER[gv.bolge][0], int(gv.kalan)], 21, Tema.YAZI, true))
+	else:
+		var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 10); gk.add_child(bh)
+		for b in Akademi.BOLGELER:
+			var bd: Array = Akademi.BOLGELER[b]
+			var bb := Tema.dugme("%s · %s SL" % [bd[0], _sayi(int(bd[1]))], func():
+				if Akademi.gozlemci_gonder(b): _akademi_sayfasi()
+				else: _mesaj("Bakiye yetersiz", "Gözlemci için %s SL gerekiyor." % _sayi(int(bd[1]))), true, 20)
+			bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; bh.add_child(bb)
+		gk.add_child(Tema.etiket("Gözlemciyi bir bölgeye gönder: 3 lig maçı sonra 3 yetenekli genci raporlar.", 18, Tema.SOLUK, true))
+	var sv := Akademi.gozlemci_seviye()
+	if sv < 3:
+		var f: int = Akademi.GOZLEMCI_FIYAT[sv]
+		gk.add_child(Tema.dugme("Gözlemciyi geliştir (seviye %d → %d, tahmin daha kesin, raporda daha yetenekli gençler) · %s SL" % [sv, sv + 1, _sayi(f)], func():
+			if Akademi.gozlemci_yukselt(): _akademi_sayfasi()
+			else: _mesaj("Bakiye yetersiz", "%s SL gerekiyor." % _sayi(f)), false, 18))
+	var rp := Akademi.rapor()
+	if not rp.is_empty():
+		_baslik("Gözlemci raporu")
+		var rk := _kart(); rk.add_theme_constant_override("separation", 6)
+		for i in rp.size():
+			var o: Dictionary = rp[i]
+			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); rk.add_child(h)
+			var e := Tema.etiket("%s · %s %s · %d yaş · güç %d · pot. %s" % [o.mevki, o.ad, o.soyad, int(o.yas), int(o.guc), Akademi.tahmin(o)], 20, Tema.YAZI, true)
+			e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e)
+			var al := Tema.dugme("Akademiye al · %s SL" % _sayi(int(o.ucret)), func():
+				var n := Akademi.rapordan_al(i)
+				if n != "": _mesaj("Akademi", n)
+				_akademi_sayfasi(), true, 18)
+			al.custom_minimum_size = Vector2(250, 48); h.add_child(al)
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
+
+# liste içinden seçim penceresi
+func _liste_sec(baslik: String, secenekler: Array, f: Callable):
+	var cl := CanvasLayer.new(); cl.layer = 80; add_child(cl)
+	var ort := ColorRect.new(); ort.color = Color(0, 0, 0, 0.6); cl.add_child(ort); ort.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); cl.add_child(p); p.custom_minimum_size = Vector2(720, 460)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v)
+	v.add_child(Tema.etiket(baslik, 26, Tema.VURGU, false, "Bold"))
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 330); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc)
+	var lv := VBoxContainer.new(); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(lv)
+	for i in secenekler.size():
+		var b := Tema.dugme(str(secenekler[i]), func(): cl.queue_free(); f.call(i), false, 19)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; lv.add_child(b)
+	v.add_child(Tema.dugme("Vazgeç", func(): cl.queue_free(), false, 20))
+	await get_tree().process_frame
+	if is_instance_valid(p): p.position = (get_viewport().get_visible_rect().size - p.size) * 0.5
+
 # ── Teknik direktör kariyeri ──
 func _kariyer_teklif_karti(kovuldu: bool):
 	var k := _kart(null, Color(0.16, 0.05, 0.05, 0.95) if kovuldu else Tema.KART)
@@ -494,7 +570,7 @@ func _lig():
 						var tb_ := Lig.tablo(); var sr_ := 18
 						for i_ in tb_.size(): if tb_[i_][0] == Ayar.profil.takim: sr_ = i_ + 1
 						var kn: Array = Kariyer.sezon_sonu(sr_, Lig.kademe()) + Lig.yeni_sezon()     # kariyer hedefi, düşme / çıkma
-						var sn: Array = kn + Sozlesme.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
+						var sn: Array = kn + Sozlesme.sezon_sonu() + Akademi.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
 						sec("lig")
 						if not sn.is_empty(): _mesaj("Sezon %d başladı" % Lig.sezon(), "\n".join(sn)), func(): pass), true)
 			ys.disabled = not Lig.diger_maclar(takim).is_empty(); ys.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(ys)
@@ -1210,7 +1286,8 @@ func _takim():
 	var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); icerik.add_child(g)
 	for d in [["kalkan", "Takımım", "Ad, arma, renkler", Tema.VURGU2, _takim_kur], ["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
 			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar], ["ev", "Stadyum", "Tesisler · %d. seviye" % Tesis.seviye(), Tema.YESIL, _stadyum_sayfasi],
-			["kupa", "Kariyer", "Hedef · güven · teklifler", Tema.VURGU, _kariyer_sayfasi]]:
+			["kupa", "Kariyer", "Hedef · güven · teklifler", Tema.VURGU, _kariyer_sayfasi],
+			["siralama", "Akademi", "Gençler · gözlemci", Color(0.3, 0.85, 0.95), _akademi_sayfasi]]:
 		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 116)
 	_teklif_uret()
 	var tek: Array = Ayar.profil.get("teklifler", [])

@@ -187,7 +187,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y8 (1) Alt lig, düşme/çıkma
 - [x] Y9 (2) Avrupa kupası: lig fikstürü gibi, kendi marşı/teması/geçiş animasyonu; Saha Kupası kendi geçişi
 - [x] Y10 (3) Teknik direktör kariyeri
-- [ ] Y11 (4) Altyapı akademisi + gözlemci
+- [x] Y11 (4) Altyapı akademisi + gözlemci
 - [ ] Y12 (6) Sahada sürükle-bırak kadro
 - [ ] Y13 (7) Maç içi anlık taktik
 - [ ] Y14 (8) Çalım hareketleri
