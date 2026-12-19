@@ -20,13 +20,33 @@ const STADYUM := [
 ]
 const EN_YUKSEK := 5
 
+# Tribün koreografisi (2026-12-19): derbi (rakip ligde ilk 4'te), final ve Avrupa eleme iç saha maçlarında, maç
+# öncesinde ve ilk dakikalarda ev sahibi taraftarı yapar. Kullanıcı seçer; bazıları stadyum seviyesi ister, katılım
+# stadyum seviyesiyle artar.
+const KOREO := {
+	"pankart": {"ad": "Dev pankart", "sv": 1, "tur": 4, "anlat": "Kale arkasında kulüp adıyla dev pankart, taraftar ayakta alkışlar"},
+	"dalga": {"ad": "Bayrak dalgası", "sv": 2, "tur": 2, "anlat": "Tribünlerde dolaşan dalga, kollar havada"},
+	"mesale": {"ad": "Meşale şov", "sv": 3, "tur": 3, "anlat": "Taraftarın elinde yanan meşaleler"},
+	"kart": {"ad": "Kart gösterisi", "sv": 4, "tur": 1, "anlat": "Kulüp renklerinde dev mozaik"},
+}
+static func koreo_secimi() -> String:
+	var a = Engine.get_main_loop().root.get_node("Ayar")
+	var k := str(a.profil.get("koreografi", "otomatik"))
+	if k == "kapali": return ""
+	var sv := seviye()
+	if KOREO.has(k) and int(KOREO[k].sv) <= sv: return k
+	var en := ""
+	for x in KOREO: if int(KOREO[x].sv) <= sv: en = x       # otomatik: seviyenin izin verdiği en gösterişlisi
+	return en
+static func koreo_payi(sv: int) -> float: return 0.35 + 0.13 * sv
+
 const TESISLER := {
 	"antrenman": {"ad": "Antrenman merkezi", "simge": "koni", "fiyat": [0, 2500, 6000, 12000],
 		"etki": ["Etki yok", "İyi maçtan sonra gelişme şansı +8%", "Gelişme şansı +16%", "Gelişme şansı +24%, düşüş şansı yarıya iner"]},
 	"saglik": {"ad": "Sağlık merkezi", "simge": "onay", "fiyat": [0, 2500, 6000, 12000],
 		"etki": ["Sakatlık 1–3 maç", "Sakatlık 1–2 maç", "Sakatlık en çok 1 maç", "Sakatlık en çok 1 maç; %40 ihtimalle hiç kaçırmaz"]},
 	"magaza": {"ad": "Taraftar mağazası", "simge": "forma", "fiyat": [0, 2000, 5000, 10000],
-		"etki": ["Gelir yok", "İç saha maçı başına +60 SL", "İç saha maçı başına +130 SL", "İç saha maçı başına +220 SL"]},
+		"etki": ["Stadyum tezgâhı: atkı ve bayrak, satış yarım", "Mağaza: + şapka, tam satış", "Büyük mağaza: + forma, satış 1,6 kat", "Mega mağaza: tüm ürünler, satış 2,4 kat"]},
 }
 const MAGAZA_GELIR := [0, 60, 130, 220]
 
@@ -79,10 +99,63 @@ static func yukselt_tesis(ad: String) -> bool:
 	a.profil.sl = int(a.profil.sl) - f; a.profil["tesis"] = t; a.kaydet()
 	return true
 
-# İç saha geliri: bilet (kapasiteyle) + mağaza
+# ───── Fiyatlar (2026-12-19): bilet ve mağaza ürünlerinin fiyatını kullanıcı belirler ─────
+# Bilet: pahalılaştıkça doluluk düşer (tribünde görünür şekilde daha az taraftar), büyük maçta talep artar.
+# Gelir (SL) = seyirci × fiyat ÷ 15000 (varsayılan 150 ₺ eski gelirle aynı). Mağaza: her ürünün seyirci başına satış
+# oranı fiyatla değişir (ucuzda çok satar ama az kazandırır, pahalıda az satar); mağaza seviyesi çeşit ve satışı artırır.
+const BILET_VARSAYILAN := 150
+const BILET_ARALIK := [50, 600]
+const URUNLER := {
+	"atki": {"ad": "Atkı", "fiyat": 150, "oran": 0.08, "sv": 0},
+	"bayrak": {"ad": "Bayrak", "fiyat": 100, "oran": 0.05, "sv": 0},
+	"sapka": {"ad": "Şapka", "fiyat": 120, "oran": 0.05, "sv": 1},
+	"forma": {"ad": "Forma", "fiyat": 600, "oran": 0.04, "sv": 2},
+}
+const MAGAZA_CARPAN := [0.5, 1.0, 1.6, 2.4]
+const SL_KUR := 15000.0
+const MAGAZA_KUR := 6000.0          # mağaza kâr payı biletten yüksek
+static func fiyat(ad: String) -> int:
+	var f: Dictionary = _ayar().profil.get("fiyatlar", {})
+	if ad == "bilet": return clampi(int(f.get("bilet", BILET_VARSAYILAN)), BILET_ARALIK[0], BILET_ARALIK[1])
+	var v: int = URUNLER[ad].fiyat
+	return clampi(int(f.get(ad, v)), ceili(v * 0.3 / 10.0) * 10, v * 3)
+static func fiyat_yaz(ad: String, deger: int):
+	var f: Dictionary = _ayar().profil.get("fiyatlar", {})
+	f[ad] = deger; _ayar().profil["fiyatlar"] = f; _ayar().kaydet()
+static func doluluk(buyuk := false, bilet := -1) -> float:
+	var b := fiyat("bilet") if bilet < 0 else bilet
+	return clampf(1.05 - 0.0016 * (b - 100) + (0.12 if buyuk else 0.0), 0.12, 1.0)
+static func seyirci(buyuk := false, bilet := -1) -> int:
+	return int(kapasite(seviye()) * doluluk(buyuk, bilet))
+static func urun_talebi(ad: String, f := -1) -> float:
+	var x := float(fiyat(ad) if f < 0 else f) / float(URUNLER[ad].fiyat)
+	return clampf(1.6 - 0.6 * x, 0.05, 1.6)
+# [SL, notlar, {ürün: adet}]
+static func magaza_satisi(sey: int) -> Array:
+	var sv := tesis("magaza"); var c: float = MAGAZA_CARPAN[sv]
+	var tl := 0.0; var adet := {}; var notlar := []
+	for ad in URUNLER:
+		if int(URUNLER[ad].sv) > sv: continue
+		var n := int(sey * float(URUNLER[ad].oran) * urun_talebi(ad) * c)
+		adet[ad] = n; tl += n * fiyat(ad)
+		if n > 0: notlar.append("%s %d adet" % [URUNLER[ad].ad, n])
+	return [int(tl / MAGAZA_KUR), notlar, adet]
+# Büyük maç: final, Avrupa eleme ya da ligde ilk 4'teki rakip (koreografi ve bilet talebi)
+static func buyuk_mac(rakip: String) -> bool:
+	var m: Dictionary = _ayar().mac
+	var tur := str(m.get("tur", ""))
+	if bool(m.get("final", false)) or (tur == "avrupa" and bool(m.get("eleme", false))): return true
+	if tur == "lig":
+		var tb := Lig.tablo()
+		for i in mini(4, tb.size()): if str(tb[i][0]) == rakip: return true
+	return false
+
+# İç saha geliri: bilet (seyirci × fiyat) + mağaza satışları
 static func ic_saha_geliri() -> Array:
-	var bilet := kapasite(seviye()) / 100
-	var mg: int = MAGAZA_GELIR[tesis("magaza")]
-	var notlar := ["Bilet geliri: +%d SL" % bilet]
-	if mg > 0: notlar.append("Taraftar mağazası: +%d SL" % mg)
-	return [bilet + mg, notlar]
+	var m: Dictionary = _ayar().mac
+	var sey := int(m.get("seyirci", seyirci(false)))
+	var bilet := int(sey * fiyat("bilet") / SL_KUR)
+	var mg := magaza_satisi(sey)
+	var notlar := ["Bilet geliri (%d seyirci × %d ₺): +%d SL" % [sey, fiyat("bilet"), bilet]]
+	if int(mg[0]) > 0: notlar.append("Mağaza (%s): +%d SL" % [", ".join(mg[1]), int(mg[0])])
+	return [bilet + int(mg[0]), notlar]

@@ -17,8 +17,16 @@ uniform float bitti = 0.0;
 uniform float sonuc_ev = 0.0;
 uniform vec3 ev2 : source_color = vec3(1.0);
 uniform vec3 dep2 : source_color = vec3(1.0);
+// Koreografi (2026-12-19): koreo 0–1 (açılıp kapanır), koreo_tur 1 kart gösterisi · 2 bayrak dalgası (tribünlerde dolaşan
+// dalga) · 3 meşale şov · 4 dev pankart (pankart ayrı mesh; taraftar ayakta alkışlar). koreo_pay: katılan ev sahibi
+// taraftar oranı (stadyum seviyesiyle artar).
+uniform float koreo = 0.0;
+uniform int koreo_tur = 0;
+uniform float koreo_pay = 0.6;
+uniform bool basit = false;            // düşük kalite modeli (aksesuarsız): meşale ön kolda yanar
 
 varying vec3 renk;
+varying float yanma;
 
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c)); }
 mat3 rz(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, s, 0), vec3(-s, c, 0), vec3(0, 0, 1)); }
@@ -44,16 +52,24 @@ void vertex() {
 	float kaybetti = bitti * step(0.5, -sonuc);
 	float berabere = bitti * (1.0 - abs(sign(sonuc_ev)));
 	float t = TIME + faz * 7.0;
+	vec3 dunya = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float kat = koreo * step(0.6, tk) * step(h1(faz * 11.3), koreo_pay);       // koreografiye katılan
+	float k_kart = kat * float(koreo_tur == 1);
+	float k_dalga = kat * float(koreo_tur == 2);
+	float k_mesale = kat * float(koreo_tur == 3) * step(0.45, h1(faz * 4.1));
+	float k_pankart = kat * float(koreo_tur == 4);
+	float dalga = smoothstep(0.8, 0.98, sin(atan(dunya.z, dunya.x) * 1.0 - TIME * 1.7)) * k_dalga;
 	// ayakta mı (kişiye göre yumuşak eşik: hepsi aynı anda kalkmasın)
 	float esik = 1.0 - cosku * 0.55;
 	float ayak = clamp(smoothstep(0.8, 0.84, akt) + smoothstep(esik, esik + 0.05, akt) + gol * smoothstep(0.0, 0.3, gol + faz * 0.3) + kazandi + berabere * step(0.4, akt), 0.0, 1.0);
 	ayak *= 1.0 - clamp(uz + kaybetti, 0.0, 1.0) * step(akt, 0.95);
-	float zip = ayak * max(sin(t * (5.5 + akt * 2.0)), 0.0) * (0.02 + gol * 0.2 + kazandi * 0.14 + cosku * 0.04 * step(0.82, akt));
+	ayak = max(ayak, max(max(k_kart, k_mesale), max(k_pankart, k_dalga)));
+	float zip = ayak * max(sin(t * (5.5 + akt * 2.0)), 0.0) * (0.02 + gol * 0.2 + kazandi * 0.14 + cosku * 0.04 * step(0.82, akt)) + dalga * 0.25;
 	// kol pozları
-	float bayrakli = step(0.75, aks);
-	float kaldir = clamp(gol + kazandi + step(0.25, aks) * step(0.55, akt) * cosku * 1.2, 0.0, 1.0);
+	float bayrakli = max(step(0.75, aks) * (1.0 - k_kart), max(k_mesale, k_dalga));
+	float kaldir = clamp(gol + kazandi + step(0.25, aks) * step(0.55, akt) * cosku * 1.2 + k_kart + dalga, 0.0, 1.0);
 	float bas = clamp(uz + kaybetti, 0.0, 1.0) * (1.0 - kaldir);
-	float alkis = clamp(step(0.55, akt) * cosku * 0.9 + berabere, 0.0, 1.0) * (1.0 - kaldir) * (1.0 - bas);
+	float alkis = clamp(step(0.55, akt) * cosku * 0.9 + berabere + k_pankart, 0.0, 1.0) * (1.0 - kaldir) * (1.0 - bas);
 	vec3 v = VERTEX;
 	float s = v.x < 0.0 ? -1.0 : 1.0;                 // bacaklar için taraf
 	// sağ kol (bayraklı ise hep bayrağı tutar, sallar)
@@ -71,12 +87,17 @@ void vertex() {
 	else if (parca == 5) v = kol(v, 1.0, false, pitch_r, aR, buk_r);
 	else if (parca == 6) v = kol(v, 1.0, true, pitch_r, aR, buk_r);
 	else if (parca == 9) {                          // atkı: iki elin arasında, ortası hafif sarkar
-		float atkili = step(0.25, aks) * (1.0 - bayrakli);
+		float atkili = step(0.25, aks) * (1.0 - bayrakli) * (1.0 - k_kart);
 		vec3 p = mix(elL, elR, UV2.x) + vec3(0.0, -0.03 - UV2.y * 0.17 - sin(UV2.x * 3.1416) * 0.05 * (1.0 - kaldir), -0.03);
 		v = mix(elR, p, atkili);
 	} else if (parca == 10 || parca == 11) {        // bayrak: sağ elde, bez dalgalanır
 		vec3 p = v;
 		if (parca == 11) p.z += sin(t * 7.0 + UV2.x * 5.0) * 0.08 * UV2.x;
+		if (k_mesale > 0.5) {                         // meşale: kısa sap, ucunda titreyen alev
+			float tit = 0.85 + 0.3 * sin(TIME * 23.0 + faz * 40.0);
+			float yuk = (1.0 - UV2.y) * 0.42 * tit;               // alev: altı geniş, üstü sivri
+			p = parca == 10 ? p * vec3(1.0, 0.45, 1.0) : vec3((UV2.x - 0.5) * 0.3 * (1.0 - (1.0 - UV2.y) * 0.8), 0.46 + yuk, 0.0);
+		}
 		v = mix(elR, elR + p, bayrakli);
 	}
 	// bacaklar: oturma ↔ ayakta
@@ -102,9 +123,19 @@ void vertex() {
 	else if (parca == 9) renk = mod(floor(UV2.x * 6.0), 2.0) < 0.5 ? forma : ikinci;
 	else if (parca == 10) renk = vec3(0.55, 0.55, 0.58);
 	else renk = (UV2.y > 0.33 && UV2.y < 0.66) ? ikinci : forma;
+	yanma = 0.0;
+	if (k_kart > 0.5 && (parca == 0 || parca == 3 || parca == 4 || parca == 5 || parca == 6)) {
+		// kart gösterisi: sıra yüksekliğine ve yatay konuma göre iki renkli mozaik (şeritler + ortada baklava)
+		float bant = mod(floor(dunya.y / 1.7), 2.0);
+		float yan = abs(dunya.x) > 57.0 ? dunya.z : dunya.x;          // tribün boyunca konum
+		float elmas = 1.0 - step(4.2, abs(yan) * 0.45 + abs(dunya.y - 5.5) * 1.1);
+		renk = mix(forma, ikinci, abs(bant - elmas));
+	}
+	if (k_mesale > 0.5 && (parca == 11 || (basit && parca == 6))) { renk = vec3(1.0, 0.28, 0.05); yanma = 1.6 + 0.6 * sin(TIME * 31.0 + faz * 17.0); }
 }
 
 void fragment() {
 	ALBEDO = renk;
+	EMISSION = renk * yanma;
 	ROUGHNESS = 0.85;
 }

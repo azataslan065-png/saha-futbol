@@ -38,6 +38,7 @@ func kamera_sinir(kp: Vector3) -> Vector3:
 	return kp
 
 var seviye := 5                 # Z11: stadyum seviyesi (Tesis.STADYUM)
+var doluluk := 1.0              # bilet fiyatına göre dolu koltuk oranı (deplasman bölümü hep dolu)
 var cati_var := true            # çim gölgelendiricisinde çatı gölgesi
 var cati_h := 14.9
 var _tv: Array = []             # [SubViewport, kontrol] canlı TV ekranları
@@ -424,6 +425,19 @@ func _koltuklar(yerler: Array, renk: Color):
 # çoğu ev sahibi, bir kısmı tarafsız. Kale arkalarındaki ultrasların çoğu hep ayakta ve bayraklı / atkılı.
 # Kalite: yüksek ve orta tam model, düşük basit model (aksesuarsız) — hepsinde her koltuk dolu.
 func _taraftarlar(yerler: Array, ev: Color, dep: Color):
+	if doluluk < 0.999:                               # boş koltuklar: ön sıralar ve orta bölüm önce dolar
+		var X0 := Ayar.SAHA_X
+		var kalan := []
+		for y in yerler:
+			var p: Vector3 = (y[0] as Transform3D).origin
+			var dep_b := false
+			match _dep_bolum:
+				0: dep_b = p.x > X0 + 2.0 and p.z < 6.0
+				1: dep_b = p.z < -Z and p.x > 22.0
+				_: dep_b = p.z > Z and p.x > 34.0
+			var oncelik := 1.0 - float(y[1]) / 30.0 - absf(p.x) / 300.0
+			if dep_b or randf() < doluluk * (0.55 + oncelik * 0.7): kalan.append(y)
+		yerler = kalan
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true; mm.use_custom_data = true
 	mm.mesh = TaraftarMesh.olustur(Ayar.kalite == "dusuk")
@@ -461,10 +475,39 @@ func _taraftarlar(yerler: Array, ev: Color, dep: Color):
 	var mi := MultiMeshInstance3D.new(); mi.name = "Taraftar"; mi.multimesh = mm
 	mi.layers = 2                                     # canlı TV yayınında (düşük/orta kalite) gizlenebilsin
 	taraftar_mat = ShaderMaterial.new(); taraftar_mat.shader = load("res://dunya/taraftar.gdshader")
+	taraftar_mat.set_shader_parameter("basit", Ayar.kalite == "dusuk")
 	mi.material_override = taraftar_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 # taraftar durumu (ana her kare): coşku, gol sevinci / üzüntüsü, maç sonu
+# Koreografi pankartı: ev sahibi kale arkası (yoksa karşı tribün) alt sıralarına basamak eğimiyle yatırılmış dev bez
+var _pankart: Node3D
+func pankart_kur(metin: String, renk: Color, renk2: Color):
+	var d: Dictionary = Tesis.STADYUM[seviye]
+	var kale := int(d.kale) > 0
+	var sira: int = int(d.kale) if kale else maxi(int(d.karsi), int(d.ana))
+	var t := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-(X + PAY), 0, 0)) if kale else (Transform3D(Basis(), Vector3(0, 0, -(Z + PAY + 1.5))) if int(d.karsi) > 0 else Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, Z + PAY + 1.5)))
+	var n := mini(sira, 9)
+	var egim := atan2(BASAMAK_H, BASAMAK_D)
+	var boy := Vector2(34.0 if kale else 46.0, n * Vector2(BASAMAK_D, BASAMAK_H).length())
+	_pankart = Node3D.new(); _pankart.name = "Pankart"; add_child(_pankart)
+	_pankart.transform = t * Transform3D(Basis(Vector3.RIGHT, egim), Vector3(0, n * BASAMAK_H * 0.5 + 2.35, -n * BASAMAK_D * 0.5 - 0.2))
+	var bez := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = boy; bez.mesh = q
+	var mt := _mat(renk, 0.9); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; bez.material_override = mt
+	bez.rotation.x = -PI / 2; _pankart.add_child(bez)
+	for sy in [-1.0, 1.0]:
+		var kn := MeshInstance3D.new(); var q2 := QuadMesh.new(); q2.size = Vector2(boy.x, boy.y * 0.12); kn.mesh = q2
+		var m2 := _mat(renk2, 0.9); m2.cull_mode = BaseMaterial3D.CULL_DISABLED; kn.material_override = m2
+		kn.rotation.x = -PI / 2; kn.position = Vector3(0, 0.02, sy * boy.y * 0.44); _pankart.add_child(kn)
+	var l := Label3D.new(); l.text = metin.to_upper(); l.font = Tema.yazi("Bold"); l.font_size = 256; l.outline_size = 0
+	l.modulate = renk2; l.pixel_size = minf(boy.y * 0.6 / 256.0, boy.x * 0.9 / maxf(1.0, metin.length() * 140.0))
+	l.rotation.x = -PI / 2; l.position.y = 0.04; l.double_sided = true
+	_pankart.add_child(l)
+	_pankart.visible = false
+
+func koreo_goster(deger: float):
+	if _pankart: _pankart.visible = deger > 0.35
+
 func taraftar_durum(d: Dictionary):
 	if taraftar_mat == null: return
 	for k in d: taraftar_mat.set_shader_parameter(k, d[k])

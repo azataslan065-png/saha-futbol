@@ -1496,7 +1496,8 @@ func _stadyum_sayfasi():
 		kv.add_child(Tema.etiket("Önce %d. seviyeye yükseltmelisin." % (sv + 1), 20, Tema.SOLUK))
 	elif _st_onizle <= sv:
 		kv.add_child(Tema.etiket("Bu seviye açık.", 20, Tema.YESIL))
-	kv.add_child(Tema.etiket("İç saha maçı geliri: bilet +%d SL%s" % [Tesis.kapasite(sv) / 100, (" · mağaza +%d SL" % Tesis.MAGAZA_GELIR[Tesis.tesis("magaza")]) if Tesis.tesis("magaza") > 0 else ""], 20, Tema.SOLUK, true))
+	_fiyat_karti(sv)
+	_koreo_karti(sv)
 	_baslik("Tesisler")
 	for ad in ["antrenman", "saglik", "magaza"]:
 		var t: Dictionary = Tesis.TESISLER[ad]
@@ -1519,6 +1520,63 @@ func _stadyum_sayfasi():
 		else:
 			h.add_child(Tema.etiket("En üst seviye", 20, Tema.YESIL))
 	icerik.add_child(Tema.dugme("‹ Takım", func(): _st_onizle = 0; sec("takim")))
+
+# Bilet ve mağaza fiyatları: kaydırınca tahmini doluluk, seyirci, satış ve gelir anında güncellenir
+func _fiyat_karti(sv: int):
+	_baslik("Bilet ve mağaza fiyatları")
+	var kv := _kart()
+	kv.add_child(Tema.etiket("Fiyatları sen belirlersin. Bilet pahalılaştıkça tribün boşalır (maçta görünür), ucuzda dolar ama az kazandırır. Büyük maçlarda (derbi, final) talep artar. Mağaza ürünleri de fiyata göre az ya da çok satar; mağaza seviyesi çeşidi ve satışı artırır.", 19, Tema.SOLUK, true))
+	var ozet := Tema.etiket("", 21, Tema.VURGU, true, "Bold")
+	var guncelle := func():
+		var dol := Tesis.doluluk(false); var sey := Tesis.seyirci(false)
+		var bilet := int(sey * Tesis.fiyat("bilet") / Tesis.SL_KUR)
+		var mg := Tesis.magaza_satisi(sey)
+		ozet.text = "Normal maçta tahmini: doluluk yüzde %d · %s seyirci · bilet +%d SL · mağaza +%d SL%s  →  toplam +%d SL\nBüyük maçta doluluk yüzde %d" % [int(dol * 100), _sayi(sey), bilet, int(mg[0]), (" (" + ", ".join(mg[1]) + ")") if not (mg[1] as Array).is_empty() else "", bilet + int(mg[0]), int(Tesis.doluluk(true) * 100)]
+	var satirlar := [["bilet", "Bilet", Tesis.BILET_ARALIK[0], Tesis.BILET_ARALIK[1], 0]]
+	for ad in Tesis.URUNLER:
+		var u: Dictionary = Tesis.URUNLER[ad]
+		satirlar.append([ad, u.ad, ceili(u.fiyat * 0.3 / 10.0) * 10, int(u.fiyat) * 3, int(u.sv)])
+	for x in satirlar:
+		var acik: bool = x[0] == "bilet" or int(x[4]) <= Tesis.tesis("magaza")
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+		var ad_l := Tema.etiket(x[1] if acik else "%s · mağaza %d. seviye" % [x[1], x[4]], 21, Tema.YAZI if acik else Tema.SOLUK, false, "Bold")
+		ad_l.custom_minimum_size = Vector2(230, 0); h.add_child(ad_l)
+		var k := HSlider.new(); k.min_value = x[2]; k.max_value = x[3]; k.step = 10; k.value = Tesis.fiyat(x[0])
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.custom_minimum_size = Vector2(0, 44); k.editable = acik
+		h.add_child(k)
+		var deg := Tema.etiket("%d ₺" % int(k.value), 22, Tema.VURGU, false, "Bold"); deg.custom_minimum_size = Vector2(90, 0); deg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		h.add_child(deg)
+		var anahtar: String = x[0]
+		k.value_changed.connect(func(v: float):
+			deg.text = "%d ₺" % int(v)
+			Tesis.fiyat_yaz(anahtar, int(v)); guncelle.call())
+		if not acik: h.modulate = Color(1, 1, 1, 0.5)
+	var sifir := Tema.dugme("Varsayılan fiyatlar", func():
+		Ayar.profil["fiyatlar"] = {}; Ayar.kaydet(); _stadyum_sayfasi(), false, 18)
+	sifir.custom_minimum_size = Vector2(0, 46)
+	kv.add_child(ozet); kv.add_child(sifir)
+	guncelle.call()
+
+# Tribün koreografisi seçimi: derbi (rakip ilk 4'te), final ve Avrupa eleme iç saha maçlarında maç öncesi
+func _koreo_karti(sv: int):
+	_baslik("Tribün koreografisi")
+	var kv := _kart()
+	kv.add_child(Tema.etiket("Derbi (rakip ligde ilk 4'te), final ve Avrupa Kupası eleme maçlarını evinde oynarken taraftarın maç öncesinde ve ilk dakikalarda gösteri yapar. Katılım stadyum seviyesiyle artar (şimdi yüzde %d)." % int(Tesis.koreo_payi(sv) * 100.0), 19, Tema.SOLUK, true))
+	var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); kv.add_child(g)
+	var secili := str(Ayar.profil.get("koreografi", "otomatik"))
+	var liste := [["otomatik", "Otomatik", "Seviyenin izin verdiği en gösterişlisi", 1]]
+	for k in Tesis.KOREO: liste.append([k, Tesis.KOREO[k].ad, Tesis.KOREO[k].anlat, int(Tesis.KOREO[k].sv)])
+	liste.append(["kapali", "Kapalı", "Koreografi yapılmaz", 1])
+	for x in liste:
+		var acik: bool = int(x[3]) <= sv
+		var b := Tema.dugme(("%s" % x[1]) if acik else ("%s · %d. seviye" % [x[1], x[3]]), func():
+			if not acik: _mesaj("Stadyum seviyesi yetmiyor", "%s için stadyumun en az %d. seviye olmalı." % [x[1], x[3]]); return
+			Ayar.profil["koreografi"] = x[0]; Ayar.kaydet(); _stadyum_sayfasi(), x[0] == secili, 19)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 50); b.tooltip_text = x[2]
+		if not acik: b.modulate = Color(1, 1, 1, 0.5)
+		g.add_child(b)
+	var ks := Tesis.koreo_secimi()
+	kv.add_child(Tema.etiket("Büyük maçta yapılacak: " + (Tesis.KOREO[ks].ad + " — " + Tesis.KOREO[ks].anlat if ks != "" else "yok"), 19, Tema.VURGU, true))
 
 # ── Oyuncu kartı (istem §6.3) ──
 var _yer_degis := -1

@@ -63,10 +63,12 @@ func _ready():
 		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
 	var st_sv := 5 if test_modu else Tesis.mac_seviyesi(ev_sahibi_adi() if Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa", "avrupa"] else "")
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--stadyum="): st_sv = int(a.trim_prefix("--stadyum="))
+	stadyum.doluluk = _doluluk_hesapla()
 	stadyum.kur(st_renk[0], st_renk[1], st_sv)
 	if not test_modu:                                  # taraftar atkı / bayraklarında ikinci renk
 		var t_ev := Takimlar.bul(ev_sahibi_adi()); var t_dep := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
 		stadyum.taraftar_durum({"ev2": t_ev.get("sort", Color.WHITE), "dep2": t_dep.get("sort", Color.WHITE)})
+	_koreo_hazirla(st_sv)
 	if stadyum.cati_var: isik.cati_golgesi_hesapla(stadyum.cati_h, 39.5, 58.0)
 	if saat == "gece":
 		stadyum.gece(true)
@@ -298,6 +300,30 @@ func _mac_bitti():
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 var _tar := {}                    # taraftar durumu (gölgelendiriciye)
+var _koreo := ""                  # bu maçta yapılacak tribün koreografisi (boş: yok)
+
+# Tribün doluluğu (2026-12-19): kullanıcının iç saha maçında bilet fiyatına göre; seyirci sayısı gelir için saklanır
+func _doluluk_hesapla() -> float:
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--doluluk="): return float(a.trim_prefix("--doluluk="))
+	if test_modu or not Ayar.mac.get("tur", "") in ["lig", "serbest", "kupa", "avrupa"]: return 1.0
+	if ev_sahibi_adi() != str(Ayar.profil.get("takim", "")) or izleme(): return randf_range(0.82, 1.0)
+	var buyuk := Tesis.buyuk_mac(takim_adi(-1))
+	Ayar.mac["seyirci"] = Tesis.seyirci(buyuk)
+	return Tesis.doluluk(buyuk)
+
+# Koreografi: kullanıcının iç saha derbisi (rakip ligde ilk 4'te), finaller ve Avrupa eleme maçları
+func _koreo_hazirla(sv: int):
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--koreo="): _koreo = a.trim_prefix("--koreo=")
+	if _koreo == "":
+		if test_modu or izleme() or ag_rol() != "": return
+		var tur := str(Ayar.mac.get("tur", ""))
+		if not tur in ["lig", "kupa", "avrupa"] or not Ayar.mac.get("ev_sahibi", true): return
+		if not Tesis.buyuk_mac(takim_adi(-1)): return
+		_koreo = Tesis.koreo_secimi()
+	if _koreo == "" or not Tesis.KOREO.has(_koreo): _koreo = ""; return
+	var tk := Takimlar.bul(ev_sahibi_adi())
+	stadyum.taraftar_durum({"koreo_tur": int(Tesis.KOREO[_koreo].tur), "koreo_pay": Tesis.koreo_payi(sv), "koreo": 0.0})
+	if _koreo == "pankart": stadyum.pankart_kur(ev_sahibi_adi(), tk.get("forma", takim_rengi(1)), tk.get("sort", Color.WHITE))
 var _tv_t := 0.0                  # canlı TV ekranı güncelleme sayacı
 var _muzik_acik := false
 var taktik_panel: TaktikPanel
@@ -564,6 +590,10 @@ func _process(_dt: float):
 			var f: int = mac.skor[1] - mac.skor[-1]
 			if f == 0 and mac.penalti.size() == 2: f = signi(mac.penalti[0] - mac.penalti[1])
 			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
+		if _koreo != "":                    # maç öncesi ve ilk dakikalar (yaklaşık 20 sn oyun)
+			var kh := 1.0 if mac.devre == 1 and mac.sure < 20.0 and mac.durum != "bitti" else 0.0
+			_tar["koreo"] = move_toward(float(_tar.get("koreo", 0.0)), kh, _dt * 0.5)
+			stadyum.koreo_goster(_tar["koreo"])
 		stadyum.taraftar_durum(_tar)
 		# Z18: maç öncesi töreni ve devre arasında arka plan müziği (Yönetim Paneli, yer: maç)
 		var muz: bool = ((toren != null and toren.calisiyor() and mac.durum != "oyun") or mac.durum == "devre_arasi") and str(Ayar.mac.get("tur", "")) != "avrupa"
