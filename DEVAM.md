@@ -188,7 +188,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y9 (2) Avrupa kupası: lig fikstürü gibi, kendi marşı/teması/geçiş animasyonu; Saha Kupası kendi geçişi
 - [x] Y10 (3) Teknik direktör kariyeri
 - [x] Y11 (4) Altyapı akademisi + gözlemci
-- [ ] Y12 (6) Sahada sürükle-bırak kadro
+- [x] Y12 (6) Sahada sürükle-bırak kadro
 - [ ] Y13 (7) Maç içi anlık taktik
 - [ ] Y14 (8) Çalım hareketleri
 - [ ] Y15 (9) Koreografi + stadyumlar kapalı köşe + canlı TV yayını (0,3 sn gecikmeli, dört tarafta, saha dışında)

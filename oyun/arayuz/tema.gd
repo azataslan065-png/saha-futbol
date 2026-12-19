@@ -225,7 +225,7 @@ static func secenek(ad: String, liste: Array, secili: int, f: Callable) -> HBoxC
 	var h := HBoxContainer.new()
 	h.add_child(_satir_etiket(ad))
 	var o := OptionButton.new(); o.add_theme_font_size_override("font_size", 24)
-	o.custom_minimum_size = Vector2(320, 56)
+	o.custom_minimum_size = Vector2(320, 56); o.fit_to_longest_item = false; o.clip_text = true    # uzun seçenek sayfayı genişletmesin
 	for x in liste: o.add_item(str(x))
 	o.select(maxi(secili, 0)); o.item_selected.connect(f); h.add_child(o)
 	return h

@@ -267,6 +267,62 @@ func _ana_sayfa():
 			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama]]:
 		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
 
+# ── Sahada sürükle-bırak kadro ve diziliş ──
+func _dizilis_sayfasi():
+	_temizle(); _baslik("Diziliş ve ilk 11")
+	var k: Array = Kadro.kullanici()
+	var dz := str(Ayar.profil.get("dizilis", "4-4-2"))
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 8); icerik.add_child(ust)
+	for d in Dizilis.LISTE.keys():
+		var b := Tema.dugme(d, func(): Ayar.profil["dizilis"] = d; Ayar.kaydet(); _dizilis_sayfasi(), d == dz, 20)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(b)
+	# rakibe göre öneri
+	var takim: String = Ayar.profil.takim
+	var sm := Lig.siradaki(takim) if takim != "" else {}
+	var oneri := dz
+	var oneri_yazi := ""
+	if not sm.is_empty():
+		var rakip: String = sm.dep if sm.ev == takim else sm.ev
+		var fark := Kariyer.guc(rakip) - Kariyer.guc(takim)
+		oneri = "5-3-2" if fark > 6 else ("4-2-3-1" if fark > 2 else ("4-3-3" if fark < -4 else "4-4-2"))
+		oneri_yazi = "Sıradaki rakip %s (%s): önerilen diziliş %s." % [rakip, "senden güçlü" if fark > 2 else ("senden zayıf" if fark < -4 else "denk"), oneri]
+	var oh := HBoxContainer.new(); oh.add_theme_constant_override("separation", 10); icerik.add_child(oh)
+	var ol := Tema.etiket(oneri_yazi if oneri_yazi != "" else "Oyuncuyu sürükleyip başka bir oyuncunun üstüne bırak (ya da sırayla iki oyuncuya dokun): yerleri değişir.", 19, Tema.SOLUK, true)
+	ol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; oh.add_child(ol)
+	var ob := Tema.dugme("Önerilen 11'i diz (%s)" % oneri, func():
+		Ayar.profil["dizilis"] = oneri
+		var sira := KadroSaha.en_iyi_sira(k, oneri)
+		var yeni := []
+		for i in sira: yeni.append(k[i])
+		Ayar.profil.kadro = yeni; Ayar.kaydet(); _dizilis_sayfasi(), true, 20)
+	ob.custom_minimum_size = Vector2(300, 52); oh.add_child(ob)
+	var ks := KadroSaha.new(); icerik.add_child(ks); ks.kur(k, dz)
+	ks.degisti.connect(func(i, j):
+		var x = k[i]; k[i] = k[j]; k[j] = x
+		Ayar.profil.kadro = k; Ayar.kaydet(); _dizilis_sayfasi())
+	# kaptan ve duran top uzmanları
+	var gk := _kart()
+	var adlar := []; var nolar := []
+	for o in k.slice(0, 11): adlar.append("%d %s %s" % [o.no, o.ad, o.soyad]); nolar.append(int(o.no))
+	var kpt := 0
+	for i in mini(11, k.size()): if k[i].get("kaptan", false): kpt = i
+	var gh := GridContainer.new(); gh.columns = 2; gh.add_theme_constant_override("h_separation", 16); gk.add_child(gh)
+	var kc := Tema.secenek("Kaptan", adlar, kpt, func(i):
+		for o in k: o["kaptan"] = false
+		k[i]["kaptan"] = true; Ayar.profil.kadro = k; Ayar.kaydet(); _dizilis_sayfasi())
+	kc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gh.add_child(kc)
+	var uz: Dictionary = Ayar.profil.get("uzman", {})
+	for x in [["penalti", "Penaltıcı", ["penalti"]], ["serbest_sag", "Frikikçi", ["serbest_sag", "serbest_sol"]], ["korner_sag", "Kornerci", ["korner_sag", "korner_sol"]]]:
+		var sec_i := nolar.find(int(uz.get(x[0], -1)))
+		var sc := Tema.secenek(x[1], ["Otomatik"] + adlar, sec_i + 1, func(i):
+			for anahtar in x[2]: uz[anahtar] = -1 if i == 0 else nolar[i - 1]
+			Ayar.profil["uzman"] = uz; Ayar.kaydet())
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gh.add_child(sc)
+	for h in gh.get_children():                            # dar sayfa: etiket ve seçim kutusu küçültülür
+		(h.get_child(0) as Control).custom_minimum_size.x = 120
+		(h.get_child(1) as Control).custom_minimum_size.x = 230
+	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
+
 # ── Altyapı akademisi ve gözlemci ──
 func _akademi_sayfasi():
 	_temizle(); _baslik("Altyapı akademisi")
@@ -1287,7 +1343,8 @@ func _takim():
 	for d in [["kalkan", "Takımım", "Ad, arma, renkler", Tema.VURGU2, _takim_kur], ["transfer", "Transfer", "Günlük piyasa", Color(0.75, 0.45, 1.0), _transfer], ["forma", "Forma", "Renkleri düzenle", Tema.KIRMIZI, _forma_duzenle],
 			["top", "Duran top", "Uzmanlar", Tema.MAVI, _uzmanlar], ["sponsor", "Sponsor", "Teklifler", Tema.VURGU, _sponsorlar], ["ev", "Stadyum", "Tesisler · %d. seviye" % Tesis.seviye(), Tema.YESIL, _stadyum_sayfasi],
 			["kupa", "Kariyer", "Hedef · güven · teklifler", Tema.VURGU, _kariyer_sayfasi],
-			["siralama", "Akademi", "Gençler · gözlemci", Color(0.3, 0.85, 0.95), _akademi_sayfasi]]:
+			["siralama", "Akademi", "Gençler · gözlemci", Color(0.3, 0.85, 0.95), _akademi_sayfasi],
+			["koni", "Diziliş", "Sahada sürükle-bırak", Tema.YESIL, _dizilis_sayfasi]]:
 		_kutucuk(g, d[0], d[3], d[1], d[2], d[4]).custom_minimum_size = Vector2(0, 116)
 	_teklif_uret()
 	var tek: Array = Ayar.profil.get("teklifler", [])

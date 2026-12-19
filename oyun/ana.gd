@@ -38,6 +38,8 @@ var hava_turu := "gunesli"      # gunesli · bulutlu · yagmur · kar
 var _tribun_patlama := 0.0
 
 func _ready():
+	var dz0 := str(Ayar.profil.get("dizilis", "4-4-2"))        # menüdeki Diziliş sayfasında seçilen
+	if Dizilis.LISTE.has(dz0): dizilis_adi = dz0; DIZILIS = Dizilis.LISTE[dz0]
 	var arg := OS.get_cmdline_user_args()
 	test_modu = not arg.has("--oyna") and (arg.size() > 0 or get_tree().current_scene != self)
 	# menüden gelen maç parametreleri
