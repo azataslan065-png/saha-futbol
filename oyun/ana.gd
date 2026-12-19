@@ -224,7 +224,12 @@ func ag_bitti():
 
 func _mac_bitti():
 	YarimMac.sil()
-	await get_tree().create_timer(9.5 if toren and toren.asama == "son" else 2.5).timeout
+	if toren and toren.asama == "son" and toren.final_toreni:       # kupa finali: ödül töreni bitene (ya da ATLA) kadar
+		var n := 0.0
+		while toren._son_asama != "bitti" and n < 70.0:
+			await get_tree().process_frame; n += get_process_delta_time()
+	else:
+		await get_tree().create_timer(9.5 if toren and toren.asama == "son" else 2.5).timeout
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
@@ -383,7 +388,10 @@ func _kamera(dt: float):
 	var ay := -1.0 if ag_ayna else 1.0
 	var yer: Vector3; var bak: Vector3; var fov := 31.0; var yumusak := 0.45
 	var d: Dictionary = mac.duran if mac and mac.durum == "duran" else {}
-	if d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
+	if mac and (not mac._ps.is_empty() or mac.durum == "penalti_ara"):
+		# penaltı atışları: sabit yayın açısı — atıcının arkasından, hafif yandan kaleye
+		yer = Vector3(Ayar.SAHA_X - 25.0, 4.2, 5.5); bak = Vector3(Ayar.SAHA_X - 2.0, 1.1, 0.0); fov = 38.0; yumusak = 0.5
+	elif d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
 		# duran top: topun arkasından, kaleye doğru (yumuşak geçiş)
 		var kale: Vector3 = mac._kale(d.takim)
 		var yon := kale - top_p; yon.y = 0; yon = yon.normalized()

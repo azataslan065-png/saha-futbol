@@ -138,6 +138,7 @@ func atla():
 		"tunel", "dizilis", "selam", "yazi_tura", "dagil": _maca_basla()
 		"devre_git": _devre_menu()
 		"devre_don": _ikinci_yariya_basla()
+		"son": if final_toreni: _son_asama = "bitti"; _atla.visible = false
 
 func _maca_basla():
 	if _para_t < 0.0 and asama in ["tunel", "dizilis", "selam", "yazi_tura"]:     # atlandı: yazı tura yine yapılmış sayılır
@@ -196,6 +197,10 @@ func mac_sonu():
 	_baslat("son")
 	kamera_kontrol = true
 	var fark: int = m.skor[1] - m.skor[-1]
+	if fark == 0 and m.penalti.size() == 2: fark = signi(m.penalti[0] - m.penalti[1])   # penaltılarla belirlenen kazanan
+	final_toreni = bool(Ayar.mac.get("final", false)) and fark != 0
+	_kazanan_t = signi(fark)
+	if final_toreni: _atla.visible = true
 	for tt in [1, -1]:
 		var s: int = signi(fark) * tt
 		for o in m.takim[tt].filter(func(o): return m._oyunda(o)):
@@ -210,6 +215,8 @@ func mac_sonu():
 	_son_asama = "tepki"
 
 var _son_asama := ""
+var final_toreni := false
+var _kazanan_t := 0
 func _tebrik_baslat():
 	_son_asama = "tebrik"; _yollar.clear()
 	var ev: Array = m.takim[1].filter(func(o): return m._oyunda(o))
@@ -348,7 +355,12 @@ func adim(dt: float):
 				"tebrik":
 					for k in _yollar:                    # buluşanlar el sıkışır / konuşur
 						if k.eylem_suresi <= 0.0 and (_yollar[k].n as Array).is_empty(): k.poz("konus")
-					if hepsi_vardi and t > 5.5 or t > 9.0: _cikis_baslat()
+					if hepsi_vardi and t > 5.5 or t > 9.0:
+						if final_toreni: _odul_baslat()
+						else: _cikis_baslat()
+				"odul":
+					_odul_adim(dt)
+					return
 				"cikis":
 					for k in _kisiler: k.visible = k.position.z < ICERI - 0.3
 			var odak := _odak_kisi.position if _odak_kisi else Vector3.ZERO
@@ -364,6 +376,127 @@ func adim(dt: float):
 			else:
 				var a := t * 0.18 + 0.6
 				_kamera_hedef(odak + Vector3(sin(a) * 7.0, 2.4, cos(a) * 7.0), odak + Vector3(0, 1.2, 0), 44.0, dt)
+
+# ═════════════ kupa finali ödül töreni ═════════════
+# Sahne ana tribün önünde kurulur. Önce ikinci olan takım tek sıra sahneden geçip madalyasını alır, sonra şampiyon
+# takım; en son kaptan kupayı teslim alır, takımın önünde kupayı kaldırır, konfeti ve kutlama. ATLA töreni geçer.
+const SAHNE := Vector3(0, 0, 30.0)
+var _sahne: Node3D
+var _kupa: Node3D
+var _yetkili: Futbolcu
+var _odul := {}
+func _odul_baslat():
+	_son_asama = "odul"; _yollar.clear(); t = 0.0
+	_sahne_kur()
+	var kaybeden: Array = m.takim[-_kazanan_t].filter(func(o): return m._oyunda(o))
+	var kazanan: Array = m.takim[_kazanan_t].filter(func(o): return m._oyunda(o))
+	var kp := _kaptan_bul(_kazanan_t)
+	kazanan.erase(kp); kazanan.append(kp)                  # kaptan en sonda
+	_odul = {"sira": kaybeden + kazanan, "i": 0, "bekle": 0.0, "kaptan": kp, "kazanan": kazanan, "kaybeden": kaybeden, "asama": "madalya"}
+	for k in _kisiler: k.poz_bitir(); k.visible = true
+	# herkes sahnenin solunda sıraya girer (önce kaybeden, sonra kazanan)
+	for i in _odul.sira.size():
+		var o: Futbolcu = _odul.sira[i]
+		_yol(o, [SAHNE + Vector3(-9.5 - (i / 11) * 1.2, 0, -1.0 - (i % 11) * 0.75)], randf_range(0.0, 1.0), 3.5, Vector3.RIGHT)
+	if ana.hakemler:
+		for h in ana.hakemler.hepsi: _yol(h, [SAHNE + Vector3(10.5 + ana.hakemler.hepsi.find(h) * 0.9, 0, -3.0)], 0.2, 2.5, Vector3.BACK)
+
+func _sahne_kur():
+	_sahne = Node3D.new(); ana.add_child(_sahne)
+	var plat := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(16, 0.5, 3.2); plat.mesh = bm
+	plat.position = SAHNE + Vector3(0, 0.25, 0)
+	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.06, 0.08, 0.14); plat.material_override = pm
+	_sahne.add_child(plat)
+	var arka := MeshInstance3D.new(); var am := BoxMesh.new(); am.size = Vector3(16, 3.2, 0.2); arka.mesh = am
+	arka.position = SAHNE + Vector3(0, 2.1, 1.7)
+	var arm := StandardMaterial3D.new(); arm.albedo_color = Color(0.035, 0.055, 0.12); arka.material_override = arm
+	_sahne.add_child(arka)
+	var yazi := Label3D.new(); yazi.text = "SAHA KUPASI · SEZON %d" % Lig.sezon(); yazi.font_size = 140; yazi.pixel_size = 0.006
+	yazi.modulate = Color(1.0, 0.78, 0.16); yazi.position = SAHNE + Vector3(0, 2.9, 1.55); yazi.rotation.y = PI
+	yazi.font = Tema.yazi("Bold"); _sahne.add_child(yazi)
+	var sp := Label3D.new(); sp.text = "ŞAMPİYON · " + ana.takim_adi(_kazanan_t).to_upper(); sp.font_size = 110; sp.pixel_size = 0.006
+	sp.modulate = Color.WHITE; sp.position = SAHNE + Vector3(0, 1.75, 1.55); sp.rotation.y = PI; sp.font = Tema.yazi("Bold"); _sahne.add_child(sp)
+	# kupa kürsüde, yetkili yanında
+	_kupa = _kupa_modeli(); _kupa.position = SAHNE + Vector3(0.9, 1.45, 0.4); _sahne.add_child(_kupa)
+	var kursu := MeshInstance3D.new(); var km := CylinderMesh.new(); km.top_radius = 0.28; km.bottom_radius = 0.32; km.height = 0.95
+	kursu.mesh = km; kursu.position = SAHNE + Vector3(0.9, 0.98, 0.4); kursu.material_override = arm; _sahne.add_child(kursu)
+	_yetkili = Futbolcu.new(); ana.add_child(_yetkili); _yetkili.kur()
+	_yetkili.forma(Color(0.12, 0.13, 0.16), Color(0.85, 0.85, 0.88), Color(0.12, 0.13, 0.16), Color(0.1, 0.1, 0.1))
+	_yetkili.bilgi = {"ad": "Federasyon", "soyad": "Başkanı"}; _yetkili.gorunum_uygula()
+	_yetkili.position = SAHNE + Vector3(0, 0.5, 0.5); _yetkili.rotation.y = PI
+
+static func _kupa_modeli() -> Node3D:
+	var n := Node3D.new()
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(1.0, 0.8, 0.3); mt.metallic = 1.0; mt.roughness = 0.22
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profil := [[0.0, 0.0], [0.13, 0.0], [0.13, 0.05], [0.09, 0.07], [0.05, 0.1], [0.035, 0.22], [0.05, 0.27], [0.12, 0.33], [0.17, 0.43], [0.19, 0.55], [0.2, 0.62], [0.185, 0.63]]
+	var dilim := 28
+	for i in profil.size() - 1:
+		for j in dilim:
+			var a0 := TAU * j / dilim; var a1 := TAU * (j + 1) / dilim
+			var p := [Vector3(cos(a0) * profil[i][0], profil[i][1], sin(a0) * profil[i][0]), Vector3(cos(a1) * profil[i][0], profil[i][1], sin(a1) * profil[i][0]),
+				Vector3(cos(a1) * profil[i + 1][0], profil[i + 1][1], sin(a1) * profil[i + 1][0]), Vector3(cos(a0) * profil[i + 1][0], profil[i + 1][1], sin(a0) * profil[i + 1][0])]
+			for q in [p[0], p[2], p[1], p[0], p[3], p[2]]: st.add_vertex(q)
+	st.generate_normals()
+	var g := MeshInstance3D.new(); g.mesh = st.commit(); g.material_override = mt; n.add_child(g)
+	for s in [-1.0, 1.0]:                             # kulplar
+		var k := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.07; tm.outer_radius = 0.095
+		k.mesh = tm; k.material_override = mt; k.position = Vector3(s * 0.2, 0.48, 0); k.rotation = Vector3(PI / 2, 0, 0); n.add_child(k)
+	return n
+
+func _odul_adim(dt: float):
+	var hepsi := _yollari_yurut(dt)
+	t += dt
+	for k in _kisiler + [_yetkili]:                    # sahnenin üstündekiler sahne yüksekliğinde
+		if k and is_instance_valid(k):
+			var u: Vector3 = k.position - SAHNE
+			k.position.y = 0.5 if absf(u.x) < 8.0 and absf(u.z) < 1.6 else 0.0
+	var o: Dictionary = _odul
+	_kamera_hedef(SAHNE + Vector3(-1.5, 2.6, -9.5), SAHNE + Vector3(0, 1.3, 0), 46.0, dt)
+	match o.asama:
+		"madalya":
+			if t < 8.0 and not hepsi: return
+			o.bekle -= dt
+			if o.bekle > 0.0: return
+			if o.i >= o.sira.size(): o.asama = "kutlama"; t = 0.0; _kupa_ver(); return
+			var k: Futbolcu = o.sira[o.i]
+			var son_yer := SAHNE + Vector3(-7.0 + (o.i % 11) * 1.2, 0, -2.2 - (0.0 if o.i < o.kaybeden.size() else 1.4))
+			if k == o.kaptan: son_yer = SAHNE + Vector3(-0.6, 0.5, -0.1)
+			# sahneye çık, yetkilinin önünde dur (madalya), sahnenin öbür ucundan in, yerine geç
+			_yol(k, [SAHNE + Vector3(-7.8, 0.5, -0.2), SAHNE + Vector3(-0.6, 0.5, -0.2), SAHNE + Vector3(7.8, 0.5, -0.2), son_yer], 0.0, 2.4, Vector3.BACK if k == o.kaptan else Vector3.FORWARD)
+			if _yetkili and is_instance_valid(_yetkili): _yetkili.eylem("konus", 1.0)
+			o.i += 1; o.bekle = 1.5
+		"kutlama":
+			if t > 1.2 and not o.has("kalkti"):
+				o["kalkti"] = true
+				var kp: Futbolcu = o.kaptan
+				kp.eylem("sevinc_1", 1.0); _konfeti()
+				ana._tribun_patlama = 1.0
+				for k in o.kazanan: if k != kp: k.eylem(["zipla", "sevinc_2", "alkis"][randi() % 3], 1.0)
+				for k in o.kaybeden: k.poz("alkis")
+			if o.has("kalkti") and _kupa and o.kaptan:
+				_kupa.global_position = o.kaptan.global_position + Vector3(0, 2.15 + sin(t * 6.0) * 0.06, 0) + o.kaptan.global_transform.basis.z * 0.12
+				_kupa.scale = Vector3.ONE * 1.5
+			if t > 12.0: _son_asama = "bitti"; _atla.visible = false
+
+func _kupa_ver():
+	var kp: Futbolcu = _odul.kaptan
+	if kp: _yol(kp, [SAHNE + Vector3(0, 0.5, -0.8)], 0.0, 2.0, Vector3.BACK)
+	for i in _odul.kazanan.size():                    # şampiyonlar sahneye, kaptanın arkasında
+		var k: Futbolcu = _odul.kazanan[i]
+		if k == kp: continue
+		_yol(k, [SAHNE + Vector3(-5.0 + (i % 6) * 2.0, 0.5, 0.2 + (i / 6) * 0.9)], randf_range(0.0, 0.8), 2.5, Vector3.FORWARD)
+
+func _konfeti():
+	var p := CPUParticles3D.new(); p.amount = 400; p.lifetime = 4.0; p.one_shot = true; p.explosiveness = 0.85
+	p.position = SAHNE + Vector3(0, 6.0, -1.0); p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(9, 0.5, 2)
+	p.direction = Vector3(0, -1, 0); p.spread = 35.0; p.initial_velocity_min = 1.0; p.initial_velocity_max = 3.0; p.gravity = Vector3(0, -2.2, 0)
+	var qm := QuadMesh.new(); qm.size = Vector2(0.06, 0.04); p.mesh = qm
+	var mt := StandardMaterial3D.new(); mt.vertex_color_use_as_albedo = true; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.material = mt
+	var gr := Gradient.new(); gr.set_color(0, Color(1.0, 0.78, 0.16)); gr.set_color(1, Color.WHITE); p.color_initial_ramp = gr
+	p.angular_velocity_min = -300; p.angular_velocity_max = 300
+	ana.add_child(p); p.emitting = true
 
 # ═════════════ yazı tura ═════════════
 var _kaptan := {}

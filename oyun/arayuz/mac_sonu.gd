@@ -28,6 +28,7 @@ func goster(a: Node3D):
 	sk.add_child(Simge.Arma.yeni({"forma": ana.takim_rengi(1), "sort": Color.WHITE, "kisa": ana.kisa_ad(1)}, 64))
 	sk.add_child(Tema.etiket(ev_ad, 34, Tema.YAZI, false, "Bold"))
 	sk.add_child(Tema.etiket("%d  –  %d" % [m.skor[1], m.skor[-1]], 64, Tema.VURGU, false, "Bold"))
+	if m.penalti.size() == 2: sk.add_child(Tema.etiket("pen. %d – %d" % [m.penalti[0], m.penalti[1]], 26, Tema.YAZI))
 	sk.add_child(Tema.etiket(dep_ad, 34, Tema.YAZI, false, "Bold"))
 	sk.add_child(Simge.Arma.yeni({"forma": ana.takim_rengi(-1), "sort": Color.WHITE, "kisa": ana.kisa_ad(-1)}, 64))
 	v.add_child(sk)
@@ -88,6 +89,7 @@ func goster(a: Node3D):
 	var pf: Array = ana.performans()
 	if not pf.is_empty(): v.add_child(Tema.etiket("Performans: ortalama %d FPS · en kötü %%1 dilimde %d FPS" % [roundi(pf[0]), roundi(pf[1])], 18, Tema.SOLUK))
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
+	if Ayar.mac.get("tur", "") == "kupa": _kupa_isle(m)
 	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
@@ -96,7 +98,7 @@ func goster(a: Node3D):
 	# düğmeler
 	var d := HBoxContainer.new(); d.add_theme_constant_override("separation", 12); v.add_child(d)
 	var ikinci: Array = ["Tekrar oyna", func(): get_tree().paused = false; get_tree().reload_current_scene(), false] if ana.ag == null else ["Arkadaş menüsü", func(): ana.ust_menu(), false]
-	var diger := Lig.diger_maclar(str(Ayar.profil.get("takim", ""))) if Ayar.mac.get("tur", "") == "lig" else []
+	var diger := (Lig.diger_maclar(str(Ayar.profil.get("takim", ""))) + Kupa.diger_maclar(str(Ayar.profil.get("takim", "")))) if Ayar.mac.get("tur", "") in ["lig", "kupa"] else []
 	if ana.izleme() or not diger.is_empty():           # lig: haftanın diğer maçları (izle / simüle et) Lig sekmesinde
 		ikinci = ["Diğer maçlar (%d)" % diger.size() if not diger.is_empty() else "Lige dön", func(): Ayar.mac["donus_sekmesi"] = "lig"; ana.ust_menu(), not diger.is_empty()]
 	for b in [["Golleri izle", _golleri_izle, false], ikinci,
@@ -158,6 +160,16 @@ func _turnuva_isle(v: VBoxContainer, m: Mac):
 	var l := Tema.etiket("Turnuva sonucu kaydediliyor…", 22, Tema.VURGU); v.add_child(l)
 	var n: String = await Turnuva.sonuc_yaz(str(Ayar.mac.turnuva), str(Ayar.mac.get("eslesme", "")), str(Ayar.mac.get("ev_ad", "")), str(Ayar.mac.get("dep_ad", "")), m.skor[1], m.skor[-1])
 	if is_instance_valid(l): l.text = n if n != "" else "Turnuva sonucu zaten kayıtlı."
+
+# Saha Kupası sonucu (uzatma dahil skor + penaltılar)
+func _kupa_isle(m: Mac):
+	var id: String = Ayar.mac.get("kupa_id", "")
+	if id == "": return
+	var ev_biz: bool = Ayar.mac.get("ev_sahibi", true) or ana.izleme()
+	var skor := [m.skor[1], m.skor[-1]] if ev_biz else [m.skor[-1], m.skor[1]]
+	var pen := m.penalti.duplicate()
+	if pen.size() == 2 and not ev_biz: pen = [pen[1], pen[0]]
+	Kupa.sonuc_yaz(id, skor, pen)
 
 func _lig_isle(m: Mac):
 	var id: String = Ayar.mac.get("fikstur_id", "")

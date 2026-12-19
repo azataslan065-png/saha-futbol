@@ -18,7 +18,9 @@ var surucu: Futbolcu = null
 var skor := {1: 0, -1: 0}
 var sure := 0.0                      # oyun süresi (sn), devre içinde
 var devre := 1
-var uzatma := {1: 0, 2: 0}           # dakika
+var uzatma := {1: 0, 2: 0, 3: 0, 4: 0}   # dakika (3–4: kupa uzatma devreleri)
+var kupa := false                     # kupa maçı: beraberlikte uzatma (2×15) ve penaltılar
+var penalti := []                     # penaltı atışları sonucu [ev, dep] (varsa)
 var _olu_sure := 0.0                 # topun oyun dışı kaldığı süre (uzatma hesabı)
 var durum := "baslama"               # baslama · oyun · gol · duran · devre_arasi · bitti
 var durum_sure := 1.5
@@ -73,6 +75,7 @@ func _anlat(tur: String, o = null, veri := {}):
 
 func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 	ana = a; takim[1] = ev; takim[-1] = dep; top = t
+	kupa = str(Ayar.mac.get("tur", "")) == "kupa"
 	for tt in [1, -1]:
 		for k in ["pas", "pas_isabet", "sut", "isabetli", "kurtaris", "gol", "faul", "sari", "kirmizi", "ofsayt", "korner", "hakimiyet"]:
 			ist[tt][k] = 0
@@ -114,7 +117,9 @@ func _takim(o) -> int: return o.get_meta("takim")
 func _kaleci(o) -> bool: return takim[_takim(o)][0] == o
 func _oyunda(o) -> bool: return o.get_meta("oyunda")
 var ters := false                    # taraflar ters başlar
-func hy(t: int) -> int: return t * (1 if (devre == 1) != ters else -1)       # takımın hücum yönü (x işareti)
+func hy(t: int) -> int: return t * (1 if (devre % 2 == 1) != ters else -1)   # takımın hücum yönü (x işareti); uzatmanın 1. yarısı 1. devre yönünde
+static func devre_tabani(d: int) -> int: return [0, 0, 45, 90, 105][clampi(d, 0, 4)]
+static func devre_limiti(d: int) -> int: return [45, 45, 90, 105, 120][clampi(d, 0, 4)]
 func _kale(t: int) -> Vector3: return Vector3(hy(t) * Ayar.SAHA_X, 0, 0)      # t'nin hücum ettiği kale
 func _kendi_kale(t: int) -> Vector3: return Vector3(-hy(t) * Ayar.SAHA_X, 0, 0)
 func _aktif(t: int) -> Array: return takim[t].filter(func(o): return _oyunda(o))
@@ -122,7 +127,7 @@ func _dizilis(t: int) -> Array: return ana.DIZILIS if t == 1 else ana.DIZILIS_DE
 var agirlik := {1: 0.0, -1: 0.0}     # takım ağırlığı: -1 savunma · 0 dengeli · +1 hücum
 var baski := {1: 1.0, -1: 1.0}       # başlangıç baskısı: 0,6 düşük · 1 orta · 1,4 yüksek
 var degisiklik := {1: 0, -1: 0}
-func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + (1 if devre == 1 else 46)
+func dakika() -> int: return int(sure / SURE_DAKIKA_SN) + devre_tabani(devre) + 1
 
 func _yaz(y: String, s := 1.6):
 	if ana.dokunmatik: ana.dokunmatik.bilgi(y, s, false)          # olay yazısı ekranda gösterilmez
@@ -167,6 +172,13 @@ func adim(dt: float, giris):
 			else:
 				durum_sure -= dt
 				if durum_sure <= 0.0: baslama_vurusu(-_gol_atan)
+		"uzatma_arasi":                                     # sahada kısa ara (oyuncular yerinde), sonra uzatmanın ilk yarısı
+			durum_sure -= dt; _olu_sure += dt
+			if durum_sure <= 0.0:
+				devre = 3; sure = 0.0; _olu_sure = 0.0
+				baslama_vurusu(ilk_santra)
+		"penalti_ara":
+			_ps_ara(dt)
 		"devre_arasi":
 			if not (ana.get("toren") and ana.toren.calisiyor()): durum_sure -= dt   # soyunma odasına gidiş / dönüş sürerken bekler
 			if durum_sure <= 0.0:
@@ -176,7 +188,8 @@ func adim(dt: float, giris):
 			_olu_sure += dt
 			_duran_top(dt, giris)
 		"oyun":
-			if not antrenman:
+			if not _ps.is_empty(): _ps_ucus(dt)
+			elif not antrenman:
 				sure += dt
 				_sure_kontrol()
 		"bitti":
@@ -213,22 +226,24 @@ func adim(dt: float, giris):
 			var th := top.position - kontrol.position; th.y = 0
 			giris.kafa = (top.position.y > 0.9 or top.tahmin(0.35).y > 0.9) and th.length() < 9.0
 		var dk := dakika()
-		var limit := 45 if devre == 1 else 90
+		var limit := devre_limiti(devre)
 		var uz: int = uzatma[devre]
 		var sure_y := ("%d'" % mini(dk, limit)) + (" +%d" % uz if dk > limit and uz > 0 else "")
 		giris.skor_yazi = "%s  %d - %d  %s   %s" % [ana.kisa_ad(1), skor[1], skor[-1], ana.kisa_ad(-1), sure_y]
 		var dakf: float = sure / SURE_DAKIKA_SN
-		var dk_t: int = int(dakf) + (0 if devre == 1 else 45)
+		var dk_t: int = int(dakf) + devre_tabani(devre)
 		var top_h: float = maxf(1.0, ist[1].get("hakimiyet", 0) + ist[-1].get("hakimiyet", 0))
 		var son := ""; var son_tur := ""
+		if not _ps.is_empty(): son = "Penaltılar  %d - %d" % [_ps.gol[1], _ps.gol[-1]]; son_tur = "gol"
 		for i in range(olaylar.size() - 1, maxi(-1, olaylar.size() - 8), -1):
 			var ol: Array = olaylar[i]
+			if son != "": break
 			if ol[1] in ["gol", "sari", "kirmizi", "ikinci_sari", "gol_iptal"]:
 				son = "%s%d'  %s  (%s)" % ["VAR: GOL İPTAL · " if ol[1] == "gol_iptal" else "", ol[0], ol[3], ana.kisa_ad(ol[2])]
 				son_tur = "kirmizi" if ol[1] == "ikinci_sari" else ol[1]; break
 		giris.skorbord = {"ev": ana.kisa_ad(1), "dep": ana.kisa_ad(-1), "ev_renk": ana.takim_rengi(1), "dep_renk": ana.takim_rengi(-1),
 			"skor": [skor[1], skor[-1]], "dk": mini(dk_t, limit + uz), "sn": int(fmod(dakf, 1.0) * 60.0),
-			"devre_yazi": "1. YARI" if devre == 1 else "2. YARI", "uzatma": uz if dk > limit else 0,
+			"devre_yazi": ["", "1. YARI", "2. YARI", "UZATMA 1", "UZATMA 2"][clampi(devre, 0, 4)] if _ps.is_empty() else "PENALTILAR", "uzatma": uz if dk > limit else 0,
 			"kirmizi": [_kirmizi_say(1), _kirmizi_say(-1)], "son_olay": son, "son_tur": son_tur, "hakimiyet": ist[1].get("hakimiyet", 0) / top_h}
 		giris.kare_bitti()
 	if uzak_giris:
@@ -242,15 +257,26 @@ func _kirmizi_say(t: int) -> int:
 
 func _sure_kontrol():
 	var dk := dakika()
-	var limit := 45 if devre == 1 else 90
-	if dk == limit - 1 and uzatma[devre] == 0:
+	var limit := devre_limiti(devre)
+	if dk == limit - 1 and uzatma[devre] == 0 and devre <= 2:
 		# hakem devreye ayrı uzatma verir: topun oyun dışı kaldığı sürenin bir kısmı, 1–6 dk
 		uzatma[devre] = clampi(int(round(_olu_sure / SURE_DAKIKA_SN * 0.35)), 1, 6)
 		_yaz("UZATMA +%d" % uzatma[devre], 2.0); _anlat("uzatma", null, {"dk": uzatma[devre]})
+	if devre >= 3 and dk >= limit:                    # uzatma devreleri (uzatma süresi eklenmez)
+		if devre == 3:
+			_olay("uzatma_devre", null, {}); Ses.cal("duduk_devre", 0.8)
+			devre = 4; sure = 0.0; baslama_vurusu(-ilk_santra)
+		elif skor[1] == skor[-1]: penalti_atislari_baslat()
+		else:
+			durum = "bitti"; surucu = null; _olay("mac_sonu", null, {})
+		return
 	if dk >= limit + uzatma[devre] and uzatma[devre] > 0:
 		if devre == 1:
 			durum = "devre_arasi"; durum_sure = 3.0; surucu = null
 			_yaz("DEVRE ARASI", 3.0); _olay("devre_arasi", null, {})
+		elif kupa and skor[1] == skor[-1]:              # kupa: beraberlik → kısa ara, uzatma
+			_olay("uzatma_basla", null, {}); Ses.cal("duduk_devre", 0.8)
+			durum = "uzatma_arasi"; durum_sure = 4.0; surucu = null
 		else:
 			durum = "bitti"; surucu = null
 			_yaz("MAÇ SONU", 99.0); _olay("mac_sonu", null, {})
@@ -290,6 +316,8 @@ func _kullanici(dt: float, g):
 			if g.birak.has("pas"): kl.eylem("kl_firlat", 1.2); _pas(kl, ky, "yer")
 			else: kl.eylem("kl_vole", 1.2); _pas(kl, ky, "hava")
 		return
+	if durum in ["uzatma_arasi", "penalti_ara"] or (not _ps.is_empty() and durum == "oyun"):
+		kontrol.sur(Vector3.ZERO, dt); return
 	if durum == "gol" and not _gol.is_empty():
 		if _gol.asama == "don" and (g.birak.has("pas") or g.birak.has("sut") or g.birak.has("orta")): _gol.t = 99.0   # dönüşü hızlandır
 		return
@@ -443,6 +471,7 @@ func _sahiplik(dt: float):
 		var th := Vector2(top.hiz.x, top.hiz.z).length()
 		for o in _aktif(1) + _aktif(-1):
 			if o.eylem_suresi > 0.15 and not _kaleci(o): continue
+			if _kaleci(o) and float(o.get_meta("kacir_t", -1.0)) > _oyun_t: continue    # kurtarış zarı tutmadı: bu şuta yetişemez
 			var d := Vector2(top.position.x - o.position.x, top.position.z - o.position.z).length()
 			var rakip: bool = _pas_yolda and _son_dokunan != null and _takim(o) != _takim(_son_dokunan) and not _kaleci(o)
 			var yaricap := em
@@ -930,7 +959,10 @@ func _kurallar():
 			surucu = null
 			ana.antrenman.top_cikti(gol)
 		return
+	if not _ps.is_empty() and absf(p.z) > Ayar.SAHA_Z + Top.R: _ps_sonuc(false); return    # penaltı auta gitti
 	if absf(p.x) > Ayar.SAHA_X + Top.R:
+		if not _ps.is_empty():                           # penaltı atışı: kaleye girdi mi
+			_ps_sonuc(absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK); return
 		if absf(p.z) < Ayar.KALE_YARI and p.y < Ayar.KALE_YUK and _tac_atan == null:     # taçtan doğrudan gol olmaz → aşağıda kale vuruşu / korner
 			_gol_atan = 1 if signf(p.x) == hy(1) else -1
 			# VAR: atak kaçırılmış bir ofsayttan geldiyse (son 12 sn) gol iptal
@@ -990,6 +1022,83 @@ func _duran_baslat(tur: String, t: int, nokta: Vector3):
 	if tur == "tac": top.position.z = signf(nokta.z) * (Ayar.SAHA_Z - 0.2)
 	_dizil(tur, t, nokta)
 	if tur != "baslama" and not antrenman: _hazirlik_kur(eski, top_eski, top_hiz)
+
+# ═════════════ penaltı atışları (IFAB) ═════════════
+# Hakem yazı tura ile kaleyi ve ilk atan takımı belirler; iki takım sırayla (ABAB) 5'er atış, biri yetişemeyecek duruma
+# düşünce biter; eşitse ani ölüm. Atanlar ve kaleciler dışında herkes orta yuvarlakta bekler. Kullanıcı kendi atışını
+# yapar (duran top penaltısı gibi), rakip atışlarında kalecisi yapay zekâ ile tepki verir.
+var _ps := {}
+func penalti_atislari_baslat():
+	surucu = null
+	var ilk := 1 if randf() < 0.5 else -1
+	_ps = {"sira": [ilk, -ilk], "atis": {1: [], -1: []}, "gol": {1: 0, -1: 0}, "no": 0, "ara_t": 2.5, "ucus_t": 0.0, "dizi": {1: 0, -1: 0}}
+	_olay("penalti_atislari", null, {})
+	durum = "penalti_ara"
+
+func _ps_ara(dt: float):
+	_olu_sure += dt
+	_ps.ara_t -= dt
+	for t in [1, -1]:
+		for o in _aktif(t): o.sur(Vector3.ZERO, dt)
+	if _ps.ara_t > 0.0: return
+	if _ps_bitti():
+		penalti = [_ps.gol[1], _ps.gol[-1]]
+		_ps = {}; durum = "bitti"; surucu = null
+		_olay("mac_sonu", null, {}); return
+	_ps_atis_kur()
+
+func _ps_bitti() -> bool:
+	var a: int = _ps.atis[1].size(); var b: int = _ps.atis[-1].size()
+	var ga: int = _ps.gol[1]; var gb: int = _ps.gol[-1]
+	if a <= 5 and b <= 5:
+		if ga + (5 - a) < gb or gb + (5 - b) < ga: return true          # yetişemez
+		return a == 5 and b == 5 and ga != gb
+	return a == b and ga != gb                                          # ani ölüm: eşit sayıda atış, fark var
+
+func _ps_atis_kur():
+	var t: int = _ps.sira[int(_ps.no) % 2]
+	_ps.no += 1
+	# atış kalesi hep +x tarafı: atan takımın hücum yönü +1 olacak şekilde
+	var tek := devre % 2 == 1
+	ters = (not tek) if t == 1 else tek
+	var adaylar: Array = _aktif(t).filter(func(o): return not _kaleci(o))
+	adaylar.sort_custom(func(x, y): return int(x.bilgi.get("sut", 60)) > int(y.bilgi.get("sut", 60)))
+	if adaylar.is_empty(): adaylar = _aktif(t)
+	var v: Futbolcu = adaylar[int(_ps.dizi[t]) % adaylar.size()]; _ps.dizi[t] += 1
+	var kl: Futbolcu = takim[-t][0]
+	_ps["kaleci"] = kl; _ps["atan"] = t; _ps.ucus_t = 0.0
+	var nokta := Vector3(Ayar.SAHA_X - 11.0, 0, 0)
+	var eski := {}
+	for tt in [1, -1]: for o in _aktif(tt): eski[o] = [o.position, o.rotation.y]
+	var top_eski := top.position
+	# hedef yerler: orta yuvarlakta iki sıra, atış kalecisi çizgide, diğer kaleci ceza sahası dışında
+	var sira := {1: 0, -1: 0}
+	for tt in [1, -1]:
+		for o in _aktif(tt):
+			if o == v: o.position = nokta + Vector3(-1.2, 0, 0.3); o.rotation.y = PI / 2; continue
+			if o == kl: o.position = Vector3(Ayar.SAHA_X - 0.3, 0, 0); o.rotation.y = -PI / 2; continue
+			if _kaleci(o): o.position = Vector3(Ayar.SAHA_X - 19.0, 0, 12.0); o.rotation.y = -PI / 2; continue
+			o.position = Vector3(-6.0 + sira[tt] * 1.2, 0, -1.2 if tt == 1 else 1.2); o.rotation.y = PI / 2; sira[tt] += 1
+	duran = {"tur": "penalti", "takim": t, "nokta": nokta, "vurucu": v, "sure": 0.0}
+	durum = "duran"; surucu = null; _ofsayt_aday = null
+	if t == 1 and not yapay_ev: kontrol = v
+	elif t == -1 and uzak_giris: kontrol_dep = v
+	top.position = Vector3(nokta.x, Top.R, nokta.z); top.vur(Vector3.ZERO)
+	_hazirlik_kur(eski, top_eski, Vector3.ZERO)
+
+func _ps_ucus(dt: float):
+	_ps.ucus_t += dt
+	var dur: bool = top.hiz.length() < 1.2 and float(_ps.ucus_t) > 1.0
+	if kaleci_elde or dur or _ps.ucus_t > 3.5 or top.position.x < Ayar.SAHA_X - 20.0: _ps_sonuc(false)
+
+func _ps_sonuc(gol: bool):
+	if OS.get_cmdline_user_args().has("--ps-iz"): print("PS sonuç gol=%s top=%s hız=%s uçuş=%.2f elde=%s" % [gol, top.position.snapped(Vector3.ONE * 0.1), top.hiz.snapped(Vector3.ONE * 0.1), _ps.ucus_t, kaleci_elde != null])
+	var t: int = _ps.atan
+	_ps.atis[t].append(gol)
+	if gol: _ps.gol[t] += 1; Ses.cal("ag", 0.8); ana._tribun_patlama = 1.0
+	_olay("penalti_atis", _ps.kaleci, {"gol": gol, "atan_takim": t})
+	kaleci_elde = null; surucu = null
+	durum = "penalti_ara"; _ps.ara_t = 2.2
 
 # ═════════════ duran top hazırlığı (gerçek maç akışı) ═════════════
 # Diziliş hesaplanır ama kimse ışınlanmaz: oyuncular yeni yerlerine yürür/koşar. Vurucu topun gittiği yere gider, topu
@@ -1187,7 +1296,9 @@ func _duran_top(dt: float, g):
 	var t: int = duran.takim
 	match duran.tur:
 		"penalti":
-			_duran_bitir(); _sut(v, randf_range(0.55, 0.9), Vector3(0, 0, randf_range(-1, 1)), "penalti")
+			# penaltıcı çoğunlukla köşeye vurur (%15 ortaya): önceden rastgele yön çoğu topu kalecinin üstüne gönderiyordu
+			var kose := (1.0 if randf() < 0.5 else -1.0) * randf_range(0.62, 0.95) if randf() > 0.15 else randf_range(-0.2, 0.2)
+			_duran_bitir(); _sut(v, randf_range(0.6, 0.92), Vector3(0, 0, kose), "penalti")
 		"korner":
 			_duran_bitir(); _pas(v, (_kale(t) - v.position).normalized(), "hava"); _ofsayt_aday = null
 		"serbest":
@@ -1262,6 +1373,14 @@ func _en_yakin(liste: Array, p: Vector3) -> Futbolcu:
 # yolu kapatır, tehlikeli bölgede iki oyuncu bloke yapar; diğerleri pas yollarını kapatır.
 func _yapay_zeka(dt: float):
 	if (durum == "duran" and duran.has("hz")) or (durum == "gol" and not _gol.is_empty()): return    # oyuncuları akış yürütür
+	if durum in ["uzatma_arasi", "penalti_ara"] or not _ps.is_empty():        # ara / penaltılar: yalnız atış kalecisi tepki verir
+		for t in [1, -1]:
+			for o in takim[t]:
+				if not _oyunda(o) or o == kontrol: continue
+				if not _ps.is_empty() and o == _ps.get("kaleci") and durum == "oyun" and _bekleyen_vurus.is_empty() and top.hiz.length() > 3.0: _kaleci_ai(o, t, dt)   # vuruştan önce çizgide bekler
+				elif durum == "duran" and o == duran.get("vurucu"): o.sur(Vector3.ZERO, dt)
+				else: o.sur(Vector3.ZERO, dt)
+		return
 	for t in [1, -1]:
 		var aktif := _aktif(t)
 		# hücum: top bizdeyse ya da pas yolda (son dokunan bizden). Önceden pas anında "savunma" sayılıp forvetler
@@ -1463,6 +1582,13 @@ func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 					var cel_v := Vector3(-signf(kale.x) * 4.0, 1.5, signf(yan) * 3.0)
 					if randf() < 0.6: cel_v = Vector3(signf(kale.x) * 3.0, 2.5, signf(yan + 0.01) * 7.0)   # kornere çeler
 					_bekleyen_vurus[o] = [tt * 0.9, cel_v if celme else Vector3.ZERO, Vector3.ZERO, "kurtaris"]
+				else:
+					# kurtaramadı: bu şut boyunca topa elini değdiremez (önceden dalış topu yine yakalıyordu: penaltıların
+					# ~%95'i kurtarılıyordu); köşeye giden topta yarı yarıya ters köşeye atlar
+					o.set_meta("kacir_t", _oyun_t + tt + 0.5)
+					if absf(yan) > 1.0 and randf() < 0.5:
+						o.eylem("kl_dal_2" if yan * hy(t) < 0.0 else "kl_dal_1", 1.4)
+						o.hiz = Vector3(0, 0, -signf(yan) * minf(absf(yan) / 0.45, 7.0))
 	var d := hedef - o.position; d.y = 0
 	if o.eylem_suresi > 0.0 and o._aktif_eylem.begins_with("kl_dal"):
 		# dalış sürerken konumlanma dalışı ezmesin (önceden dalış ortasında geri dönüyordu); uçuş 0,45 sn, sonra yerde durur

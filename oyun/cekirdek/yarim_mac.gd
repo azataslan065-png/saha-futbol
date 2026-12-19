@@ -55,7 +55,7 @@ static func uygula(ana, d: Dictionary):
 	for c in d.get("cikan", []):
 		var t := int(c[0]); var i := int(c[1])
 		if i < m.takim[t].size(): m._oyundan_cik(m.takim[t][i])
-	m.baslama_vurusu(1 if m.devre == 1 else -1)
+	m.baslama_vurusu(m.ilk_santra if m.devre % 2 == 1 else -m.ilk_santra)
 
 # Hükmen: lig maçında bekleyen sonuç olarak 0-3 (ya da daha büyük gerçek fark) yazılır
 static func hukmen(d: Dictionary, skor_biz := 0, skor_rakip := 0):

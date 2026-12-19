@@ -298,7 +298,22 @@ func _lig():
 		sv.add_child(Tema.etiket("Lig maçı oynamak için önce takımını kur", 26, Tema.YAZI, false, "Bold"))
 		sv.add_child(Tema.dugme("Takımını kur", _takim_kur, true, 24))
 	var m := Lig.siradaki(takim) if takim != "" else {}
-	if takim != "":
+	var km := Kupa.siradaki(takim) if takim != "" else {}
+	if not km.is_empty():                              # sıradaki maç kupa maçıysa önce o (lig haftası arasında)
+		var kk := _kart(null, Color(0.12, 0.09, 0.03, 0.94))
+		var rakip_k: String = km.dep if km.ev == takim else km.ev
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); kk.add_child(h)
+		h.add_child(Simge.yeni("kupa", 58, Tema.VURGU))
+		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 0); h.add_child(v)
+		v.add_child(Tema.ust_yazi("%s · %s · %s" % [Kupa.AD, Kupa.tur_adi(km), "iç saha" if km.ev == takim else "deplasman"], Tema.VURGU))
+		v.add_child(Tema.etiket("%s – %s" % [km.ev, km.dep], 28, Tema.YAZI, false, "Bold"))
+		v.add_child(Tema.etiket("Tek maç · beraberlikte uzatma ve penaltılar", 18, Tema.SOLUK))
+		var kb := Tema.dugme("OYNA", func(): mac_baslat("kupa", {"rakip_adi": rakip_k, "kupa_id": str(km.id), "ev_sahibi": km.ev == takim, "final": Kupa.final_mi(km)}), true, 28)
+		kb.custom_minimum_size = Vector2(180, 60); kb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(kb)
+		m = {}                                         # lig maçı kupa maçından sonra
+		if Lig.siradaki(takim).is_empty() == false:
+			kk.add_child(Tema.etiket("Lig maçın bu kupa maçından sonra oynanır.", 18, Tema.SOLUK))
+	if takim != "" and km.is_empty():
 		var kv := _kart(null, Color(0.07, 0.1, 0.17, 0.94))
 		if m.is_empty():
 			_sezon_odulu(kv, tablo, takim)
@@ -325,7 +340,8 @@ func _lig():
 			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
 			b.custom_minimum_size = Vector2(180, 60); b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(b)
 	_diger_maclar(takim)
-	_baslik("Puan durumu · Sezon %d" % Lig.sezon())
+	_kupa_bolumu(takim)
+	_baslik("Saha Süper Lig · Puan durumu · Sezon %d" % Lig.sezon())
 	var tv := _kart()
 	tv.add_theme_constant_override("separation", 2)
 	_tablo_satiri(tv, ["#", "Takım", "O", "AG", "Av", "P"], true)
@@ -353,29 +369,54 @@ func _lig():
 
 # Y7: haftanın diğer maçları — izle (yapay zekâlar oynar, hız 1×/2×/4×) ya da hızlı simülasyon; sonuç tabloya işlenir
 func _diger_maclar(takim: String):
-	var l := Lig.diger_maclar(takim)
+	var l := Lig.diger_maclar(takim) + Kupa.diger_maclar(takim)
 	if l.is_empty(): return
 	_baslik("Diğer maçlar · %d maç bekliyor" % l.size())
 	var kv := _kart(); kv.add_theme_constant_override("separation", 6)
 	for f in l:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
-		h.add_child(Tema.rozet("%d" % int(f.hafta), Tema.KUTU, 18, false))
+		var kupa_mi: bool = f.has("tur")
+		h.add_child(Tema.rozet("K" if kupa_mi else "%d" % int(f.hafta), Tema.VURGU if kupa_mi else Tema.KUTU, 18, false))
 		h.add_child(Simge.Arma.yeni(Takimlar.bul(f.ev), 34))
 		var e := Tema.etiket("%s – %s" % [f.ev, f.dep], 22); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e)
 		h.add_child(Simge.Arma.yeni(Takimlar.bul(f.dep), 34))
-		var iz := Tema.dugme("İzle", func(): mac_baslat("lig", {"izle": true, "ev_adi": f.ev, "rakip_adi": f.dep, "fikstur_id": str(f.id), "ev_sahibi": true}), false, 20)
+		var iz := Tema.dugme("İzle", func():
+			if kupa_mi: mac_baslat("kupa", {"izle": true, "ev_adi": f.ev, "rakip_adi": f.dep, "kupa_id": str(f.id), "ev_sahibi": true, "final": Kupa.final_mi(f)})
+			else: mac_baslat("lig", {"izle": true, "ev_adi": f.ev, "rakip_adi": f.dep, "fikstur_id": str(f.id), "ev_sahibi": true}), false, 20)
 		iz.custom_minimum_size = Vector2(110, 54); h.add_child(iz)
 		var sm := Tema.dugme("Simüle et", func():
-			var sk := Lig.simule_et(f); Sunucu.lig_bekleyenleri_gonder()
-			_mesaj("Simülasyon", "%s %d – %d %s" % [f.ev, sk[0], sk[1], f.dep]); sec("lig"), true, 20)
+			_mesaj("Simülasyon", _simule_yazi(f)); sec("lig"), true, 20)
 		sm.custom_minimum_size = Vector2(150, 54); h.add_child(sm)
 	if l.size() > 1:
 		kv.add_child(Tema.dugme("Hepsini simüle et", func():
 			var satir := []
-			for f in l:
-				var sk := Lig.simule_et(f); satir.append("%s %d – %d %s" % [f.ev, sk[0], sk[1], f.dep])
-			Sunucu.lig_bekleyenleri_gonder()
+			for f in l: satir.append(_simule_yazi(f))
 			_mesaj("Simülasyon", "\n".join(satir)); sec("lig"), false, 22))
+
+func _simule_yazi(f: Dictionary) -> String:
+	if f.has("tur"):
+		var sk := Kupa.simule_et(f)
+		return "%s %d – %d %s%s" % [f.ev, sk[0], sk[1], f.dep, (" (pen. %d-%d)" % [sk[2][0], sk[2][1]]) if (sk[2] as Array).size() == 2 else ""]
+	var s := Lig.simule_et(f); Sunucu.lig_bekleyenleri_gonder()
+	return "%s %d – %d %s" % [f.ev, s[0], s[1], f.dep]
+
+# Saha Kupası bölümü: turlar, sonuçlar, elenenler; şampiyon
+func _kupa_bolumu(takim: String):
+	var v := Kupa.veri()
+	_baslik("%s · Sezon %d" % [Kupa.AD, Lig.sezon()])
+	var kv := _kart(); kv.add_theme_constant_override("separation", 4)
+	var sp := Kupa.sampiyon()
+	if sp != "": kv.add_child(Tema.etiket("Şampiyon: %s" % sp, 24, Tema.VURGU, false, "Bold"))
+	for tur in v.turlar:
+		if (tur.maclar as Array).is_empty():
+			kv.add_child(Tema.etiket("%s · %d. haftadan sonra (kura önceki tur bitince)" % [tur.ad, int(tur.hafta)], 18, Tema.SOLUK)); continue
+		kv.add_child(Tema.ust_yazi("%s · %d. haftadan sonra" % [tur.ad, int(tur.hafta)], Tema.VURGU))
+		for mm in tur.maclar:
+			var y := "%s – %s" % [mm.ev, mm.dep]
+			if mm.has("kazanan"):
+				y = "%s %d – %d %s" % [mm.ev, mm.skor[0], mm.skor[1], mm.dep]
+				if (mm.get("pen", []) as Array).size() == 2: y += "  (pen. %d-%d)" % [mm.pen[0], mm.pen[1]]
+			kv.add_child(Tema.etiket(y, 20, Tema.VURGU if (mm.ev == takim or mm.dep == takim) else Tema.YAZI))
 
 # Sezon ödülü (istem §6.1): fikstür bitince takımın sırasına göre bir kez SL. Tutarlar Admin Paneli → Lig → Sezon
 # ödülleri (virgülle, 1.'den başlayarak); yoksa 10000, 6000, 3000, 1000.

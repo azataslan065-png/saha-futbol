@@ -160,8 +160,8 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z3 Kaleci topu alınca oyunu hemen kurmasın; kullanıcı başlatınca başlasın
 - [x] Z4 Tekrarda yalnız sol üstte "Pozisyon tekrarı" düğmesi, geçiş (atla) tuşları sağ üstte
 - [x] Z5 Gol akışı: sevinç → tekrar → oyuncular yerlerine yürür → santra; duran topta oyuncu topu alıp getirir
-- [~] Z6 (normal/derbi/devre/maç sonu tamam; kupa uzatma-penaltı ve final töreni Z7 ile) Seremoniler gerçek akış: tünel, giriş, tokalaşma (takımlar+hakemler), kaptanlar orta sahada yazı tura, kale/santra seçimi, yerler, düdük; devre; maç sonu tebrik + sahadan ayrılış; derbi; kupa (uzatma/penaltı, hakem yazı tura, IFAB sırası); kupa finali ödül töreni (madalyalar, kupa kaldırma, kutlama)
-- [ ] Z7 (2) Saha Süper Lig + Saha Kupası fikstürü iç içe (gerçek takvim gibi)
+- [x] Z6 Seremoniler gerçek akış: tünel, giriş, tokalaşma (takımlar+hakemler), kaptanlar orta sahada yazı tura, kale/santra seçimi, yerler, düdük; devre; maç sonu tebrik + sahadan ayrılış; derbi; kupa (uzatma/penaltı, hakem yazı tura, IFAB sırası); kupa finali ödül töreni (madalyalar, kupa kaldırma, kutlama)
+- [x] Z7 (cekirdek/kupa.gd: ön eleme 4. hafta, son 16 8., çeyrek 14., yarı 22., final 30. haftadan sonra; uzatma 2×15, IFAB penaltı atışları, final ödül töreni) (2) Saha Süper Lig + Saha Kupası fikstürü iç içe (gerçek takvim gibi)
 - [ ] Z8 Hava durumu yeniden ve detaylı + maç öncesi ayarlar (hava, saat…) + (13) kar ve sis
 - [x] Z9 (11) Gol sevinci: kullanıcıya 3 seçenek, sağ kenar ortada dengeli düğmeler; seçmezse sevinç yok
 - [ ] Z10 (12) Taraftar: her koltukta gerçek taraftar modeli, takım bayrağı/atkı/forma, oturup kalkma, gol/maç sonu tepkileri, koreografi
