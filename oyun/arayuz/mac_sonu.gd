@@ -91,6 +91,7 @@ func goster(a: Node3D):
 	if Ayar.mac.get("tur", "") == "lig": _lig_isle(m)
 	if Ayar.mac.get("tur", "") == "kupa": _kupa_isle(m)
 	if Ayar.mac.has("turnuva") and ana.ag_rol() == "ev": _turnuva_isle(v, m)
+	if Ayar.mac.has("arkadas_ligi") and ana.ag_rol() == "ev": _arkadas_ligi_isle(v, m)
 	# kart ve sakatlık cezaları sonraki maçlara (yalnız kullanıcının kayıtlı kadrosu)
 	if m.kullanici_kadrosu and not m.yapay_ev and Ayar.mac.get("tur", "") != "antrenman":
 		for n in Kadro.mac_sonu_isle(m.kadro_olaylari()):
@@ -181,6 +182,12 @@ func _turnuva_isle(v: VBoxContainer, m: Mac):
 	var l := Tema.etiket("Turnuva sonucu kaydediliyor…", 22, Tema.VURGU); v.add_child(l)
 	var n: String = await Turnuva.sonuc_yaz(str(Ayar.mac.turnuva), str(Ayar.mac.get("eslesme", "")), str(Ayar.mac.get("ev_ad", "")), str(Ayar.mac.get("dep_ad", "")), m.skor[1], m.skor[-1])
 	if is_instance_valid(l): l.text = n if n != "" else "Turnuva sonucu zaten kayıtlı."
+
+# Arkadaş ligi maçı (Z16): sonucu ev sahibi yazar
+func _arkadas_ligi_isle(v: VBoxContainer, m: Mac):
+	var l := Tema.etiket("Arkadaş ligi sonucu kaydediliyor…", 22, Tema.VURGU); v.add_child(l)
+	var n: String = await ArkadasLigi.sonuc_yaz(str(Ayar.mac.arkadas_ligi), str(Ayar.mac.get("eslesme", "")), str(Ayar.mac.get("ev_ad", "")), str(Ayar.mac.get("dep_ad", "")), m.skor[1], m.skor[-1])
+	if is_instance_valid(l): l.text = n if n != "" else "Arkadaş ligi sonucu zaten kayıtlı."
 
 # Saha Kupası sonucu (uzatma dahil skor + penaltılar)
 func _kupa_isle(m: Mac):

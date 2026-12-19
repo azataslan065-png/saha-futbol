@@ -609,6 +609,11 @@ func _arkadas():
 		tk.add_child(Tema.etiket("4 ya da 8 kişilik eleme turnuvası: kur, kodu paylaş, dolunca başlat. Maçlar arkadaş maçı olarak oynanır.", 21, Tema.SOLUK, true))
 		var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 12); tk.add_child(th)
 		var tb := Tema.dugme("Turnuvalarım (%d)" % Turnuva.kayitli().size(), _turnuvalar, true, 22); tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(tb)
+		# arkadaş ligi (Z16)
+		_baslik("Arkadaş ligi")
+		var alk := _kart()
+		alk.add_child(Tema.etiket("Arkadaşlarınla 3–10 kişilik özel lig: herkesle bir ya da iki maç, puan tablosu, şampiyon. Maçlar arkadaş maçı olarak, istediğin sırayla oynanır.", 21, Tema.SOLUK, true))
+		var alb := Tema.dugme("Arkadaş liglerim (%d)" % ArkadasLigi.kayitli().size(), _arkadas_ligleri, true, 22); alk.add_child(alb)
 		# canlı maçlar (izle)
 		_baslik("Canlı maçlar")
 		var cv := _kart(); var cl := VBoxContainer.new(); cl.add_theme_constant_override("separation", 6); cv.add_child(cl)
@@ -700,9 +705,121 @@ func _davet_kabul(gonderen: String, d: Dictionary) -> void:
 	Sunucu.yaz("davetler/%s/%s" % [Ortak.profil_of(Ayar.profil.ad), gonderen], null)
 	var mb := {"ag_rol": "dep", "ag_mac": id, "ev_ad": str(m.get("ev_ad", "?")), "dep_ad": Ayar.profil.ad}
 	if m.has("turnuva"): mb["turnuva"] = str(m.turnuva); mb["eslesme"] = str(m.get("eslesme", ""))
+	if m.has("arkadas_ligi"): mb["arkadas_ligi"] = str(m.arkadas_ligi); mb["eslesme"] = str(m.get("eslesme", ""))
 	mac_baslat("arkadas", mb)
 
 var _oda_sure := 6
+
+# ───────── ARKADAŞ LİGİ (Z16) ─────────
+func _arkadas_ligleri():
+	_temizle(); _baslik("Arkadaş ligi")
+	var kv := _kart()
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 12); kv.add_child(h)
+	var ad := LineEdit.new(); ad.placeholder_text = "Lig adı"; ad.text = "%s Ligi" % Ayar.profil.ad; ad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ad.custom_minimum_size = Vector2(0, 58); h.add_child(ad)
+	var rov := [true]
+	h.add_child(Tema.secenek("Maç", ["Rövanşlı", "Tek maç"], 0, func(i): rov[0] = i == 0))
+	var kur := Tema.dugme("Kur", func():
+		var kod: String = await ArkadasLigi.kur(ad.text.strip_edges() if ad.text.strip_edges() != "" else "Arkadaş Ligi", rov[0])
+		if kod == "": _mesaj("Arkadaş ligi", "Kurulamadı (internet bağlantısını kontrol et).")
+		else: _arkadas_ligi_ac(kod), true, 22)
+	kur.custom_minimum_size = Vector2(130, 58); h.add_child(kur)
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 12); kv.add_child(h2)
+	var kod_g := LineEdit.new(); kod_g.placeholder_text = "Lig kodu (6 hane)"; kod_g.max_length = 6; kod_g.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	kod_g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kod_g.custom_minimum_size = Vector2(0, 58); h2.add_child(kod_g)
+	var kat := Tema.dugme("Katıl", func():
+		var hata: String = await ArkadasLigi.katil(kod_g.text.strip_edges())
+		if hata != "": _mesaj("Arkadaş ligi", hata)
+		else: _arkadas_ligi_ac(kod_g.text.strip_edges()), false, 22)
+	kat.custom_minimum_size = Vector2(130, 58); h2.add_child(kat)
+	_baslik("Liglerim")
+	var lv := _kart()
+	if ArkadasLigi.kayitli().is_empty(): lv.add_child(Tema.etiket("Henüz bir arkadaş liginde değilsin.", 21, Tema.SOLUK))
+	for kod in ArkadasLigi.kayitli():
+		lv.add_child(Tema.dugme("Lig " + str(kod), func(): _arkadas_ligi_ac(kod), false, 22))
+	icerik.add_child(Tema.dugme("‹ Arkadaş", func(): sec("arkadas")))
+
+func _arkadas_ligi_ac(kod: String, veri = null):
+	_temizle(); _baslik("Arkadaş ligi · " + kod)
+	var t = veri
+	if t == null:
+		icerik.add_child(Tema.etiket("Yükleniyor…", 22, Tema.SOLUK))
+		t = await Sunucu.oku(ArkadasLigi.YOL + kod)
+		if not is_inside_tree(): return
+		_temizle()
+		if t is Dictionary: await ArkadasLigi.ilerlet(kod, t)
+	if not (t is Dictionary):
+		ArkadasLigi._kayit_sil(kod); _mesaj("Arkadaş ligi", "Lig bulunamadı (silinmiş olabilir)."); _arkadas_ligleri(); return
+	var durum := str(t.get("durum", "kayit"))
+	var kurucu: bool = str(t.get("kurucu", "")) == ArkadasLigi.benim()
+	var uy: Dictionary = t.get("uyeler", {})
+	_baslik("%s · %s" % [t.get("ad", "Arkadaş Ligi"), "rövanşlı" if t.get("rovans", false) else "tek maç"])
+	var kv := _kart()
+	kv.add_child(Tema.etiket("Kod: %s · Durum: %s · Katılımcı: %d/10" % [kod, {"kayit": "kayıt açık", "basladi": "sürüyor", "bitti": "bitti"}.get(durum, durum), uy.size()], 22, Tema.YAZI, true))
+	if t.has("sampiyon"):
+		var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 12); kv.add_child(sh)
+		sh.add_child(Simge.yeni("kupa", 44, Tema.VURGU)); sh.add_child(Tema.etiket("ŞAMPİYON: " + str(t.sampiyon), 30, Tema.VURGU, false, "Bold"))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); kv.add_child(h)
+	if durum == "kayit":
+		kv.add_child(Tema.etiket(", ".join(uy.values().map(func(x): return str(x.get("ad", "?")))), 20, Tema.SOLUK, true))
+		h.add_child(Tema.dugme("Kodu paylaş", func(): OS.shell_open("https://wa.me/?text=" + ("SAHA FUTBOL arkadaş ligine katıl! Kod: %s (Arkadaş › Arkadaş ligi › Katıl)" % kod).uri_encode()), false, 20))
+		if kurucu:
+			var bb := Tema.dugme("Başlat", func():
+				if await ArkadasLigi.baslat(kod, t): _arkadas_ligi_ac(kod)
+				else: _mesaj("Arkadaş ligi", "Başlatılamadı (en az 3 kişi gerekir)."), true, 20)
+			bb.disabled = uy.size() < 3; h.add_child(bb)
+	h.add_child(Tema.dugme("Yenile", func(): _arkadas_ligi_ac(kod), false, 20))
+	if kurucu: h.add_child(Tema.dugme("Sil", func(): Tema.onay(self, "Ligi sil", "Lig herkes için silinsin mi?", "Sil", "Vazgeç", func(): await ArkadasLigi.sil(kod); _arkadas_ligleri()), false, 20))
+	elif durum != "bitti": h.add_child(Tema.dugme("Ayrıl", func(): Tema.onay(self, "Ligden ayrıl", "Ayrılırsan kalan maçların hükmen 0-3 kaybedilir.", "Ayrıl", "Vazgeç", func(): await ArkadasLigi.ayril(kod, t); _arkadas_ligleri()), false, 20))
+	if durum == "kayit":
+		icerik.add_child(Tema.dugme("‹ Arkadaş ligleri", _arkadas_ligleri)); return
+	# maçlarım
+	var mm := ArkadasLigi.maclarim(t)
+	if not mm.is_empty() and durum == "basladi":
+		_baslik("Oynanacak maçların")
+		var mv := _kart(); mv.add_theme_constant_override("separation", 6)
+		for x in mm:
+			var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); mv.add_child(r)
+			r.add_child(Tema.rozet("%d. hafta" % int(x[2]), Tema.KUTU, 17, false))
+			var e := Tema.etiket(("%s – %s" % [Ayar.profil.ad, x[1]]) if x[3] else ("%s – %s" % [x[1], Ayar.profil.ad]), 22); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(e)
+			var ob := Tema.dugme("Davet et ve oyna", func(): _davet_gonder(str(x[1]), {"arkadas_ligi": kod, "eslesme": str(x[0])}), true, 20)
+			ob.custom_minimum_size = Vector2(230, 50); r.add_child(ob)
+	# puan tablosu
+	_baslik("Puan durumu")
+	var tv := _kart(); tv.add_theme_constant_override("separation", 2)
+	var bas := ["#", "Oyuncu", "O", "G", "B", "M", "Av", "P"]
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 10); tv.add_child(ust)
+	for i in bas.size():
+		var l := Tema.etiket(bas[i], 17, Tema.SOLUK, false, "Bold"); l.custom_minimum_size = Vector2(44 if i != 1 else 0, 0)
+		if i == 1: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		else: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ust.add_child(l)
+	var tb := ArkadasLigi.tablo(t)
+	for i in tb.size():
+		var s_: Array = tb[i]
+		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); tv.add_child(r)
+		var ben: bool = str(s_[0]) == str(Ayar.profil.ad)
+		for j in [-1, 0, 1, 2, 3, 4, 7, 8]:
+			var y := str(i + 1) if j == -1 else str(s_[j])
+			if j == 0 and ArkadasLigi._ayrildi_mi(t, str(s_[0])): y += " (ayrıldı)"
+			var l := Tema.etiket(y, 22, Tema.VURGU if ben else Tema.YAZI, false, "Bold" if (ben or j == 8) else "")
+			l.custom_minimum_size = Vector2(44 if j != 0 else 0, 0)
+			if j == 0: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			else: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			r.add_child(l)
+	# fikstür ve sonuçlar
+	_baslik("Fikstür")
+	var fv := _kart(); fv.add_theme_constant_override("separation", 4)
+	var anahtarlar: Array = t.get("maclar", {}).keys()
+	anahtarlar.sort_custom(func(a, b): return int(t.maclar[a].hafta) < int(t.maclar[b].hafta) or (int(t.maclar[a].hafta) == int(t.maclar[b].hafta) and str(a) < str(b)))
+	for k in anahtarlar:
+		var m: Dictionary = t.maclar[k]
+		var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 12); fv.add_child(r)
+		r.add_child(Tema.rozet("%d" % int(m.hafta), Tema.KUTU, 17, false))
+		var e := Tema.etiket("%s – %s" % [m.a, m.b], 21); e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(e)
+		if m.has("skor"): r.add_child(Tema.rozet("%d – %d%s" % [int(m.skor[0]), int(m.skor[1]), " hükmen" if m.get("hukmen", false) else ""], Tema.YAZI, 18))
+		else: r.add_child(Tema.etiket("oynanmadı", 18, Tema.SOLUK))
+	icerik.add_child(Tema.dugme("‹ Arkadaş ligleri", _arkadas_ligleri))
 
 # ───────── TURNUVA ─────────
 func _turnuvalar():

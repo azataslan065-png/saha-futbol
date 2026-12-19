@@ -66,6 +66,12 @@
           ".write": "auth != null"
         }
       },
+      "arkadas_ligleri": {
+        "$kod": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      },
       "canli": {
         ".read": "auth != null",
         "$id": {
