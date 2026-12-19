@@ -175,3 +175,23 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z18 (panel tur:muzik + test yonetim.json Arka plan müziği; Ses çalma listesi menü/maç; hava seçenekleri güncellendi) Admin arka plan müziği ekleyebilsin
 - [x] Z19 (galeriden logo, logo1/logo2 ayrı, KitOnizleme, ayrıntılı renk seçici) Takım kurma: logo galeriden, logo renkleri ve forma renkleri ayrı, forma kiti önizlemesi, admin tema oluşturucusu gibi detaylı renk seçici
 - [x] Z20 (ana sayfa iki sütun + kulüp durumu + 4 sütunlu kutucuk ızgarası; Lig alt sekmeleri; Takım 3 sütunlu ızgara) Menü arayüzü ve düğme düzeni yeniden
+
+## 2026-12-19 23:01 isteği (Y)
+- [ ] Y1 Açılış: Godot açılış ekranı kapalı, Azat GAMES videosu (ogv) ilk sahne
+- [ ] Y2 Giriş ekranına "Godot Game Engine 4.6" logosu
+- [ ] Y3 Gol videosu galeriye inmiyor → kaldır (doğrulanamıyor)
+- [ ] Y4 Yapay zekâ duran topu çabuk kullanıyor → bekleme
+- [ ] Y5 Top koşu temposuna göre kontrolden çıkabilsin
+- [ ] Y6 Admin müzik: panelde görünmüyor; dosyadan seçme
+- [ ] Y7 Admin paneli komutları oyunlara ulaşmıyor → denetim ve düzeltme
+- [ ] Y8 (1) Alt lig, düşme/çıkma
+- [ ] Y9 (2) Avrupa kupası: lig fikstürü gibi, kendi marşı/teması/geçiş animasyonu; Saha Kupası kendi geçişi
+- [ ] Y10 (3) Teknik direktör kariyeri
+- [ ] Y11 (4) Altyapı akademisi + gözlemci
+- [ ] Y12 (6) Sahada sürükle-bırak kadro
+- [ ] Y13 (7) Maç içi anlık taktik
+- [ ] Y14 (8) Çalım hareketleri
+- [ ] Y15 (9) Koreografi + stadyumlar kapalı köşe + canlı TV yayını (0,3 sn gecikmeli, dört tarafta, saha dışında)
+- [ ] Y16 (11) Haber ve sosyal medya akışı (detaylı)
+- [ ] Y17 (12) Bilet ve mağaza fiyatlarını kullanıcı belirler
+- [ ] Y18 (14) Hava maç içinde yavaş yavaş değişir
