@@ -155,15 +155,15 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [ ] Kök: kariyer/<uid> kuralı + yönetim.json (takımlar alanı kaldırıldı) — onayla
 
 ## 2026-12-19 (09:52) büyük liste — sıra: hızlı düzeltmeler → maç akışı → seremoniler → lig/kupa → hava → taraftar → stadyum → VAR → basın → sözleşme → istatistik → arkadaş ligi → klip → arayüz
-- [ ] Z1 Tekrar etiketi maç sonuna kadar kalıyor (düzeltildi: setter ile yeniden çizim)
-- [ ] Z2 Reklam panosu tünele bitişik olmasın
-- [ ] Z3 Kaleci topu alınca oyunu hemen kurmasın; kullanıcı başlatınca başlasın
-- [ ] Z4 Tekrarda yalnız sol üstte "Pozisyon tekrarı" düğmesi, geçiş (atla) tuşları sağ üstte
-- [ ] Z5 Gol akışı: sevinç → tekrar → oyuncular yerlerine yürür → santra; duran topta oyuncu topu alıp getirir
-- [ ] Z6 Seremoniler gerçek akış: tünel, giriş, tokalaşma (takımlar+hakemler), kaptanlar orta sahada yazı tura, kale/santra seçimi, yerler, düdük; devre; maç sonu tebrik + sahadan ayrılış; derbi; kupa (uzatma/penaltı, hakem yazı tura, IFAB sırası); kupa finali ödül töreni (madalyalar, kupa kaldırma, kutlama)
+- [x] Z1 Tekrar etiketi maç sonuna kadar kalıyor (düzeltildi: setter ile yeniden çizim)
+- [x] Z2 Reklam panosu tünele bitişik olmasın
+- [x] Z3 Kaleci topu alınca oyunu hemen kurmasın; kullanıcı başlatınca başlasın
+- [x] Z4 Tekrarda yalnız sol üstte "Pozisyon tekrarı" düğmesi, geçiş (atla) tuşları sağ üstte
+- [x] Z5 Gol akışı: sevinç → tekrar → oyuncular yerlerine yürür → santra; duran topta oyuncu topu alıp getirir
+- [~] Z6 (normal/derbi/devre/maç sonu tamam; kupa uzatma-penaltı ve final töreni Z7 ile) Seremoniler gerçek akış: tünel, giriş, tokalaşma (takımlar+hakemler), kaptanlar orta sahada yazı tura, kale/santra seçimi, yerler, düdük; devre; maç sonu tebrik + sahadan ayrılış; derbi; kupa (uzatma/penaltı, hakem yazı tura, IFAB sırası); kupa finali ödül töreni (madalyalar, kupa kaldırma, kutlama)
 - [ ] Z7 (2) Saha Süper Lig + Saha Kupası fikstürü iç içe (gerçek takvim gibi)
 - [ ] Z8 Hava durumu yeniden ve detaylı + maç öncesi ayarlar (hava, saat…) + (13) kar ve sis
-- [ ] Z9 (11) Gol sevinci: kullanıcıya 3 seçenek, sağ kenar ortada dengeli düğmeler; seçmezse sevinç yok
+- [x] Z9 (11) Gol sevinci: kullanıcıya 3 seçenek, sağ kenar ortada dengeli düğmeler; seçmezse sevinç yok
 - [ ] Z10 (12) Taraftar: her koltukta gerçek taraftar modeli, takım bayrağı/atkı/forma, oturup kalkma, gol/maç sonu tepkileri, koreografi
 - [ ] Z11 (9) Stadyum geliştirme: kötü ve küçük stadyumla başla, bütçeyle stadyum/tesis yükselt, her seviyede farklı mimari, belli seviyeden sonra canlı TV ekranı (skor, dakika, takım adları, logolar)
 - [ ] Z12 (10) VAR: hakem kulağa dokunur, monitöre gider, izler, karar anı, işaret

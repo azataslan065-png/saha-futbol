@@ -99,7 +99,7 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 					if _gogus_dokusu == null: _gogus_dokusu = Sponsorluk.logo_doku(fs)
 					if _gogus_dokusu == null: _gogus_dokusu = Futbolcu.yazi_dokusu(str(fs.ad), yr)
 					takim[tt][i].gogus(_gogus_dokusu)
-	baslama_vurusu(1)
+	baslama_vurusu(ilk_santra)
 
 # Kullanıcı kadrosunun maç olayları (Kadro.mac_sonu_isle için)
 func kadro_olaylari() -> Array:
@@ -171,7 +171,7 @@ func adim(dt: float, giris):
 			if not (ana.get("toren") and ana.toren.calisiyor()): durum_sure -= dt   # soyunma odasına gidiş / dönüş sürerken bekler
 			if durum_sure <= 0.0:
 				devre = 2; sure = 0.0; _olu_sure = 0.0
-				baslama_vurusu(-1)
+				baslama_vurusu(-ilk_santra)                # ikinci yarıyı yazı turayı kaybeden takım başlatır
 		"duran":
 			_olu_sure += dt
 			_duran_top(dt, giris)
@@ -1064,6 +1064,7 @@ func _hazirlik_bitir():
 # 2) tekrar (ana, "gol_tekrar" olayı; mac.bekle iken akış durur)
 # 3) dönüş: herkes başlama yerine yürür; gol yiyen kaleci topu ağlardan alıp orta sahaya atar → santra
 var _gol := {}
+var ilk_santra := 1                   # ilk yarıyı başlatan takım (törende yazı tura ile belirlenir)
 func _gol_akis_baslat(atan: Futbolcu):
 	var kose := Vector3(signf(top.position.x) * (Ayar.SAHA_X - 4.0), 0, Ayar.SAHA_Z - 3.0)   # kamera tarafı köşe
 	_gol = {"t": 0.0, "asama": "sevinc", "atan": atan, "kose": kose, "sevinc": false, "kullanici": atan != null and _takim(atan) == 1 and not yapay_ev}

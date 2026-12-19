@@ -224,7 +224,7 @@ func ag_bitti():
 
 func _mac_bitti():
 	YarimMac.sil()
-	await get_tree().create_timer(5.5 if toren and toren.asama == "son" else 2.5).timeout
+	await get_tree().create_timer(9.5 if toren and toren.asama == "son" else 2.5).timeout
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)

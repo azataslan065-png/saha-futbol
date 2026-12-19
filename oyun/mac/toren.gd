@@ -135,13 +135,17 @@ func _bant_goster():
 func atla():
 	Ses.tus()
 	match asama:
-		"tunel", "dizilis", "selam", "dagil": _maca_basla()
+		"tunel", "dizilis", "selam", "yazi_tura", "dagil": _maca_basla()
 		"devre_git": _devre_menu()
 		"devre_don": _ikinci_yariya_basla()
 
 func _maca_basla():
+	if _para_t < 0.0 and asama in ["tunel", "dizilis", "selam", "yazi_tura"]:     # atlandı: yazı tura yine yapılmış sayılır
+		_kazanan = 1 if randf() < 0.5 else -1; _secim = "santra" if randf() < 0.55 else "kale"
+		m.ilk_santra = _kazanan if _secim == "santra" else -_kazanan
 	_bitir()
-	m.baslama_vurusu(1); m._olu_sure = 0.0
+	if _para: _para.queue_free(); _para = null
+	m.baslama_vurusu(m.ilk_santra); m._olu_sure = 0.0
 	if ana.hakemler: _hakemleri_yerlestir()
 
 func _hakemleri_yerlestir():
@@ -168,7 +172,7 @@ func devre_menusu_kapandi():
 	if asama != "devre_bekle": return
 	_baslat("devre_don")
 	m.devre = 2                                   # ikinci yarı yönleri (başlama vuruşunda yine ayarlanır)
-	var yer := m.baslama_yerleri(-1)
+	var yer := m.baslama_yerleri(-m.ilk_santra)
 	var sira := 0
 	for k in _kisiler:
 		k.position = Vector3(randf_range(-0.6, 0.6), 0, ICERI + 0.5); k.rotation.y = PI; k.visible = true; k.poz_bitir()
@@ -185,47 +189,58 @@ func _ikinci_yariya_basla():
 	m.durum_sure = 0.0                            # Mac.adim: devre=2, başlama vuruşu (yerler zaten oralar)
 
 # ═════════════ maç sonu ═════════════
+# Maç sonu (gerçek akış): bitiş düdüğü → kısa doğal tepki (kazanan kol kaldırır, kaybeden başını sallar) → oyuncular
+# ve hakemler birbirini tebrik eder (en yakın rakiple buluşup el sıkışır, kaptanlar hakemlerle) → herkes tünele yürür.
 func mac_sonu():
-	_kisiler = _kisiler_al()
+	_kisiler = _kisiler_al() + (ana.hakemler.hepsi if ana.hakemler else [])
 	_baslat("son")
 	kamera_kontrol = true
 	var fark: int = m.skor[1] - m.skor[-1]
 	for tt in [1, -1]:
-		var s: int = signi(fark) * tt                     # 1 kazandı · -1 kaybetti · 0 berabere
-		var l: Array = m.takim[tt].filter(func(o): return m._oyunda(o))
-		for i in l.size():
-			var o: Futbolcu = l[i]
+		var s: int = signi(fark) * tt
+		for o in m.takim[tt].filter(func(o): return m._oyunda(o)):
 			o.hiz = Vector3.ZERO; o.poz_bitir()
-			var gecik := randf_range(0.05, 0.7)
-			var ad: String
-			if s > 0: ad = ["sevinc_1", "sevinc_2", "zipla", "alkis", "sevinc_3"][(i + randi()) % 5]
-			elif s < 0: ad = ["comel", "hayir", "comel", "yerde", "hayir"][(i + randi()) % 5]
-			else: ad = ["konus", "alkis", "hayir", "konus"][(i + randi()) % 4]
-			_tepki(o, ad, gecik)
+			if s > 0: o.eylem("sevinc_1" if randf() < 0.6 else "alkis")
+			elif s < 0: o.eylem("hayir")
 	if fark != 0: ana._tribun_patlama = 1.0
-	# kamera: kullanıcı takımından (yoksa kazanandan) bir oyuncu
 	var tt := 1 if not m.yapay_ev or fark >= 0 else -1
 	var adaylar: Array = m.takim[tt].filter(func(o): return m._oyunda(o) and not m._kaleci(o))
 	_odak_kisi = m.kontrol if m.kontrol and m._takim(m.kontrol) == tt else (adaylar[randi() % adaylar.size()] if adaylar.size() > 0 else null)
-	if _odak_kisi:                                # kameradaki oyuncu: kazandıysa coşkulu sevinç, kaybettiyse çömelir
-		var os: int = signi(fark) * m._takim(_odak_kisi)
-		_tepki(_odak_kisi, "sevinc_2" if os > 0 else ("comel" if os < 0 else "konus"), 0.3)
-	if ana.hakemler:
-		ana.hakemler.serbest = false
-		for h in ana.hakemler.hepsi: _yol(h, [Vector3(h.position.x * 0.5, 0, h.position.z * 0.6)], 0.3, 1.5)
+	if ana.hakemler: ana.hakemler.serbest = false
+	_son_asama = "tepki"
 
-func _tepki(o: Futbolcu, ad: String, gecik: float) -> void:
-	await get_tree().create_timer(gecik, false).timeout
-	if asama != "son": return
-	if ad in ["comel", "yerde", "konus"]:
-		if ad != "comel" or randf() < 0.5: o.poz(ad)
-		else: o.eylem("hayir"); await get_tree().create_timer(1.6, false).timeout; if asama == "son": o.poz("comel")
-	else:
-		o.eylem(ad)
-		var tekrar := ad != "sevinc_2"
-		if tekrar:
-			await get_tree().create_timer(minf(o.eylem_toplam, 3.6), false).timeout
-			if asama == "son": o.poz("alkis" if randf() < 0.6 else "sevinc_1")
+var _son_asama := ""
+func _tebrik_baslat():
+	_son_asama = "tebrik"; _yollar.clear()
+	var ev: Array = m.takim[1].filter(func(o): return m._oyunda(o))
+	var dep: Array = m.takim[-1].filter(func(o): return m._oyunda(o))
+	var kullanilan := {}
+	for o in ev:                                       # her ev oyuncusu en yakın boştaki rakiple ortada buluşur
+		var en: Futbolcu = null; var ed := 1e9
+		for r in dep:
+			if kullanilan.has(r): continue
+			var d: float = o.position.distance_to(r.position)
+			if d < ed: ed = d; en = r
+		if en == null: continue
+		kullanilan[en] = true
+		var orta: Vector3 = (o.position + en.position) * 0.5; orta.y = 0
+		var yon: Vector3 = (en.position - o.position); yon.y = 0; yon = yon.normalized() if yon.length() > 0.1 else Vector3.RIGHT
+		_yol(o, [orta - yon * 0.45], randf_range(0.0, 0.6), 2.2, yon)
+		_yol(en, [orta + yon * 0.45], randf_range(0.0, 0.6), 2.2, -yon)
+	if ana.hakemler:                                   # hakemler kaptanlarla tokalaşır
+		var kp1 := _kaptan_bul(1); var kp2 := _kaptan_bul(-1)
+		var hm: Futbolcu = ana.hakemler.orta
+		var hy0 := hm.position; hy0.y = 0
+		if kp1: _yol(kp1, [hy0 + Vector3(-0.8, 0, 0.4)], 2.6, 2.4, Vector3.RIGHT)
+		if kp2: _yol(kp2, [hy0 + Vector3(0.8, 0, 0.4)], 2.6, 2.4, Vector3.LEFT)
+		for h in ana.hakemler.yanlar: _yol(h, [hy0 + Vector3(randf_range(-1.6, 1.6), 0, -1.2)], 0.2, 3.5, Vector3.BACK)
+
+func _cikis_baslat():
+	_son_asama = "cikis"; _yollar.clear()
+	for k in _kisiler:
+		k.poz_bitir()
+		var yan := clampf(k.position.x * 0.04, -0.8, 0.8)
+		_yol(k, [TUNEL + Vector3(yan, 0, -3.0), TUNEL + Vector3(yan, 0, 0), Vector3(yan, 0, ICERI + 1.0)], randf_range(0.0, 1.2), randf_range(1.8, 2.4))
 
 # ═════════════ kare ═════════════
 func adim(dt: float):
@@ -261,17 +276,51 @@ func adim(dt: float):
 			_yollari_yurut(dt)
 			_kamera_hedef(Vector3(-4.0, 3.2, SIRA_Z + 9.5), Vector3(-4.0, 1.2, SIRA_Z), 52.0, dt)
 			if t > 8.5:
-				asama = "dagil"; t = 0.0; _yollar.clear(); _kamerayi_devret()
+				# yazı tura: iki kaptan ve orta hakem orta noktada buluşur; diğerleri kendi yarı sahalarına geçer
+				asama = "yazi_tura"; t = 0.0; _yollar.clear(); _para_t = -1.0
+				_kaptan = {1: _kaptan_bul(1), -1: _kaptan_bul(-1)}
 				var yer := m.baslama_yerleri(1)
-				for o in yer: o.poz_bitir(); _yol(o, [yer[o]], randf_range(0.0, 0.6), 4.6, Vector3(m.hy(m._takim(o)), 0, 0))
+				for o in yer:
+					o.poz_bitir()
+					if o == _kaptan[1] or o == _kaptan[-1]: continue
+					_yol(o, [yer[o]], randf_range(0.0, 0.8), 4.2, Vector3(m.hy(m._takim(o)), 0, 0))
+				for tt in [1, -1]:
+					var kp: Futbolcu = _kaptan[tt]
+					if kp: _yol(kp, [Vector3(-m.hy(tt) * 1.1, 0, 0.0)], 0.2, 3.2, Vector3(m.hy(tt), 0, 0))
 				if ana.hakemler:
 					var h: Array = ana.hakemler.hepsi
 					for k in h: k.poz_bitir()
-					_yol(h[0], [Vector3(-4, 0, -6)], 0.3, 4.0, Vector3.LEFT)
+					_yol(h[0], [Vector3(0, 0, -1.0)], 0.2, 3.0, Vector3.BACK)
 					_yol(h[1], [Vector3(20, 0, Ayar.SAHA_Z + 0.9)], 0.3, 5.0, Vector3.FORWARD)
 					_yol(h[2], [Vector3(-20, 0, -Ayar.SAHA_Z - 0.9)], 0.3, 5.0, Vector3.BACK)
+		"yazi_tura":
+			_yollari_yurut(dt)
+			_kamera_hedef(Vector3(3.6, 2.2, 5.5), Vector3(0, 1.1, -0.3), 40.0, dt)
+			var hazir := true
+			for k in [_kaptan[1], _kaptan[-1], ana.hakemler.orta if ana.hakemler else null]:
+				if k and Vector2(k.position.x, k.position.z).length() > 1.8: hazir = false
+			if _para_t < 0.0 and (hazir or t > 9.0): _para_at()
+			if _para_t >= 0.0:
+				_para_t += dt
+				var p := clampf(_para_t / 1.1, 0.0, 1.0)
+				var h0: Vector3 = (ana.hakemler.orta.position if ana.hakemler else Vector3.ZERO) + Vector3(0, 1.25, 0.25)
+				_para.position = h0 + Vector3(0, 4.0 * p * (1.0 - p) * 1.6, 0)
+				_para.rotation.x = _para_t * 22.0 if p < 1.0 else (0.0 if _yazi else PI)
+				if _para_t > 1.4 and not _bant_kuruldu:
+					_bant_kuruldu = true
+					_bant_yazisi("Yazı tura: %s kazandı · %s seçti" % [ana.takim_adi(_kazanan), "santrayı" if _secim == "santra" else "kaleyi"])
+					for tt in [1, -1]: if _kaptan[tt]: _kaptan[tt].poz("konus")
+				if _para_t > 3.8:                          # kaptanlar el sıkıştı → yerlerine; hakem başlama yerine
+					asama = "dagil"; t = 0.0; _kamerayi_devret()
+					var yer := m.baslama_yerleri(m.ilk_santra)
+					for tt in [1, -1]:
+						var kp: Futbolcu = _kaptan[tt]
+						if kp: kp.poz_bitir(); _yol(kp, [yer.get(kp, kp.position)], 0.0, 4.6, Vector3(m.hy(tt), 0, 0))
+					for o in yer: if not _yollar.has(o): _yol(o, [yer[o]], 0.0, 4.6, Vector3(m.hy(m._takim(o)), 0, 0))
+					if ana.hakemler: _yol(ana.hakemler.orta, [Vector3(-4, 0, -6)], 0.3, 4.0, Vector3.LEFT)
+					if _para: _para.queue_free(); _para = null
 		"dagil":
-			if _yollari_yurut(dt) or t > 14.0: _maca_basla()
+			if _yollari_yurut(dt) or t > 12.0: _maca_basla()
 		"devre_git":
 			for k in _kisiler: k.visible = k.position.z < ICERI - 0.3
 			_yollari_yurut(dt)
@@ -292,11 +341,65 @@ func adim(dt: float):
 			elif kamera_kontrol: _kamerayi_devret()
 			if _yollari_yurut(dt) or t > 16.0: _ikinci_yariya_basla()
 		"son":
-			_yollari_yurut(dt)
-			if _odak_kisi:
-				var a := t * 0.22 + 0.6
-				var p := _odak_kisi.position
-				_kamera_hedef(p + Vector3(sin(a) * 6.0, 2.1, cos(a) * 6.0), p + Vector3(0, 1.2, 0), 42.0, dt)
+			var hepsi_vardi := _yollari_yurut(dt)
+			match _son_asama:
+				"tepki":
+					if t > 2.6: _tebrik_baslat()
+				"tebrik":
+					for k in _yollar:                    # buluşanlar el sıkışır / konuşur
+						if k.eylem_suresi <= 0.0 and (_yollar[k].n as Array).is_empty(): k.poz("konus")
+					if hepsi_vardi and t > 5.5 or t > 9.0: _cikis_baslat()
+				"cikis":
+					for k in _kisiler: k.visible = k.position.z < ICERI - 0.3
+			var odak := _odak_kisi.position if _odak_kisi else Vector3.ZERO
+			if _son_asama == "cikis":
+				var gorunen := _kisiler.filter(func(k): return k.visible)
+				var orta := TUNEL
+				if gorunen.size() > 0:
+					orta = Vector3.ZERO
+					for k in gorunen: orta += k.position
+					orta /= gorunen.size()
+				odak = orta.lerp(TUNEL, 0.4)
+				_kamera_hedef(odak + Vector3(11.0, 6.0, -9.0), odak + Vector3(0, 1.0, 0), 50.0, dt)
+			else:
+				var a := t * 0.18 + 0.6
+				_kamera_hedef(odak + Vector3(sin(a) * 7.0, 2.4, cos(a) * 7.0), odak + Vector3(0, 1.2, 0), 44.0, dt)
+
+# ═════════════ yazı tura ═════════════
+var _kaptan := {}
+var _para: MeshInstance3D
+var _para_t := -1.0
+var _yazi := true
+var _kazanan := 1
+var _secim := "santra"
+var _bant_kuruldu := false
+func _kaptan_bul(tt: int) -> Futbolcu:
+	var l: Array = m.takim[tt].filter(func(o): return m._oyunda(o) and not m._kaleci(o))
+	for o in l: if o.bilgi.get("kaptan", false): return o
+	return l[mini(5, l.size() - 1)] if l.size() > 0 else null
+
+func _para_at():
+	_para_t = 0.0; _bant_kuruldu = false
+	_para = MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.06; cm.bottom_radius = 0.06; cm.height = 0.01
+	_para.mesh = cm
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.95, 0.78, 0.25); mt.metallic = 0.9; mt.roughness = 0.25
+	_para.material_override = mt; _para.scale = Vector3.ONE * 1.6
+	ana.add_child(_para)
+	_yazi = randf() < 0.5
+	_kazanan = 1 if randf() < 0.5 else -1
+	_secim = "santra" if randf() < 0.55 else "kale"
+	m.ilk_santra = _kazanan if _secim == "santra" else -_kazanan        # kaleyi seçen takımın rakibi başlar
+	if ana.hakemler: ana.hakemler.orta.eylem("kl_yonlendir_2", 1.4)
+	Ses.cal("tus", 0.6)
+
+func _bant_yazisi(y: String):
+	if _bant: _bant.queue_free()
+	_bant = Tema.panel()
+	_bant.add_child(Tema.etiket(y, 24))
+	_katman.add_child(_bant)
+	_bant.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 36)
+	_bant.modulate.a = 0.0
+	var tw := create_tween(); tw.tween_property(_bant, "modulate:a", 1.0, 0.4); tw.tween_interval(2.0); tw.tween_property(_bant, "modulate:a", 0.0, 0.5)
 
 func _kamera_hedef(poz: Vector3, bak: Vector3, fov: float, dt: float):
 	kamera_kontrol = true
