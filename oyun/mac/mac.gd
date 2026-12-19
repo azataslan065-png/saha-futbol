@@ -403,7 +403,13 @@ func _kullanici(dt: float, g):
 		elif g.get("beceri") is Dictionary and not (g.beceri as Dictionary).is_empty() and _calim_bekleme <= 0.0:
 			var bc: Dictionary = g.beceri
 			var by: Vector2 = bc.yon
-			_calim(kontrol, Vector3(by.x, 0, by.y) if by.length() > 0.1 else yon.normalized(), str(bc.tur))
+			var bt := str(bc.tur)
+			var bdy: Vector3 = Vector3(by.x, 0, by.y) if by.length() > 0.1 else yon.normalized()
+			if bt == "tek":                             # tek parmak kaydırma: oyuncunun yönüne göre hareket
+				var bak := kontrol.global_transform.basis.z; bak.y = 0
+				var ac := rad_to_deg(Vector2(bak.x, bak.z).angle_to(Vector2(bdy.x, bdy.z)))
+				bt = "rabona" if absf(ac) < 50.0 else ("topuk" if absf(ac) > 130.0 else "makas")
+			_calim(kontrol, bdy, bt)
 		elif g.bas.has("kos") and g.cift.get("kos", false) and _calim_bekleme <= 0.0:
 			_calim(kontrol, yon.normalized(), "it")
 		elif g.bas.has("orta") and g.cift.get("orta", false) and _calim_bekleme <= 0.0:
@@ -455,13 +461,68 @@ func _calim(o: Futbolcu, yon: Vector3, tur: String):
 			o.eylem("top_kaldir", 1.4)
 			top.position = o.position + yon * 0.5 + Vector3(0, 0.3, 0)
 			top.vur(yon * 4.5 + Vector3(0, 4.2, 0))
+		"makas", "topuk", "rabona", "zidane":
+			if not _beceri_yap(o, yon, tur): return
 	_son_dokunus = 0.0
 	# çalım yönünde 3 m içindeki rakipler kısa süre dengesini kaybeder (kayamaz, topu çalamaz)
 	for r in _aktif(-_takim(o)):
 		var rd: Vector3 = r.position - o.position; rd.y = 0
-		if rd.length() < 3.0 and randf() < (0.75 if tur != "it" else 0.4) * (0.6 + 0.4 * o.bilgi.get("hiz", 60) / 99.0):
+		var esik: float = {"it": 0.4, "makas": 0.85, "zidane": 0.95, "topuk": 0.5, "rabona": 0.3}.get(tur, 0.75)
+		if rd.length() < (3.0 if tur != "zidane" else 2.6) and randf() < esik * (0.6 + 0.4 * o.bilgi.get("hiz", 60) / 99.0):
 			_sersem[r] = 0.8
 	_olay("calim", o, {"tur": tur})
+
+# Çalım hareketleri (2026-12-19) ve oyuncunun yetenek yıldızı (1–5, hız ve pastan): makas ★2, topuk ★2, rabona ★3,
+# Zidane dönüşü ★4. Yıldızı yetmeyen oyuncu çoğu zaman beceremez: top ayağından açılır, rakip şaşırmaz.
+const BECERI_YILDIZ := {"makas": 2, "topuk": 2, "rabona": 3, "zidane": 4}
+static func yetenek(b: Dictionary) -> int:
+	if b.has("yetenek"): return clampi(int(b.yetenek), 1, 5)
+	var x := (float(b.get("hiz", 60)) + float(b.get("pas", 60))) * 0.5
+	return 5 if x >= 80 else (4 if x >= 72 else (3 if x >= 64 else (2 if x >= 56 else 1)))
+
+func _beceri_yap(o: Futbolcu, yon: Vector3, tur: String) -> bool:
+	var bak := o.global_transform.basis.z; bak.y = 0; bak = bak.normalized()
+	var yild := yetenek(o.bilgi)
+	if yild < int(BECERI_YILDIZ[tur]) and randf() < 0.6:     # beceremedi
+		o.eylem("makas" if tur != "zidane" else "don_180", 1.2)
+		top.position = o.position + bak * 0.6 + Vector3(0, Top.R, 0)
+		top.vur((bak + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))).normalized() * 7.5)
+		_son_dokunus = 0.0; _olay("calim", o, {"tur": tur, "basarisiz": true})
+		return false
+	match tur:
+		"makas":                                    # ayak topun üstünden geçer, top diğer yana kaydırılır
+			o.eylem("makas", 1.25)
+			var yan := yon - bak * yon.dot(bak); if yan.length() < 0.2: yan = bak.cross(Vector3.UP)
+			yan = yan.normalized()
+			top.position = o.position + bak * 0.55 + Vector3(0, Top.R, 0)
+			top.vur((yan * 0.8 + bak * 0.6).normalized() * (o.hiz.length() + 3.0))
+			o.hiz = (yan * 0.6 + bak * 0.8).normalized() * maxf(o.hiz.length(), 3.0)
+		"topuk":                                    # topukla geriye pas: arkadaki en yakın takım arkadaşına
+			o.eylem("pas", 1.4)
+			var hedef: Futbolcu = null; var en := 22.0
+			for a in _aktif(_takim(o)):
+				if a == o: continue
+				var r: Vector3 = a.position - o.position; r.y = 0
+				if r.dot(bak) < -1.0 and r.length() < en: en = r.length(); hedef = a
+			var gy: Vector3 = (hedef.position - o.position).normalized() if hedef else -bak
+			gy.y = 0
+			top.position = o.position - bak * 0.3 + Vector3(0, Top.R, 0)
+			top.vur(gy.normalized() * clampf(en * 0.9 + 4.0, 7.0, 15.0))
+			_son_dokunan = o; surucu = null
+			if hedef: _alici = hedef
+			ist[_takim(o)]["pas"] += 1
+		"rabona":                                   # bacak arkasından vuruş: kaleye yakınsa şut, değilse ortaya orta
+			o.eylem("kosarak_sut", 1.2)
+			var t := _takim(o)
+			if o.position.distance_to(_kale(t)) < 26.0: _sut(o, randf_range(0.7, 0.9), Vector3(0, 0, randf_range(-0.7, 0.7)))
+			else: _pas(o, (_kale(t) + Vector3(-hy(t) * 11.0, 0, 0) - o.position).normalized(), "hava")
+			return true
+		"zidane":                                   # topu tabanla çevirerek 360° dönüş, top ayakta kalır
+			o.eylem("don_180", 1.6)
+			top.position = o.position + bak * 0.45 + Vector3(0, Top.R, 0)
+			top.vur(bak * (o.hiz.length() * 0.5 + 2.0))
+			o.hiz = bak * maxf(o.hiz.length() * 0.5, 1.5)
+	return true
 
 # Zorluk (Ayarlar): yalnız rakip (DEP) yapay zekâsına uygulanır. Dinamik zorlukta skor farkına göre ±%8 kayar.
 func zorluk(t: int) -> float:
@@ -1706,7 +1767,11 @@ func _topla_ai(o: Futbolcu, t: int, dt: float):
 		# baskı altında ara sıra çalım dener (yeteneğe göre)
 		if baski < 2.4 and randf() < 0.22 * (0.5 + o.bilgi.get("hiz", 60) / 99.0) and o.hiz.length() > 2.0:
 			var yan := Vector3(-d.z, 0, d.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
-			_calim(o, (d.normalized() * 0.5 + yan).normalized(), "kes" if randf() < 0.7 else "it"); return
+			var ai_tur := "kes" if randf() < 0.7 else "it"
+			var yy := yetenek(o.bilgi)                  # yetenekli yapay zekâ oyuncusu ara sıra makas / Zidane dener
+			if yy >= 4 and randf() < 0.35: ai_tur = "zidane" if randf() < 0.4 else "makas"
+			elif yy >= 2 and randf() < 0.2: ai_tur = "makas"
+			_calim(o, (d.normalized() * 0.5 + yan).normalized(), ai_tur); return
 		if en_pas.size() > 0 and en_pas[1] > surme_puan + (0.15 if baski < 3.5 else 0.45):
 			var a: Futbolcu = en_pas[0]
 			var uz := a.position.distance_to(o.position)

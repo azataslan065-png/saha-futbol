@@ -190,7 +190,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y11 (4) Altyapı akademisi + gözlemci
 - [x] Y12 (6) Sahada sürükle-bırak kadro
 - [x] Y13 (7) Maç içi anlık taktik
-- [ ] Y14 (8) Çalım hareketleri
+- [x] Y14 (8) Çalım hareketleri
 - [ ] Y15 (9) Koreografi + stadyumlar kapalı köşe + canlı TV yayını (0,3 sn gecikmeli, dört tarafta, saha dışında)
 - [ ] Y16 (11) Haber ve sosyal medya akışı (detaylı)
 - [ ] Y17 (12) Bilet ve mağaza fiyatlarını kullanıcı belirler

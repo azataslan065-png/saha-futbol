@@ -106,7 +106,7 @@ func _input(e: InputEvent):
 			if e.position.x < get_viewport_rect().size.x * 0.5 and _cubuk_parmak < 0:
 				_cubuk_parmak = e.index; _cubuk_merkez = e.position; _cubuk_uc = e.position
 			elif e.position.x >= get_viewport_rect().size.x * 0.5:
-				_iki[e.index] = [e.position, e.position, Time.get_ticks_msec()]       # sağ yarıda boş alana dokunuş: iki parmak hareketi adayı
+				_iki[e.index] = [e.position, e.position, Time.get_ticks_msec(), [e.position]]       # sağ yarıda boş alana dokunuş: beceri hareketi adayı
 		else:
 			if _iki.has(e.index): _iki_bitti(e.index)
 			if e.index == _cubuk_parmak: _cubuk_parmak = -1; yon = Vector2.ZERO
@@ -114,6 +114,8 @@ func _input(e: InputEvent):
 		queue_redraw()
 	elif e is InputEventScreenDrag and _iki.has(e.index):
 		_iki[e.index][1] = e.position
+		var yol: Array = _iki[e.index][3]
+		if yol.is_empty() or (yol[-1] as Vector2).distance_to(e.position) > 12.0: yol.append(e.position)
 	elif e is InputEventScreenDrag and e.index == _cubuk_parmak:
 		var d: Vector2 = e.position - _cubuk_merkez
 		_cubuk_uc = _cubuk_merkez + d.limit_length(CUBUK_R)
@@ -128,7 +130,8 @@ func _input(e: InputEvent):
 # İki parmak beceri hareketleri (sağ yarıda, düğmelerin dışında, iki parmak birlikte):
 #  · iki parmakla kaydır → topu o yöne çekip ani dönüş (kesme çalımı)
 #  · iki parmakla dokun (kaydırmadan) → topu havaya kaldırma (kayan rakibin üstünden)
-# beceri: {"tur": "kes"|"kaldir", "yon": Vector2 (ekran)} — maç bir sonraki karede kullanır ve temizler
+# Tek parmak (2026-12-19): hızlı kaydırma → ileriye rabona, yana makas, geriye topuk; daire çizme → Zidane dönüşü
+# beceri: {"tur": "kes"|"kaldir"|"tek"|"zidane", "yon": Vector2 (ekran)} — maç bir sonraki karede kullanır ve temizler
 var beceri := {}
 var _iki := {}                    # parmak → [başlangıç, son, zaman ms]
 func _iki_bitti(i: int):
@@ -143,7 +146,22 @@ func _iki_bitti(i: int):
 	if not _iki_bekleyen.is_empty() and simdi - int(_iki_bekleyen[3]) < 400 and absi(int(_iki_bekleyen[2]) - int(a[2])) < 350:
 		var b2: Array = _iki_bekleyen; _iki_bekleyen = []
 		_iki_coz(a, b2); return
+	# tek parmak hareketleri (2026-12-19): daire çiz → Zidane dönüşü; hızlı kaydır → yöne göre makas / topuk / rabona
+	var yol: Array = a[3] if a.size() > 3 else []
+	var sure := simdi - int(a[2])
+	var d: Vector2 = a[1] - a[0]
+	if yol.size() >= 6 and _donus_acisi(yol) > deg_to_rad(290.0):
+		beceri = {"tur": "zidane", "yon": Vector2.ZERO}
+	elif d.length() > 70.0 and sure < 450:
+		beceri = {"tur": "tek", "yon": d.normalized()}
 	_iki_bekleyen = a + [simdi]
+
+static func _donus_acisi(yol: Array) -> float:
+	var top_ := 0.0
+	for i in range(2, yol.size()):
+		var u: Vector2 = yol[i - 1] - yol[i - 2]; var v: Vector2 = yol[i] - yol[i - 1]
+		if u.length() > 1.0 and v.length() > 1.0: top_ += u.angle_to(v)
+	return absf(top_)
 func _iki_coz(a: Array, b: Array):
 	var da: Vector2 = a[1] - a[0]; var db: Vector2 = b[1] - b[0]
 	if da.length() > 50.0 and db.length() > 50.0 and da.normalized().dot(db.normalized()) > 0.6:

@@ -1364,13 +1364,13 @@ func _takim():
 		var k0: Array = Kadro.kullanici()
 		if _yer_degis < k0.size(): _not("Yer değiştir: %s %s ile değişecek oyuncuya dokun." % [k0[_yer_degis].ad, k0[_yer_degis].soyad])
 	_kadro_tablosu(Kadro.kullanici(), func(_o): pass, "")
-	_not("İlk 11 üstte; soluk satırlar yedek. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler.")
+	_not("İlk 11 üstte; soluk satırlar yedek. Hız, şut ve pas değerleri maçta oyuncunun en yüksek hızını, şut ve pas isabetini belirler. Yetenek yıldızı çalım hareketlerini belirler: makas ve topuk 2 yıldız, rabona 3, Zidane dönüşü 4 yıldız ister; yıldızı yetmeyen oyuncu çoğu zaman beceremez.")
 
 # Kadro/piyasa tablosu: no · mevki rozeti · ad · güç rozeti · hız/şut/pas · (isteğe bağlı düğme)
 func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 	var v := _kart(); v.add_theme_constant_override("separation", 2)
 	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 12); v.add_child(bh)
-	for x in [["No", 44], ["Mevki", 66], ["Oyuncu", 0], ["Güç", 60], ["Hız", 50], ["Şut", 50], ["Pas", 50]] + ([[dugme_yazi, 292]] if dugme_yazi != "" else []):
+	for x in [["No", 44], ["Mevki", 66], ["Oyuncu", 0], ["Güç", 60], ["Hız", 50], ["Şut", 50], ["Pas", 50], ["Yetenek", 92]] + ([[dugme_yazi, 292]] if dugme_yazi != "" else []):
 		var l := Tema.etiket(x[0].to_upper(), 16, Tema.SOLUK, false, "Bold"); l.custom_minimum_size = Vector2(x[1], 0)
 		if x[1] == 0: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		else: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1396,6 +1396,8 @@ func _kadro_tablosu(liste: Array, dugme: Callable, dugme_yazi: String):
 		var gr := Tema.rozet(str(o.guc), Tema.guc_rengi(int(o.guc)), 20); gr.custom_minimum_size = Vector2(60, 0); gr.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(gr)
 		for k in ["hiz", "sut", "pas"]:
 			var l := Tema.etiket(str(o[k]), 22, Tema.guc_rengi(int(o[k])).lerp(Tema.YAZI, 0.45)); l.custom_minimum_size = Vector2(50, 0); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(l)
+		var yld: int = Mac.yetenek(o)
+		var yl := Yildizlar.new(yld, 14.0); yl.custom_minimum_size.x = 92; yl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(yl)
 		if dugme_yazi != "": dugme.call(o, h)
 
 var _alt_sayfa := false
