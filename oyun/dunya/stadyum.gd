@@ -102,6 +102,7 @@ func kur(ev_renk: Color, dep_renk: Color, sv := 5):
 	_dep_bolum = 0 if int(d.kale) > 0 else (1 if int(d.karsi) > 0 else 2)
 	_taraftarlar(kisi_yer, ev_renk, dep_renk)
 	_kulubeler()
+	_var_monitoru()
 	_tunel()
 	_kameralar()
 	if d.isik == "kule": _isik_kuleleri(beton)
@@ -141,6 +142,25 @@ func _cati(t: Transform3D, L: float, sira: int, arka_z: float, ust: float, grup:
 		var ser := _kutu(t * Transform3D(Basis(), sac.transform.origin * 0 + Vector3(0, sac.position.y - t.origin.y - 0.65, on_z + 0.1)), Vector3(L + 4.0, 0.12, 0.12), ism, false)
 		ser.position = t * Vector3(0, ust + 4.2 + (on_z - arka_z * 0.55) * -tan(deg_to_rad(aci)) - 0.75, on_z + 0.1)
 		ser.reparent(grup)
+
+# VAR saha kenarı monitörü (Z12): tünelin solunda, saha çizgisi dışında; ayaklı ekran ve güneşlik, önünde inceleme alanı çizgisi
+func _var_monitoru():
+	var c := Vector3(-4.5, 0, Z + 1.4)
+	var siyah := _mat(Color(0.08, 0.08, 0.09), 0.5)
+	_kutu(Transform3D(Basis(), c + Vector3(0, 0.6, 0)), Vector3(0.12, 1.2, 0.12), siyah)
+	_kutu(Transform3D(Basis(), c + Vector3(0, 0.03, 0)), Vector3(0.7, 0.06, 0.5), siyah)
+	var ekran := _kutu(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12)), c + Vector3(0, 1.45, 0)), Vector3(0.95, 0.6, 0.08), siyah)
+	ekran.name = "VarMonitor"
+	var em := _mat(Color(0.25, 0.45, 0.8), 0.3); em.emission_enabled = true; em.emission = Color(0.3, 0.55, 1.0); em.emission_energy_multiplier = 1.2
+	_kutu(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12)), c + Vector3(0, 1.45, -0.045)), Vector3(0.86, 0.5, 0.01), em, false)
+	_kutu(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12)), c + Vector3(0, 1.8, -0.15)), Vector3(1.1, 0.04, 0.45), siyah)   # güneşlik
+	var l := Label3D.new(); l.text = "VAR"; l.font_size = 64; l.pixel_size = 0.004; l.position = c + Vector3(0, 0.95, -0.07)
+	l.rotation.y = PI; l.modulate = Color(1, 1, 1); l.outline_size = 0
+	add_child(l)
+	# inceleme alanı (Referee Review Area): beyaz çizgili dikdörtgen
+	var beyaz := _mat(Color(0.95, 0.95, 0.95), 0.8)
+	for p in [[Vector3(0, 0.014, -1.6), Vector3(2.4, 0.01, 0.08)], [Vector3(-1.2, 0.014, -0.8), Vector3(0.08, 0.01, 1.6)], [Vector3(1.2, 0.014, -0.8), Vector3(0.08, 0.01, 1.6)]]:
+		_kutu(Transform3D(Basis(), c + p[0]), p[1], beyaz, false)
 
 # Tribünü olmayan kenar: tel örgü + toprak set (1–2. seviye)
 func _cit(t: Transform3D, L: float):

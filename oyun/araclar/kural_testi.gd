@@ -14,6 +14,8 @@ func _initialize():
 	for i in 30: await physics_frame
 	# 1) taç: kullanıcı ŞUT'a basar
 	m._duran_baslat("tac", 1, Vector3(5, 0, 34.3))
+	var hz_n := 0
+	while m.duran.has("hz") and hz_n < 900: await physics_frame; hz_n += 1      # vurucu topu getirip yerleşir (hazırlık)
 	for i in 70: await physics_frame
 	var y0: float = m.top.position.y
 	d._bas("sut"); for i in 20: await physics_frame

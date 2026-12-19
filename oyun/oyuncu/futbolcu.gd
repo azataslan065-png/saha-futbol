@@ -112,6 +112,15 @@ func _kumas_kur():
 # Tek seferlik hareket (ör. "pas", "sut", "kay_1"). hiz_carpani: oynatma hızı.
 var son_eylem := []              # tekrar kaydı için: [ad, hız çarpanı] (kaydedici okuyup temizler)
 
+# Kol pozu (KolPoz: kulak · tv · isaret); ilk kullanımda kurulur. yon: dünya uzayında (isaret)
+var _kol_poz: KolPoz
+func kol_poz(m: String, s: float, yon := Vector3.ZERO):
+	if _kol_poz == null:
+		_kol_poz = KolPoz.new(); _kol_poz.name = "KolPoz"; iskelet.add_child(_kol_poz); _kol_poz.kur(iskelet, P)
+	var y := Vector3(0, 0, 1)
+	if yon != Vector3.ZERO: y = (iskelet.global_transform.basis.inverse() * yon).normalized()
+	_kol_poz.baslat(m, s, y)
+
 func eylem(ad: String, hiz_carpani := 1.0):
 	if not _kutuphane.has_animation(ad): return
 	son_eylem = [ad, hiz_carpani]

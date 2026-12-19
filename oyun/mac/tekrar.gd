@@ -23,6 +23,11 @@ func kur(a: Node3D, liste: Array, t: Top):
 
 func kaydet():
 	if oynuyor: return
+	_tampon.append(anlik())
+	if _tampon.size() > KARE: _tampon.pop_front()
+
+# şimdiki durumun karesi (VAR tekrarından sonra oyuncular bulundukları yere döner)
+func anlik() -> Array:
 	var p := PackedFloat32Array(); p.resize(oyuncular.size() * 6)
 	var e := []
 	for i in oyuncular.size():
@@ -30,8 +35,7 @@ func kaydet():
 		p[i * 6] = o.position.x; p[i * 6 + 1] = o.position.y; p[i * 6 + 2] = o.position.z
 		p[i * 6 + 3] = o.rotation.y; p[i * 6 + 4] = o.hiz.x; p[i * 6 + 5] = o.hiz.z
 		if not o.son_eylem.is_empty(): e.append([i, o.son_eylem[0], o.son_eylem[1]]); o.son_eylem = []
-	_tampon.append([p, top.position, e])
-	if _tampon.size() > KARE: _tampon.pop_front()
+	return [p, top.position, e]
 
 func gol_klibi_sakla(yazi: String, dk: int):
 	klipler.append({"yazi": yazi, "dakika": dk, "kareler": _tampon.slice(maxi(0, _tampon.size() - 420))})
@@ -41,7 +45,9 @@ func gol_klibi_sakla(yazi: String, dk: int):
 func atla(): _atla = true
 
 # Kareleri oynatır. kameralar: [["yayin"|"kale"|"yan", hız], ...]
-func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
+func son_kareler(n: int) -> Array: return _tampon.slice(maxi(0, _tampon.size() - n))
+
+func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR", rozet := "POZİSYON TEKRARI", donus: Array = []) -> void:
 	if kareler.size() < 10: return
 	oynuyor = true; _atla = false
 	var gizliydi: bool = ana.dokunmatik != null and ana.dokunmatik.gizli_dugmeler    # izleyicide düğmeler zaten gizli
@@ -59,7 +65,7 @@ func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
 		_uygula(kareler[bas]); _kamera(tur, kareler, bas)   # açı değişimi: geçişsiz, doğrudan kesme
 		if ilk:
 			await get_tree().physics_frame
-			gecis.rozet_yazi = "POZİSYON TEKRARI"
+			gecis.rozet_yazi = rozet
 			gecis.gec_goster(true, atla)
 			if ana.dokunmatik: ana.dokunmatik.visible = false
 			gecis.ac()
@@ -73,7 +79,7 @@ func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
 	await gecis.kapat()                              # pozisyon sonu: amblem geçişi → canlı
 	gecis.rozet_yazi = ""
 	if ana.dokunmatik: ana.dokunmatik.visible = true
-	_uygula(son)
+	_uygula(son if donus.is_empty() else donus)
 	top.set_physics_process(true)
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = gizliydi
 	oynuyor = false

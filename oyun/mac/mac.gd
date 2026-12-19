@@ -179,6 +179,9 @@ func adim(dt: float, giris):
 				baslama_vurusu(ilk_santra)
 		"penalti_ara":
 			_ps_ara(dt)
+		"var":
+			_olu_sure += dt
+			_var_adim(dt)
 		"devre_arasi":
 			if not (ana.get("toren") and ana.toren.calisiyor()): durum_sure -= dt   # soyunma odasına gidiş / dönüş sürerken bekler
 			if durum_sure <= 0.0:
@@ -207,7 +210,7 @@ func adim(dt: float, giris):
 	if _alici_sure <= 0.0 or surucu != null: _alici = null
 	_bekleyen_vuruslar(dt)
 	if durum != "bitti":
-		if kontrol: _kullanici(dt, giris)
+		if kontrol and durum != "var": _kullanici(dt, giris)
 		if uzak_giris and kontrol_dep:                     # misafir oyuncu (aynı kullanıcı mantığı, DEP takımı)
 			var k0 := kontrol; kontrol = kontrol_dep
 			_kullanici(dt, uzak_giris)
@@ -862,19 +865,43 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 	magdur.eylem("faul_dus", 1.0)
 	_olay("faul", faulcu, {})
 	if Ortak.ayar("sakatlik_acik", true) != false and randf() < (0.12 if arkadan else 0.04) and not magdur.has_meta("sakat") and not _kaleci(magdur): _sakatlik(magdur)
+	var nokta := magdur.position
+	var ceza := absf(nokta.x) > Ayar.SAHA_X - 16.5 and absf(nokta.z) < 20.16 and signf(nokta.x) == hy(t)
+	var spot := Vector3(hy(t) * (Ayar.SAHA_X - 11.0), 0, 0)
+	# VAR (Z12): penaltı kararlarının bir kısmı saha kenarı monitöründe incelenir; iptal edilirse kart da verilmez
+	if ceza and var_uygun() and randf() < 0.3:
+		var iptal := randf() < 0.35
+		if not iptal: _faul_karti(faulcu, arkadan, true)
+		var pdevam := func():
+			if iptal: _var_top_kaleciye(-t)
+			else: _duran_baslat("penalti", t, spot)
+		_var_basla({"tur": "penalti", "oyuncu": magdur, "iptal": iptal, "monitor": true, "nokta": spot, "takim": t, "devam": pdevam})
+		return
 	# kart: arkadan sert müdahale sarı (bazen kırmızı); son adamken net pozisyonu engelleme kırmızı
-	var son_adam := _son_adam(faulcu)
-	var hk: float = {"yumusak": 0.6, "sert": 1.5}.get(str(Ortak.ayar("hakem", "normal")), 1.0)     # Admin Paneli → hakem sertliği
-	if (arkadan and randf() < 0.3 * hk) or (son_adam and randf() < 0.45 * hk) or randf() < 0.1 * hk:
-		if (son_adam and randf() < 0.25) or randf() < 0.03: _kart(faulcu, "kirmizi")
-		else: _kart(faulcu, "sari")
+	var kart := _faul_karti(faulcu, arkadan, false)
+	var devam := func():
+		if ceza: _duran_baslat("penalti", t, spot)
+		else: _duran_baslat("serbest", t, Vector3(nokta.x, 0, nokta.z))
+	if kart == "kirmizi" and var_uygun() and randf() < 0.3:      # VAR: doğrudan kırmızı kart incelemesi (monitör)
+		var iptal2 := randf() < 0.4
+		_var_basla({"tur": "kirmizi", "oyuncu": faulcu, "iptal": iptal2, "monitor": true, "takim": t,
+			"devam": func(): _kart(faulcu, "sari" if iptal2 else "kirmizi"); devam.call()})
+		return
+	if kart != "": _kart(faulcu, kart)
 	# avantaj: fauldan sonra top hâlâ fauldan zarar gören takımdaysa ve rakip yarı sahadaysa oyun sürer
 	if surucu and _takim(surucu) == t and surucu != magdur and signf(top.position.x) == hy(t):
 		_avantaj = 2.0; _yaz("AVANTAJ", 1.4); _anlat("avantaj", magdur); return
-	var nokta := magdur.position
-	var ceza := absf(nokta.x) > Ayar.SAHA_X - 16.5 and absf(nokta.z) < 20.16 and signf(nokta.x) == hy(t)
-	if ceza: _duran_baslat("penalti", t, Vector3(hy(t) * (Ayar.SAHA_X - 11.0), 0, 0))
-	else: _duran_baslat("serbest", t, Vector3(nokta.x, 0, nokta.z))
+	devam.call()
+
+# Faul kartı kararı: "" · "sari" · "kirmizi" (hemen_ver: kartı hemen gösterir)
+func _faul_karti(faulcu: Futbolcu, arkadan: bool, hemen_ver: bool) -> String:
+	var son_adam := _son_adam(faulcu)
+	var hk: float = {"yumusak": 0.6, "sert": 1.5}.get(str(Ortak.ayar("hakem", "normal")), 1.0)     # Admin Paneli → hakem sertliği
+	var k := ""
+	if (arkadan and randf() < 0.3 * hk) or (son_adam and randf() < 0.45 * hk) or randf() < 0.1 * hk:
+		k = "kirmizi" if (son_adam and randf() < 0.25) or randf() < 0.03 else "sari"
+	if hemen_ver and k != "": _kart(faulcu, k)
+	return k
 
 # Sakatlık: oyuncu topallar (hızı %55); yapay zekâ takımı hemen değiştirir, kullanıcıya duyurulur.
 func _sakatlik(o: Futbolcu):
@@ -921,20 +948,124 @@ var _kacan_ofsayt := {}               # {oyuncu, takim, zaman}
 func _ofsayt(o: Futbolcu):
 	var t := _takim(o)
 	if Ayar.var_acik and Ortak.ayar("var_acik", true) != false and _ofsayt_farki(o) < 0.4 and randf() < 0.5:
-		_kacan_ofsayt = {"oyuncu": o, "takim": t, "zaman": sure}
+		_kacan_ofsayt = {"oyuncu": o, "takim": t, "zaman": sure, "cizgi": (o.position.x * hy(t) - _ofsayt_farki(o)) * hy(t), "nokta": o.position}
 		return
 	ist[t]["ofsayt"] += 1
 	_yaz("OFSAYT", 1.8); _olay("ofsayt", o, {"nokta": o.position})
 	_duran_baslat("serbest", -t, Vector3(o.position.x, 0, o.position.z))
 
-func _var_incele(ofs: Futbolcu):
-	durum = "gol"; durum_sure = 99.0; surucu = null
-	_yaz("VAR İNCELEMESİ", 3.0); _olay("var", ofs, {})
-	await get_tree().create_timer(3.0 if not yapay_ev else 0.05, false).timeout
-	_yaz("GOL İPTAL · OFSAYT", 2.5)
-	ist[_takim(ofs)]["ofsayt"] += 1
-	_olay("gol_iptal", ofs, {})
-	_duran_baslat("serbest", -_takim(ofs), Vector3(ofs.position.x, 0, ofs.position.z))
+# ═════════════ VAR (Z12) ═════════════
+# Akış: hakem kulaklığa dokunur (VAR kontrolü) → ofsayt: VAR tekrarı (ofsayt çizgisiyle) → karar;
+# monitör incelemesi (penaltı, kırmızı kart): hakem ekran işareti yapar → saha kenarındaki monitöre yürür → izler
+# (saha kenarı tekrarı) → döner → yeniden ekran işareti → kararı işaretle gösterir → oyun karara göre sürer.
+# Yapay zekâ maçlarında (simülasyon) karar beklemeden uygulanır.
+const VAR_MONITOR := Vector3(-4.5, 0, 35.4)       # stadyum.gd _var_monitoru ile aynı (SAHA_Z + 1,4)
+var _var := {}
+func var_uygun() -> bool:
+	return Ayar.var_acik and Ortak.ayar("var_acik", true) != false and not antrenman and _ps.is_empty() and ana.get("ag") == null and durum == "oyun"
+
+func _var_basla(v: Dictionary):
+	durum = "var"; surucu = null; _avantaj = 0.0; kaleci_elde = null
+	v["asama"] = "kulak"; v["t"] = 0.0
+	_var = v
+	_olay("var", v.get("oyuncu"), {"tur": v.tur})
+	var h = _var_hakem()
+	if yapay_ev or h == null:                                   # simülasyon: hemen karar
+		_var_bitir(); return
+	if ana.hakemler: ana.hakemler.serbest = false
+	h.kol_poz("kulak", 2.6)
+
+func _var_hakem() -> Futbolcu:
+	return ana.hakemler.orta if ana.get("hakemler") and ana.hakemler else null
+
+func var_konu() -> String:
+	return {"ofsayt_gol": "GOL · OFSAYT", "penalti": "PENALTI", "kirmizi": "KIRMIZI KART"}.get(str(_var.get("tur", "")), "")
+
+func var_karar_yazi() -> String:
+	var i: bool = _var.get("iptal", false)
+	match str(_var.get("tur", "")):
+		"ofsayt_gol": return "GOL İPTAL · OFSAYT"
+		"penalti": return "PENALTI İPTAL" if i else "PENALTI"
+		"kirmizi": return "KIRMIZI İPTAL · SARI KART" if i else "KIRMIZI KART"
+	return ""
+
+func _var_adim(dt: float):
+	var h := _var_hakem()
+	if h == null: _var_bitir(); return
+	_var.t += dt
+	var t: float = _var.t
+	var odak: Vector3 = top.position
+	match str(_var.asama):
+		"kulak":                                             # VAR odasıyla konuşma
+			h.sur(Vector3.ZERO, dt)
+			if t > 2.8:
+				if _var.monitor:
+					_var.asama = "tv1"; _var.t = 0.0; h.kol_poz("tv", 1.9)
+				else:
+					_var.asama = "tekrar"; _var.t = 0.0; _olay("var_tekrar", null, {"cizgi": _var.get("cizgi", 999.0)})
+		"tv1":                                               # saha kenarı incelemesi işareti
+			h.sur(Vector3.ZERO, dt)
+			if t > 2.0: _var.asama = "yuru"; _var.t = 0.0
+		"yuru":                                              # monitöre yürür (koşar adım)
+			var hedef := VAR_MONITOR + Vector3(0, 0, -1.1)
+			if _yuru(h, hedef, 0.0, dt, 6.0) or t > 12.0:
+				h.position = Vector3(hedef.x, h.position.y, hedef.z)
+				_var.asama = "izle"; _var.t = 0.0
+		"izle":                                              # monitörde izler; sonra tekrar gösterilir
+			_yuru(h, VAR_MONITOR + Vector3(0, 0, -1.1), 0.0, dt, 1.0)
+			if t > 2.2 and not _var.has("tekrar_istendi"):
+				_var["tekrar_istendi"] = true; _olay("var_tekrar", null, {"monitor": true})
+		"don":                                               # sahaya birkaç adım
+			var hedef2 := VAR_MONITOR + Vector3(1.5, 0, -6.0)
+			if _yuru(h, hedef2, PI, dt, 3.0) or t > 5.0:
+				_var.asama = "tv2"; _var.t = 0.0; h.kol_poz("tv", 1.9)
+		"tv2":
+			h.sur(Vector3.ZERO, dt)
+			if t > 2.0: _var_karar_isareti(h)
+		"tekrar":
+			h.sur(Vector3.ZERO, dt)
+		"karar":
+			h.sur(Vector3.ZERO, dt)
+			if t > 2.6: _var_bitir()
+	if _var.is_empty(): return
+	if str(_var.asama) in ["kulak", "tv1", "tv2", "tekrar"]:
+		var b := odak - h.position; b.y = 0
+		if b.length() > 0.5: h.rotation.y = lerp_angle(h.rotation.y, atan2(b.x, b.z), clampf(dt * 3.0, 0.0, 1.0))
+
+# ana: tekrar bitti
+func var_tekrar_bitti():
+	if _var.is_empty(): return
+	if _var.monitor: _var.asama = "don"; _var.t = 0.0
+	else: _var_karar_isareti(_var_hakem())
+
+func _var_karar_isareti(h: Futbolcu):
+	_var.asama = "karar"; _var.t = 0.0
+	_olay("var_karar", _var.get("oyuncu"), {"yazi": var_karar_yazi(), "iptal": _var.get("iptal", false)})
+	if h == null: return
+	match str(_var.tur):
+		"ofsayt_gol": h.kol_poz("isaret", 2.6, Vector3(0, 1, 0))                 # endirekt serbest vuruş: kol yukarı
+		"penalti":
+			if _var.iptal: h.kol_poz("isaret", 2.6, Vector3(0, 0.9, 0.0) + h.global_transform.basis.z * 0.3)
+			else:
+				var y: Vector3 = (_var.nokta - h.position); y.y = 0
+				h.kol_poz("isaret", 2.6, y.normalized() + Vector3(0, -0.35, 0))   # penaltı noktası
+		"kirmizi": h.eylem("kl_yonlendir_2", 1.2)
+
+func _var_bitir():
+	var v := _var
+	_var = {}
+	if ana.get("hakemler") and ana.hakemler: ana.hakemler.serbest = true
+	durum = "oyun"
+	if v.has("devam"): (v.devam as Callable).call()
+
+# VAR penaltıyı iptal etti: top savunan takımın kalecisine verilir (hakem topu, IFAB 8.2)
+func _var_top_kaleciye(sav: int):
+	var k: Futbolcu = null
+	for o in _aktif(sav): if _kaleci(o): k = o
+	if k == null: _duran_baslat("kale", sav, Vector3(hy(-sav) * (Ayar.SAHA_X - 5.5), 0, 0)); return
+	surucu = k; _son_dokunan = k; kaleci_elde = k
+	top.position = k.position + Vector3(0, 1.0, 0); top.vur(Vector3.ZERO)
+	durum = "oyun"
 
 # Oyuncu değişikliği (istem §7.5): sahadaki oyuncunun yerine yedek girer; en çok 5 değişiklik.
 func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
@@ -967,9 +1098,16 @@ func _kurallar():
 			_gol_atan = 1 if signf(p.x) == hy(1) else -1
 			# VAR: atak kaçırılmış bir ofsayttan geldiyse (son 12 sn) gol iptal
 			if not _kacan_ofsayt.is_empty() and _kacan_ofsayt.takim == _gol_atan and sure - float(_kacan_ofsayt.zaman) < 12.0:
-				var ofs: Futbolcu = _kacan_ofsayt.oyuncu
+				var ko := _kacan_ofsayt
 				_kacan_ofsayt = {}
-				_var_incele(ofs)
+				var ofs: Futbolcu = ko.oyuncu
+				var fn: Vector3 = ko.nokta
+				var odevam := func():
+					ist[_takim(ofs)]["ofsayt"] += 1
+					_olay("gol_iptal", ofs, {})
+					_duran_baslat("serbest", -_takim(ofs), Vector3(fn.x, 0, fn.z))
+				durum = "oyun"
+				_var_basla({"tur": "ofsayt_gol", "oyuncu": ofs, "iptal": true, "monitor": false, "cizgi": ko.cizgi, "takim": _gol_atan, "devam": odevam})
 				return
 			_kacan_ofsayt = {}
 			skor[_gol_atan] += 1; ist[_gol_atan]["gol"] += 1
@@ -1373,7 +1511,7 @@ func _en_yakin(liste: Array, p: Vector3) -> Futbolcu:
 # yolu kapatır, tehlikeli bölgede iki oyuncu bloke yapar; diğerleri pas yollarını kapatır.
 func _yapay_zeka(dt: float):
 	if (durum == "duran" and duran.has("hz")) or (durum == "gol" and not _gol.is_empty()): return    # oyuncuları akış yürütür
-	if durum in ["uzatma_arasi", "penalti_ara"] or not _ps.is_empty():        # ara / penaltılar: yalnız atış kalecisi tepki verir
+	if durum in ["uzatma_arasi", "penalti_ara", "var"] or not _ps.is_empty():        # ara / penaltılar: yalnız atış kalecisi tepki verir
 		for t in [1, -1]:
 			for o in takim[t]:
 				if not _oyunda(o) or o == kontrol: continue

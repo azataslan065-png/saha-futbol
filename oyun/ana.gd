@@ -102,6 +102,12 @@ func _ready():
 		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_klibi(_v)
 		if tur == "gol_tekrar": _gol_tekrari()
 		if tur == "sevinc_sec": _sevinc_secenekleri()
+		if tur == "var" and dokunmatik and not izleme(): dokunmatik.gizli_dugmeler = true
+		if tur == "var_karar" and dokunmatik and not izleme():
+			get_tree().create_timer(2.7, false).timeout.connect(func(): if dokunmatik and ag_rol() != "izle": dokunmatik.gizli_dugmeler = false)
+		if tur == "var": _var_klip = tekrar.son_kareler(480); _var_rozet("VAR KONTROLÜ", mac.var_konu(), false); Ses.cal("duduk", 0.6)
+		if tur == "var_tekrar": _var_tekrari(_v)
+		if tur == "var_karar": _var_rozet("VAR KARARI", str(_v.get("yazi", "")), true); Ses.cal("duduk", 0.9)
 		if tur == "mac_sonu" and (not mac.yapay_ev or izleme()): _mac_bitti())
 	top.direge_carpti.connect(func(g): Ses.cal_konum("direk", clampf(g / 15.0, 0.3, 1.0), top.position); _tribun_patlama = maxf(_tribun_patlama, 0.6))
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal_konum("sekme", clampf(g / 14.0, 0.15, 0.6), top.position))
@@ -179,6 +185,56 @@ func takim_adi(t: int) -> String:
 	if t == 1 and Ayar.mac.has("ev_adi"): return str(Ayar.mac.ev_adi)
 	if t == 1: return Ayar.profil.takim if Ayar.profil.get("takim", "") != "" else "EV"
 	return Ayar.mac.get("rakip_adi", "Fehimspor FK" if Ayar.profil.get("takim", "") != "Fehimspor FK" else "Naimspor FK")
+
+# ── VAR (Z12): yayın grafiği (üst orta), VAR tekrarı (ofsayt çizgili / saha kenarı monitörü) ──
+var _var_klip: Array = []
+var _var_kutu: CanvasLayer
+func _var_rozet(baslik: String, konu: String, karar: bool):
+	if mac.yapay_ev and not izleme(): return
+	if _var_kutu: _var_kutu.queue_free()
+	var cl := CanvasLayer.new(); cl.layer = 5; add_child(cl)
+	var k := PanelContainer.new(); _var_kutu = cl
+	k.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(0.03, 0.05, 0.1, 0.92), 10, Color(1, 1, 1, 0.15)))
+	cl.add_child(k)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); k.add_child(h)
+	var v_ := PanelContainer.new(); v_.add_theme_stylebox_override("panel", Tema.kutu_stil(Color(0.2, 0.5, 1.0) if not karar else Tema.VURGU, 8))
+	var vl := Tema.etiket(" VAR ", 34, Color(1, 1, 1) if not karar else Color(0.05, 0.05, 0.08), false, "Bold"); v_.add_child(vl); h.add_child(v_)
+	var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 0); h.add_child(c)
+	c.add_child(Tema.etiket(baslik, 18, Tema.SOLUK, false, "Bold"))
+	c.add_child(Tema.etiket(konu, 30, Tema.YAZI, false, "Bold"))
+	var bos := Control.new(); bos.custom_minimum_size = Vector2(8, 0); h.add_child(bos)
+	k.reset_size()
+	await get_tree().process_frame
+	if not is_instance_valid(k): return
+	k.position = Vector2((get_viewport().get_visible_rect().size.x - k.size.x) * 0.5, 18 + Tema.guvenli_kenar().y)
+	k.modulate.a = 0.0
+	create_tween().tween_property(k, "modulate:a", 1.0, 0.25)
+	if karar:
+		await get_tree().create_timer(3.2, false).timeout
+		if is_instance_valid(cl) and _var_kutu == cl:
+			var tw := create_tween(); tw.tween_property(k, "modulate:a", 0.0, 0.3); await tw.finished
+			if is_instance_valid(cl): cl.queue_free()
+
+func _var_tekrari(v: Dictionary):
+	var cizgi: float = float(v.get("cizgi", 999.0))
+	if (mac.yapay_ev and not izleme()) or _var_klip.size() < 20:
+		mac.var_tekrar_bitti(); return
+	var simdi := tekrar.anlik()
+	mac.bekle = true
+	var c: MeshInstance3D = null
+	if cizgi < 900.0:                       # ofsayt çizgisi: sondan ikinci savunmacının hizası
+		c = MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.12, 0.02, Ayar.SAHA_Z * 2.0); c.mesh = bm
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(1.0, 0.2, 0.25); m.emission_enabled = true; m.emission = Color(1, 0.15, 0.2); m.emission_energy_multiplier = 1.5
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		c.material_override = m; c.position = Vector3(cizgi, 0.03, 0); add_child(c)
+	var vk := _var_klip
+	if bool(v.get("monitor", false)): vk = vk.slice(maxi(0, vk.size() - 420))
+	if _var_kutu: _var_kutu.visible = false
+	await tekrar.oynat(vk, [["yayin", 0.6]], "VAR", "VAR · " + ("SAHA KENARI İNCELEMESİ" if bool(v.get("monitor", false)) else "OFSAYT KONTROLÜ"), simdi)
+	if c: c.queue_free()
+	if _var_kutu and is_instance_valid(_var_kutu): _var_kutu.visible = true
+	mac.bekle = false
+	mac.var_tekrar_bitti()
 
 # gol: 1,4 sn sonra klip saklanır (gol öncesi hamle kayıtta); tekrar sevinçten sonra oynar (mac "gol_tekrar" olayı)
 func _gol_klibi(veri: Dictionary):
@@ -399,6 +455,14 @@ func _kamera(dt: float):
 	if mac and (not mac._ps.is_empty() or mac.durum == "penalti_ara"):
 		# penaltı atışları: sabit yayın açısı — atıcının arkasından, hafif yandan kaleye
 		yer = Vector3(Ayar.SAHA_X - 25.0, 4.2, 5.5); bak = Vector3(Ayar.SAHA_X - 2.0, 1.1, 0.0); fov = 38.0; yumusak = 0.5
+	elif mac and mac.durum == "var" and hakemler and is_instance_valid(hakemler.orta):
+		# VAR: hakeme yakın açı; monitörde hakemin arkasından ekrana
+		var hp := hakemler.orta.get_global_transform_interpolated().origin
+		if str(mac._var.get("asama", "")) == "izle":
+			yer = hp + Vector3(2.2, 2.3, -3.2); bak = mac.VAR_MONITOR + Vector3(0, 1.3, 0)
+		else:                                   # kenar çizgisine yakınken saha içinden (tünel / tribün kadrajı kapatmasın)
+			yer = hp + (Vector3(3.5, 3.4, 9.5) if hp.z < 18.0 else Vector3(4.0, 3.6, -10.0)); bak = hp + Vector3(0, 1.3, 0)
+		fov = 40.0; yumusak = 0.7
 	elif d.has("tur") and d.tur in ["serbest", "korner", "penalti"]:
 		# duran top: topun arkasından, kaleye doğru (yumuşak geçiş)
 		var kale: Vector3 = mac._kale(d.takim)
