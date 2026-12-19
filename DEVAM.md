@@ -173,5 +173,5 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Z16 (cekirdek/arkadas_ligi.gd: 3-10 kişi, rövanşlı/tek, çember fikstür, davetle maç, tablo, şampiyon; test kuralı arkadas_ligleri) (16) Arkadaş ligi
 - [x] Z17 (cekirdek/gif_yazici.gd uyarlanmış palet + LZW; maç sonu "Gol videosu" düğmeleri, 15 kare/sn yakalama, Resimler/SAHA FUTBOL) (14) Gol klibini video olarak kaydet/paylaş
 - [x] Z18 (panel tur:muzik + test yonetim.json Arka plan müziği; Ses çalma listesi menü/maç; hava seçenekleri güncellendi) Admin arka plan müziği ekleyebilsin
-- [ ] Z19 Takım kurma: logo galeriden, logo renkleri ve forma renkleri ayrı, forma kiti önizlemesi, admin tema oluşturucusu gibi detaylı renk seçici
+- [x] Z19 (galeriden logo, logo1/logo2 ayrı, KitOnizleme, ayrıntılı renk seçici) Takım kurma: logo galeriden, logo renkleri ve forma renkleri ayrı, forma kiti önizlemesi, admin tema oluşturucusu gibi detaylı renk seçici
 - [ ] Z20 Menü arayüzü ve düğme düzeni yeniden

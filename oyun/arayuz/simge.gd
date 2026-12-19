@@ -189,9 +189,20 @@ class Arma extends Control:
 	var sort := Color.WHITE
 	var kisa := ""
 	var sekil := "kalkan"; var desen := "capraz"; var amblem := "yildiz"
+	var logo: Texture2D = null                 # Z19: galeriden yüklenen takım logosu (varsa arma yerine)
+	static var _logolar := {}
+	static func logo_doku(yol: String) -> Texture2D:
+		if yol == "" or not FileAccess.file_exists(yol): return null
+		var anahtar := yol + str(FileAccess.get_modified_time(yol))
+		if not _logolar.has(anahtar):
+			var im := Image.load_from_file(yol)
+			_logolar[anahtar] = ImageTexture.create_from_image(im) if im else null
+		return _logolar[anahtar]
 	static func yeni(tk: Dictionary, boy: float) -> Arma:
 		var a := Arma.new(); a.custom_minimum_size = Vector2(boy, boy * 1.12); a.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		a.forma = tk.get("forma", Color(0.5, 0.5, 0.55)); a.sort = tk.get("sort", Color.WHITE); a.kisa = str(tk.get("kisa", "?"))
+		# logo renkleri forma renklerinden ayrı (Z19): logo1/logo2 yoksa forma/şort
+		a.forma = tk.get("logo1", tk.get("forma", Color(0.5, 0.5, 0.55))); a.sort = tk.get("logo2", tk.get("sort", Color.WHITE)); a.kisa = str(tk.get("kisa", "?"))
+		a.logo = logo_doku(str(tk.get("logo", "")))
 		var h := absi(str(tk.get("ad", a.kisa)).hash())
 		var ar = tk.get("arma", {})
 		if not (ar is Dictionary): ar = {}
@@ -229,6 +240,10 @@ class Arma extends Control:
 
 	func _draw():
 		var w := size.x; var h := size.y * 0.86
+		if logo:                                   # yüklenen logo: oranı korunarak ortada
+			var ls := logo.get_size(); var k := minf(w / ls.x, size.y / ls.y)
+			draw_texture_rect(logo, Rect2((Vector2(w, size.y) - ls * k) * 0.5, ls * k), false)
+			return
 		var b := _bicim(w, h)
 		draw_colored_polygon(b, forma)
 		for d in _desen(w, h):

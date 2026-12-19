@@ -1406,15 +1406,20 @@ func _takim_kur():
 		var oneri := (kad.substr(0, 1).to_upper() + kad.substr(1).replace("I", "ı").replace("İ", "i").to_lower() + "spor FK") if kad != "" else "Yeni Takım FK"
 		_tk_taslak = {"ad": eski if eski != "" else oneri, "kisa": tk.get("kisa", ""), "stadyum": (b as Dictionary).get("stadyum", "") if b is Dictionary else "",
 			"forma": (tk.forma as Color).to_html(false) if not tk.is_empty() else "c8141a", "sort": (tk.sort as Color).to_html(false) if not tk.is_empty() else "ffffff",
-			"arma": (tk.get("arma", {}) as Dictionary).duplicate() if not tk.is_empty() else {}}
+			"arma": (tk.get("arma", {}) as Dictionary).duplicate() if not tk.is_empty() else {},
+			"logo1": (tk.logo1 as Color).to_html(false) if not tk.is_empty() else "c8141a", "logo2": (tk.logo2 as Color).to_html(false) if not tk.is_empty() else "ffffff",
+			"logo": str(tk.get("logo", "")) if not tk.is_empty() else ""}
 		var ar: Dictionary = _tk_taslak.arma
 		for x in [["sekil", Simge.Arma.SEKILLER], ["desen", Simge.Arma.DESENLER], ["amblem", Simge.Arma.AMBLEMLER]]:
 			if not ar.has(x[0]): ar[x[0]] = x[1][absi(str(_tk_taslak.ad).hash()) % x[1].size()]
 	var t: Dictionary = _tk_taslak
 	var sonuc_var := not Lig.sonuclar().is_empty() and eski != ""
 	var kv := _kart(); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); kv.add_child(h)
-	var onizle := Simge.Arma.yeni({"ad": t.ad, "kisa": t.kisa if t.kisa != "" else str(t.ad).substr(0, 3).to_upper(), "forma": Color(t.forma), "sort": Color(t.sort), "arma": t.arma}, 150)
-	h.add_child(onizle)
+	var onizle := Simge.Arma.yeni({"ad": t.ad, "kisa": t.kisa if t.kisa != "" else str(t.ad).substr(0, 3).to_upper(), "logo1": Color(t.logo1), "logo2": Color(t.logo2), "arma": t.arma, "logo": t.logo}, 150)
+	var sol := VBoxContainer.new(); sol.add_theme_constant_override("separation", 8); h.add_child(sol)
+	sol.add_child(onizle)
+	var kit := KitOnizleme.new(); kit.forma = Color(t.forma); kit.sort = Color(t.sort); kit.custom_minimum_size = Vector2(150, 150); sol.add_child(kit)
+	var kl := Tema.etiket("Forma", 16, Tema.SOLUK); kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; sol.add_child(kl)
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_theme_constant_override("separation", 8); h.add_child(v)
 	var alan := func(etiket: String, anahtar: String, ipucu: String, kilitli := false) -> LineEdit:
 		var r0 := HBoxContainer.new(); r0.add_theme_constant_override("separation", 10); v.add_child(r0)
@@ -1432,12 +1437,47 @@ func _takim_kur():
 	ks.max_length = 4
 	alan.call("Stadyum", "stadyum", "Boşsa: <takım> Stadı")
 	if sonuc_var: v.add_child(Tema.etiket("Sezon başladığı için ad bu sezon değiştirilemez (yeni sezonda değişir).", 17, Tema.SOLUK, true))
-	# renkler
-	for x in [["forma", "Forma rengi"], ["sort", "Şort / desen rengi"]]:
-		_baslik(x[1])
-		var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 8); icerik.add_child(rh)
-		for c in RENKLER: rh.add_child(_renk_kutu(c, str(t[x[0]]) == c, func(cc): t[x[0]] = cc; _takim_kur()))
-	# arma seçimleri
+	# Z19: logo — galeriden yükle ya da armanı tasarla
+	_baslik("Logo")
+	var lk := _kart()
+	var lh := HBoxContainer.new(); lh.add_theme_constant_override("separation", 10); lk.add_child(lh)
+	var lb := Tema.dugme("Galeriden logo seç", func(): _logo_sec(), true, 22); lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lh.add_child(lb)
+	if str(t.logo) != "":
+		var lk2 := Tema.dugme("Logoyu kaldır (arma kullan)", func(): t.logo = ""; _takim_kur(), false, 22); lk2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lh.add_child(lk2)
+	lk.add_child(Tema.etiket("Kare olmayan resim ortadan kırpılır (256×256). Logo yoksa aşağıdan armanı tasarlarsın.", 18, Tema.SOLUK, true))
+	# renkler: logo renkleri ve forma renkleri ayrı; her biri ayrıntılı renk seçiciyle
+	for grup in [["Logo renkleri", [["logo1", "Logo ana renk"], ["logo2", "Logo ikinci renk"]]], ["Forma renkleri", [["forma", "Forma"], ["sort", "Şort"]]]]:
+		_baslik(grup[0])
+		var gk := _kart()
+		for x in grup[1]:
+			var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 8); gk.add_child(rh)
+			var rl := Tema.etiket(x[1], 20, Tema.SOLUK); rl.custom_minimum_size = Vector2(170, 0); rh.add_child(rl)
+			for c in RENKLER.slice(0, 9): rh.add_child(_renk_kutu(c, str(t[x[0]]) == c, func(cc): t[x[0]] = cc; _takim_kur()))
+			var ozel := Button.new(); ozel.custom_minimum_size = Vector2(150, 48); ozel.text = "#" + str(t[x[0]]).to_upper()
+			var ost := Tema.kutu_stil(Color(t[x[0]]), 8, Tema.VURGU)
+			for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: ozel.add_theme_stylebox_override(d, ost)
+			ozel.add_theme_color_override("font_color", Color.WHITE if Color(t[x[0]]).get_luminance() < 0.55 else Color(0.05, 0.05, 0.08))
+			ozel.pressed.connect(func(): _renk_sec(x[1], str(t[x[0]]), func(cc): t[x[0]] = cc; _takim_kur()))
+			rh.add_child(ozel)
+		if grup[0] == "Forma renkleri":
+			gk.add_child(Tema.etiket("Forma ve şort renkleri maç formanın temelidir; ayrıntılı forma (ikinci renk, tozluk, numara) Takım › Forma'dan.", 17, Tema.SOLUK, true))
+	if str(t.logo) == "": _arma_secimleri(t)
+	# kaydet
+	var hata := Tema.etiket("", 19, Tema.KIRMIZI); icerik.add_child(hata)
+	var kd := Tema.dugme("Takımı kaydet", func():
+		var ad := str(t.ad).strip_edges()
+		if ad.length() < 3: hata.text = "Takım adı en az 3 harf olmalı."; return
+		if Takimlar.hazir_ad_mi(ad): hata.text = "Bu ad ligdeki hazır bir takıma ait; başka bir ad seç."; return
+		Ayar.profil["takim"] = ad
+		Ayar.profil["takim_bilgi"] = {"kisa": str(t.kisa).strip_edges().to_upper(), "forma": t.forma, "sort": t.sort, "arma": t.arma,
+			"stadyum": str(t.stadyum).strip_edges(), "logo1": t.logo1, "logo2": t.logo2, "logo": t.logo}
+		Ayar.profil.erase("forma"); Ayar.profil.erase("forma_dep")      # maç forması takım renklerinden yeniden
+		Ayar.kaydet(); _tk_taslak = {}
+		_mesaj("Takımın hazır", "%s ligde 17 takımla mücadele edecek. Kadronu Takım sekmesinden yönetebilirsin." % ad); sec("ana"), true, 26)
+	icerik.add_child(kd)
+	if eski != "": icerik.add_child(Tema.dugme("‹ Takım", func(): _tk_taslak = {}; sec("takim")))
+
+func _arma_secimleri(t: Dictionary):
 	for x in [["sekil", "Arma biçimi", Simge.Arma.SEKILLER, ["Kalkan", "Yuvarlak", "Sivri", "Altıgen"]],
 			["desen", "Arma deseni", Simge.Arma.DESENLER, ["Çapraz", "Dikey", "Yatay", "Şevron", "Dörtlü", "Düz"]],
 			["amblem", "Amblem", Simge.Arma.AMBLEMLER, ["Yıldız", "Top", "Taç", "Dalga", "Kule"]]]:
@@ -1451,25 +1491,87 @@ func _takim_kur():
 			var st := Tema.kutu_stil(Color(1, 1, 1, 0.04), 10, Tema.VURGU if str(t.arma[x[0]]) == deger else Color(1, 1, 1, 0.1))
 			if str(t.arma[x[0]]) == deger: st.border_width_bottom = 4
 			for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
-			var a := Simge.Arma.yeni({"ad": t.ad, "kisa": "", "forma": Color(t.forma), "sort": Color(t.sort), "arma": ornek}, 64)
+			var a := Simge.Arma.yeni({"ad": t.ad, "kisa": "", "logo1": Color(t.logo1), "logo2": Color(t.logo2), "arma": ornek}, 64)
 			a.position = Vector2(12, 6); b.add_child(a)
 			b.pressed.connect(func(): t.arma[x[0]] = deger; Ses.tus(); _takim_kur())
 			kutu.add_child(b)
 			var l := Tema.etiket(x[3][i], 16, Tema.SOLUK); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; kutu.add_child(l)
-	# kaydet
-	var hata := Tema.etiket("", 19, Tema.KIRMIZI); icerik.add_child(hata)
-	var kd := Tema.dugme("Takımı kaydet", func():
-		var ad := str(t.ad).strip_edges()
-		if ad.length() < 3: hata.text = "Takım adı en az 3 harf olmalı."; return
-		if Takimlar.hazir_ad_mi(ad): hata.text = "Bu ad ligdeki hazır bir takıma ait; başka bir ad seç."; return
-		Ayar.profil["takim"] = ad
-		Ayar.profil["takim_bilgi"] = {"kisa": str(t.kisa).strip_edges().to_upper(), "forma": t.forma, "sort": t.sort, "arma": t.arma,
-			"stadyum": str(t.stadyum).strip_edges()}
-		Ayar.profil.erase("forma"); Ayar.profil.erase("forma_dep")      # maç forması takım renklerinden yeniden
-		Ayar.kaydet(); _tk_taslak = {}
-		_mesaj("Takımın hazır", "%s ligde 17 takımla mücadele edecek. Kadronu Takım sekmesinden yönetebilirsin." % ad); sec("ana"), true, 26)
-	icerik.add_child(kd)
-	if eski != "": icerik.add_child(Tema.dugme("‹ Takım", func(): _tk_taslak = {}; sec("takim")))
+
+# Z19: ayrıntılı renk seçici (yönetim panelinin tema oluşturucusundaki gibi): renk alanı (doygunluk/parlaklık) +
+# ton çubuğu, RGB / HSV / OKHSL kaydırıcıları, HEX girişi, hazır renkler ve son kullanılanlar; önceki ↔ yeni karşılaştırma.
+var _son_renkler: Array = []
+func _renk_sec(baslik: String, hex: String, f: Callable):
+	var cl := CanvasLayer.new(); cl.layer = 80; add_child(cl)
+	var ort := ColorRect.new(); ort.color = Color(0, 0, 0, 0.6); cl.add_child(ort); ort.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); cl.add_child(p)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v)
+	v.add_child(Tema.etiket(baslik, 26, Tema.VURGU, false, "Bold"))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
+	var cp := ColorPicker.new()
+	cp.color = Color(hex); cp.edit_alpha = false; cp.picker_shape = ColorPicker.SHAPE_HSV_RECTANGLE
+	cp.color_mode = ColorPicker.MODE_RGB; cp.sampler_visible = false; cp.presets_visible = false; cp.can_add_swatches = false
+	cp.custom_minimum_size = Vector2(560, 0)
+	if "edit_intensity" in cp: cp.set("edit_intensity", false)          # HDR yoğunluk çubuğu gerekmez
+	var sol := VBoxContainer.new(); sol.add_theme_constant_override("separation", 6); h.add_child(sol)
+	sol.add_child(cp)
+	# hazır renkler ve son kullanılanlar (Türkçe, dokununca seçiciye geçer)
+	for satir in [["Hazır renkler", RENKLER], ["Son kullanılanlar", _son_renkler]]:
+		if (satir[1] as Array).is_empty(): continue
+		sol.add_child(Tema.etiket(satir[0], 17, Tema.SOLUK))
+		var sh := HBoxContainer.new(); sh.add_theme_constant_override("separation", 6); sol.add_child(sh)
+		for c in satir[1]:
+			var b := Button.new(); b.custom_minimum_size = Vector2(40, 36)
+			var st := Tema.kutu_stil(Color(c), 6, Color(1, 1, 1, 0.2))
+			for d in ["normal", "hover", "pressed", "focus", "hover_pressed"]: b.add_theme_stylebox_override(d, st)
+			b.pressed.connect(func(): cp.color = Color(c); cp.color_changed.emit(Color(c)))
+			sh.add_child(b)
+	var sag := VBoxContainer.new(); sag.add_theme_constant_override("separation", 10); h.add_child(sag)
+	sag.add_child(Tema.etiket("Önceki", 18, Tema.SOLUK))
+	var r0 := ColorRect.new(); r0.color = Color(hex); r0.custom_minimum_size = Vector2(170, 70); sag.add_child(r0)
+	sag.add_child(Tema.etiket("Yeni", 18, Tema.SOLUK))
+	var r1 := ColorRect.new(); r1.color = Color(hex); r1.custom_minimum_size = Vector2(170, 70); sag.add_child(r1)
+	var hx := Tema.etiket("#" + hex.to_upper(), 24, Tema.YAZI, false, "Bold"); sag.add_child(hx)
+	cp.color_changed.connect(func(c): r1.color = c; hx.text = "#" + c.to_html(false).to_upper())
+	var bos := Control.new(); bos.size_flags_vertical = Control.SIZE_EXPAND_FILL; sag.add_child(bos)
+	var tm := Tema.dugme("Tamam", func():
+		var yeni := cp.color.to_html(false)
+		_son_renkler.erase(yeni); _son_renkler.push_front(yeni); _son_renkler = _son_renkler.slice(0, 8)
+		cl.queue_free(); f.call(yeni), true, 24)
+	tm.custom_minimum_size = Vector2(170, 60); sag.add_child(tm)
+	var vz := Tema.dugme("Vazgeç", func(): cl.queue_free(), false, 22); vz.custom_minimum_size = Vector2(170, 54); sag.add_child(vz)
+	p.reset_size()
+	await get_tree().process_frame
+	if is_instance_valid(p): p.position = (get_viewport().get_visible_rect().size - p.size) * 0.5
+
+# Z19: galeriden logo (Android'de sistemin resim seçicisi); ortadan kare kırpılır, 256 px PNG olarak saklanır
+const LOGO_YOLU := "user://takim_logo.png"
+func _logo_sec():
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
+		var filtre := PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Resimler"])
+		DisplayServer.file_dialog_show("Logo seç", OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, filtre,
+			func(tamam: bool, yollar: PackedStringArray, _fi: int): if tamam and not yollar.is_empty(): _logo_yukle(yollar[0]))
+	else:
+		var fd := FileDialog.new(); fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE; fd.access = FileDialog.ACCESS_FILESYSTEM
+		fd.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Resimler"]); fd.use_native_dialog = false
+		fd.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		add_child(fd); fd.popup_centered_ratio(0.8)
+		fd.file_selected.connect(func(y): _logo_yukle(y); fd.queue_free())
+		fd.canceled.connect(func(): fd.queue_free())
+
+func _logo_yukle(yol: String):
+	var b := FileAccess.get_file_as_bytes(yol)
+	var im := Image.new(); var h := ERR_FILE_UNRECOGNIZED
+	if b.size() > 8 and b[0] == 0x89 and b[1] == 0x50: h = im.load_png_from_buffer(b)
+	elif b.size() > 3 and b[0] == 0xFF and b[1] == 0xD8: h = im.load_jpg_from_buffer(b)
+	elif b.size() > 12 and b.slice(8, 12).get_string_from_ascii() == "WEBP": h = im.load_webp_from_buffer(b)
+	if h != OK: _mesaj("Logo", "Resim açılamadı. PNG, JPG ya da WEBP seç."); return
+	var k := mini(im.get_width(), im.get_height())
+	im = im.get_region(Rect2i((im.get_width() - k) / 2, (im.get_height() - k) / 2, k, k))
+	im.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+	if im.get_format() != Image.FORMAT_RGBA8: im.convert(Image.FORMAT_RGBA8)
+	im.save_png(LOGO_YOLU)
+	_tk_taslak["logo"] = LOGO_YOLU
+	_takim_kur()
 
 func _forma_varsayilan(tur: String) -> Array:
 	var tk := Takimlar.bul(str(Ayar.profil.get("takim", "")))

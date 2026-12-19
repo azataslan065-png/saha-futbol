@@ -37,7 +37,9 @@ static func _duzelt(x: Dictionary) -> Dictionary:
 		"ligde": x.get("ligde", true) != false,
 		"stadyum": str(x.get("stadyum", "")).strip_edges() if str(x.get("stadyum", "")).strip_edges() != "" else ad.replace(" FK", "").replace(" SK", "") + " Stadı",
 		"koltuk": _renk(x.get("koltuk"), _renk(x.get("forma"), Color(0.82, 0.1, 0.1))),
-		"arma": x.get("arma", {}) if x.get("arma", {}) is Dictionary else {}}
+		"arma": x.get("arma", {}) if x.get("arma", {}) is Dictionary else {},
+		"logo1": _renk(x.get("logo1"), _renk(x.get("forma"), Color(0.82, 0.1, 0.1))), "logo2": _renk(x.get("logo2"), _renk(x.get("sort"), Color(0.95, 0.95, 0.95))),
+		"logo": str(x.get("logo", ""))}
 
 # Takımın kadrosu (yapay zekâ): her takımın kendi adından türeyen kalıcı kadrosu (önceden bütün rakipler aynıydı)
 static func kadro_tohumu(ad: String) -> int: return 19 + absi(ad.hash()) % 100000
