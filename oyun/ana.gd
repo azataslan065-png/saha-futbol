@@ -60,6 +60,9 @@ func _ready():
 		if not ev_tk.is_empty(): st_renk[0] = ev_tk.koltuk
 		if not dep_tk.is_empty(): st_renk[1] = dep_tk.forma
 	stadyum.kur(st_renk[0], st_renk[1])
+	if not test_modu:                                  # taraftar atkı / bayraklarında ikinci renk
+		var t_ev := Takimlar.bul(ev_sahibi_adi()); var t_dep := Takimlar.bul(takim_adi(-1) if ev_sahibi_adi() == takim_adi(1) else takim_adi(1))
+		stadyum.taraftar_durum({"ev2": t_ev.get("sort", Color.WHITE), "dep2": t_dep.get("sort", Color.WHITE)})
 	isik.cati_golgesi_hesapla(14.9, 39.5, 58.0)
 	if saat == "gece":
 		stadyum.gece(true)
@@ -232,6 +235,7 @@ func _mac_bitti():
 	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
 	_mac_sonu = MacSonu.new(); cl.add_child(_mac_sonu); _mac_sonu.goster(self)
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
+var _tar := {}                    # taraftar durumu (gölgelendiriciye)
 
 func _takimlar():
 	var renk := {1: [Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1)],
@@ -473,8 +477,21 @@ func _process(_dt: float):
 	if mac and stadyum:
 		# tribün uğultusu / coşku pozisyona göre: top kalelere yaklaştıkça artar; gol anında gol atanın taraftarı
 		var c := 0.25 + 0.75 * smoothstep(30.0, 50.0, absf(top.position.x))
-		var gol: bool = mac.durum == "gol"
-		stadyum.cosku(c, 1.0 if gol and mac._gol_atan == 1 else 0.0, 1.0 if gol and mac._gol_atan == -1 else 0.0)
+		var gol: bool = mac.durum == "gol" and not mac._gol.is_empty() and mac._gol.get("asama", "") == "sevinc"
+		# taraf: stadyumdaki "ev" taraftarı ev sahibi takımın (kullanıcı deplasmandaysa rakip)
+		var ev_t := 1 if ev_sahibi_adi() == takim_adi(1) else -1
+		var hedef_gol_ev := 1.0 if gol and mac._gol_atan == ev_t else 0.0
+		var hedef_gol_dep := 1.0 if gol and mac._gol_atan == -ev_t else 0.0
+		_tar["gol_ev"] = move_toward(float(_tar.get("gol_ev", 0.0)), hedef_gol_ev, _dt * (2.0 if hedef_gol_ev > 0.0 else 0.25))
+		_tar["gol_dep"] = move_toward(float(_tar.get("gol_dep", 0.0)), hedef_gol_dep, _dt * (2.0 if hedef_gol_dep > 0.0 else 0.25))
+		_tar["uzgun_ev"] = move_toward(float(_tar.get("uzgun_ev", 0.0)), hedef_gol_dep, _dt * (1.5 if hedef_gol_dep > 0.0 else 0.2))
+		_tar["uzgun_dep"] = move_toward(float(_tar.get("uzgun_dep", 0.0)), hedef_gol_ev, _dt * (1.5 if hedef_gol_ev > 0.0 else 0.2))
+		_tar["cosku"] = lerpf(float(_tar.get("cosku", 0.3)), c, clampf(_dt * 1.5, 0.0, 1.0))
+		if mac.durum == "bitti":
+			var f: int = mac.skor[1] - mac.skor[-1]
+			if f == 0 and mac.penalti.size() == 2: f = signi(mac.penalti[0] - mac.penalti[1])
+			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
+		stadyum.taraftar_durum(_tar)
 
 # Üç adlandırılabilir taktik ön ayarı (istem §6.3): varsa yükler, yoksa şimdiki taktiği kaydeder.
 func taktik_on_ayar(i: int):

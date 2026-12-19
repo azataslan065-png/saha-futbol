@@ -1,7 +1,7 @@
 # Stadyum (istem §2): çatılı dört tribün (eğimli basamaklar, koltuk sıraları), GPU'da çoğaltılan hareketli taraftarlar
 # (MultiMesh; ayakta durma, zıplama, gol anında kollar havada; ev sahibi renkleri ağırlıklı), LED reklam panoları (kayan),
 # yedek kulübeleri ve teknik alan, kamera ve fotoğrafçılar, dört ışık kulesi, saha çevresinde koşu bandı.
-# Taraftar sayısı kaliteye göre: yüksek 9000 · orta 6000 · düşük 2400 (düşük performans modu: hareket de azalır).
+# Taraftar: her koltukta bir kişi (Z10; düşük kalitede basit model).
 extends Node3D
 
 const X := 52.5
@@ -146,35 +146,53 @@ func _koltuklar(yerler: Array, renk: Color):
 	mi.material_override = mt; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-# Taraftar: alçak çokgenli insan (gövde, baş, iki kol tek mesh). Animasyon gölgelendiricide: kişiye özel faz
-# (INSTANCE_CUSTOM.r), coşku (uniform) ile zıplama; gol anında (uniform gol) kollar havaya kalkar.
+# Taraftar (Z10): her koltukta bir taraftar (TaraftarMesh: eklemli insan, atkı, bayrak; gölgelendiricide oturup kalkar,
+# gol / maç sonu tepkileri). Deplasman taraftarı bir kale arkası tribününün bir bölümünde toplanır; diğer yerlerin
+# çoğu ev sahibi, bir kısmı tarafsız. Kale arkalarındaki ultrasların çoğu hep ayakta ve bayraklı / atkılı.
+# Kalite: yüksek ve orta tam model, düşük basit model (aksesuarsız) — hepsinde her koltuk dolu.
 func _taraftarlar(yerler: Array, ev: Color, dep: Color):
-	var adet: int = {"yuksek": 9000, "orta": 6000, "dusuk": 2400}.get(Ayar.kalite, 6000)
-	yerler.shuffle()
-	yerler = yerler.slice(0, mini(adet, yerler.size()))
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true; mm.use_custom_data = true
-	mm.mesh = _insan_mesh()
+	mm.mesh = TaraftarMesh.olustur(Ayar.kalite == "dusuk")
 	mm.instance_count = yerler.size()
+	var X := Ayar.SAHA_X
 	for i in yerler.size():
 		var tr: Transform3D = yerler[i][0]
-		tr = tr.rotated_local(Vector3.UP, PI + randf_range(-0.25, 0.25))
-		tr.basis = tr.basis.scaled(Vector3.ONE * randf_range(0.92, 1.08))
+		var sira: int = yerler[i][1]
+		var yon: float = yerler[i][2]
+		tr = tr.rotated_local(Vector3.UP, PI + randf_range(-0.12, 0.12))
+		tr.basis = tr.basis.scaled(Vector3.ONE * randf_range(0.93, 1.06))
 		mm.set_instance_transform(i, tr)
+		var p := tr.origin
+		var kale_arkasi := absf(p.x) > X + 2.0
+		var deplasman_bolumu := p.x > X + 2.0 and p.z < 6.0            # bir kale arkasının yarısı: deplasman tribünü
 		var r := randf()
-		var c: Color = ev if r < 0.62 else (dep if r < 0.8 else Color.from_hsv(randf(), 0.25, randf_range(0.25, 0.9)))
-		mm.set_instance_color(i, c.darkened(randf_range(0.0, 0.3)))
-		mm.set_instance_custom_data(i, Color(randf(), randf(), 1.0 if r < 0.62 else 0.0, 0))
+		var takim := 1.0; var c := ev
+		if deplasman_bolumu: takim = 0.0 if r < 0.9 else 1.0
+		elif r > 0.86: takim = 0.5
+		if takim == 0.0: c = dep
+		elif takim == 0.5: c = Color.from_hsv(randf(), 0.25, randf_range(0.3, 0.9))
+		var akt := randf() * (0.88 if not kale_arkasi else 1.0)
+		if kale_arkasi and randf() < 0.55: akt = randf_range(0.83, 1.0)  # ultras
+		var aks := 0.0
+		var ra := randf()
+		if takim != 0.5:
+			if ra < (0.5 if kale_arkasi else 0.32): aks = 0.5           # atkı
+			elif ra < (0.62 if kale_arkasi else 0.37): aks = 1.0        # bayrak
+		mm.set_instance_color(i, c.darkened(randf_range(0.0, 0.22)))
+		mm.set_instance_custom_data(i, Color(randf(), akt, takim, aks))
 	var mi := MultiMeshInstance3D.new(); mi.name = "Taraftar"; mi.multimesh = mm
 	taraftar_mat = ShaderMaterial.new(); taraftar_mat.shader = load("res://dunya/taraftar.gdshader")
 	mi.material_override = taraftar_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
+# taraftar durumu (ana her kare): coşku, gol sevinci / üzüntüsü, maç sonu
+func taraftar_durum(d: Dictionary):
+	if taraftar_mat == null: return
+	for k in d: taraftar_mat.set_shader_parameter(k, d[k])
+
 func cosku(deger: float, gol_ev: float, gol_dep: float):
-	if taraftar_mat:
-		taraftar_mat.set_shader_parameter("cosku", deger)
-		taraftar_mat.set_shader_parameter("gol_ev", gol_ev)
-		taraftar_mat.set_shader_parameter("gol_dep", gol_dep)
+	taraftar_durum({"cosku": deger, "gol_ev": gol_ev, "gol_dep": gol_dep})
 
 func _insan_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
