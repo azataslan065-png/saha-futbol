@@ -95,7 +95,9 @@ func _ready():
 		if tur in ["faul", "ofsayt", "sari", "kirmizi", "ikinci_sari"]: Ses.cal("duduk", 0.9)
 		if tur == "devre_arasi": Ses.cal("duduk_devre", 0.9)
 		if tur == "mac_sonu": Ses.cal("duduk_son", 0.9)
-		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_tekrari(_v)
+		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_klibi(_v)
+		if tur == "gol_tekrar": _gol_tekrari()
+		if tur == "sevinc_sec": _sevinc_secenekleri()
 		if tur == "mac_sonu" and (not mac.yapay_ev or izleme()): _mac_bitti())
 	top.direge_carpti.connect(func(g): Ses.cal_konum("direk", clampf(g / 15.0, 0.3, 1.0), top.position); _tribun_patlama = maxf(_tribun_patlama, 0.6))
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal_konum("sekme", clampf(g / 14.0, 0.15, 0.6), top.position))
@@ -174,15 +176,44 @@ func takim_adi(t: int) -> String:
 	if t == 1: return Ayar.profil.takim if Ayar.profil.get("takim", "") != "" else "EV"
 	return Ayar.mac.get("rakip_adi", "Fehimspor FK" if Ayar.profil.get("takim", "") != "Fehimspor FK" else "Naimspor FK")
 
-func _gol_tekrari(veri: Dictionary):
-	await get_tree().create_timer(1.4).timeout
+# gol: 1,4 sn sonra klip saklanır (gol öncesi hamle kayıtta); tekrar sevinçten sonra oynar (mac "gol_tekrar" olayı)
+func _gol_klibi(veri: Dictionary):
+	await get_tree().create_timer(1.4, false).timeout
 	var o = veri.get("oyuncu")
 	var yazi: String = (o.bilgi.get("soyad", "") if o else "") + (" (k.k.)" if veri.get("kendi_kalesine", false) else "")
 	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0))
-	if not Ayar.tekrarlar or (mac.yapay_ev and not izleme()) or ag: return       # çevrimiçi maçta oyun durmaz
+
+func _gol_tekrari():
+	_sevinc_kapat()
+	if not Ayar.tekrarlar or (mac.yapay_ev and not izleme()) or ag or tekrar.klipler.is_empty(): return   # çevrimiçi maçta oyun durmaz
 	mac.bekle = true
-	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]], "TEKRAR  %d'  %s" % [veri.get("dakika", 0), yazi])
+	await tekrar.oynat(tekrar.klipler[-1].kareler, [["yayin", 1.0], ["kale", 0.5]])
 	mac.bekle = false
+
+# Gol sevinci seçimi (kullanıcının golü): ekranın en sağında, dikeyde ortalı, eşit boyutlu 3 düğme; seçilmezse sevinç yok
+var _sevinc_kutu: VBoxContainer
+const SEVINCLER := [["Yumruk", "sevinc_1"], ["Taraftarı coştur", "sevinc_2"], ["Zıpla", "zipla"]]
+func _sevinc_secenekleri():
+	_sevinc_kapat()
+	var cl := CanvasLayer.new(); cl.layer = 6; add_child(cl)
+	if dokunmatik: dokunmatik.gizli_dugmeler = true           # sağdaki oyun düğmeleri seçeneklerle çakışmasın
+	_sevinc_kutu = VBoxContainer.new(); _sevinc_kutu.add_theme_constant_override("separation", 14); cl.add_child(_sevinc_kutu)
+	for s in SEVINCLER:
+		var b := Tema.dugme(s[0], func(): mac.sevinc_yap(s[1]); Ses.tus(); _sevinc_kapat(), false, 22)
+		b.custom_minimum_size = Vector2(230, 66)
+		_sevinc_kutu.add_child(b)
+	await get_tree().process_frame
+	var g: Vector2 = get_viewport().get_visible_rect().size
+	var k: Vector4 = Tema.guvenli_kenar()
+	_sevinc_kutu.position = Vector2(g.x - 230 - 26 - k.z, (g.y - _sevinc_kutu.size.y) * 0.5)
+	await get_tree().create_timer(4.5, false).timeout
+	_sevinc_kapat()
+
+func _sevinc_kapat():
+	if _sevinc_kutu and is_instance_valid(_sevinc_kutu):
+		_sevinc_kutu.get_parent().queue_free()
+		if dokunmatik and ag_rol() != "izle" and not izleme(): dokunmatik.gizli_dugmeler = false
+	_sevinc_kutu = null
 
 func ag_bitti():
 	if ag and ag.rol == "izle":                # izleyici: ödül/kadro işlemi yok, sonuç yazısı ve menüye dönüş
@@ -367,6 +398,13 @@ func _kamera(dt: float):
 		var k: Array = KAMERA.get(kamera_turu, KAMERA.yayin)
 		# odak: top ağırlıklı, kontrol edilen oyuncu biraz; ileri bakış topun süzülmüş hızıyla (en çok 6 m)
 		var ham := top_p.lerp(kon_p, 0.2) + _top_hiz_f.limit_length(12.0) * 0.4
+		# gol akışı: sevinçte golcü, dönüşte topu getiren kaleci / orta saha
+		if mac.durum == "gol" and not mac._gol.is_empty():
+			var go = mac._gol.get("atan")
+			if mac._gol.asama == "sevinc" and go and is_instance_valid(go): ham = go.position
+			elif mac._gol.asama == "don": ham = top_p.lerp(Vector3.ZERO, 0.5)
+		elif mac.durum == "duran" and mac.duran.has("hz") and is_instance_valid(mac.duran.vurucu):
+			ham = mac.duran.vurucu.position.lerp(top_p, 0.3)   # hazırlıkta topu getiren vurucu
 		ham.y = 0.0
 		# ölü bölge: 1,5 m içindeki kıpırtılar kamerayı oynatmaz
 		var fark := ham - _odak_f; fark.y = 0

@@ -36,8 +36,9 @@ func kaydet():
 func gol_klibi_sakla(yazi: String, dk: int):
 	klipler.append({"yazi": yazi, "dakika": dk, "kareler": _tampon.slice(maxi(0, _tampon.size() - 420))})
 
-func _unhandled_input(e: InputEvent):
-	if oynuyor and ((e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed)): _atla = true
+# Tekrar ekranı: yalnız sol üstte "POZİSYON TEKRARI" etiketi, sağ üstte geçiş tuşları (GEÇ: tekrarı bitir); oyun
+# arayüzü (skor, radar, düğmeler) tekrar boyunca gizli. Ekranın herhangi bir yerine dokunmak artık tekrarı geçmez.
+func atla(): _atla = true
 
 # Kareleri oynatır. kameralar: [["yayin"|"kale"|"yan", hız], ...]
 func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
@@ -58,7 +59,9 @@ func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
 		_uygula(kareler[bas]); _kamera(tur, kareler, bas)   # açı değişimi: geçişsiz, doğrudan kesme
 		if ilk:
 			await get_tree().physics_frame
-			gecis.rozet_yazi = "TEKRAR"
+			gecis.rozet_yazi = "POZİSYON TEKRARI"
+			gecis.gec_goster(true, atla)
+			if ana.dokunmatik: ana.dokunmatik.visible = false
 			gecis.ac()
 			ilk = false
 		while t < kareler.size() - 1 and not _atla:
@@ -66,8 +69,10 @@ func oynat(kareler: Array, kameralar: Array, _yazi := "TEKRAR") -> void:
 			_kamera(tur, kareler, int(t))
 			await get_tree().physics_frame
 			t += hiz
+	gecis.gec_goster(false)
 	await gecis.kapat()                              # pozisyon sonu: amblem geçişi → canlı
 	gecis.rozet_yazi = ""
+	if ana.dokunmatik: ana.dokunmatik.visible = true
 	_uygula(son)
 	top.set_physics_process(true)
 	if ana.dokunmatik: ana.dokunmatik.gizli_dugmeler = gizliydi

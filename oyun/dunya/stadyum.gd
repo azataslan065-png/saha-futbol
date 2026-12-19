@@ -66,8 +66,8 @@ func kur(ev_renk: Color, dep_renk: Color):
 			_kutu(t * Transform3D(Basis(), Vector3(k, (ust + 4.2) * 0.5, arka_z + 0.6)), Vector3(0.5, ust + 4.2, 0.5), koyu).reparent(grup)
 		# LED pano: saha kenarında, sahaya dönük
 		if y == yanlar[1]:                      # ana tribün: orta çizgi hizasında oyuncu tüneli için boşluk
-			var ll := (L - 16.0 - 5.0) * 0.5
-			for sx in [-1.0, 1.0]: _led(t * Transform3D(Basis(), Vector3(sx * (ll * 0.5 + 2.5), 0.5, 3.6)), ll)
+			var ll := (L - 16.0 - 14.0) * 0.5          # 14 m boşluk: pano tünele bitişik değil (her yanda ~5 m açıklık)
+			for sx in [-1.0, 1.0]: _led(t * Transform3D(Basis(), Vector3(sx * (ll * 0.5 + 7.0), 0.5, 3.6)), ll)
 		else:
 			_led(t * Transform3D(Basis(), Vector3(0, 0.5, 3.6)), L - 16.0)
 		# koltuk ve taraftar yerleri

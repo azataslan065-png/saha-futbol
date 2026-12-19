@@ -14,7 +14,12 @@ const SARI := Color(1.0, 0.78, 0.16)
 var _f := 0.0                         # 0 açık · 1 tam kapalı · 1..2 açılış
 var _cizim: Control
 var _rozet: Control
-var rozet_yazi := ""                  # tekrar sürerken sol üstte küçük "TEKRAR" etiketi ("" gizli)
+# tekrar sürerken sol üstte küçük "TEKRAR" etiketi ("" gizli). Değişince hemen yeniden çizilir (önceden boşaltılınca
+# yeniden çizilmediği için son çizilen etiket maç sonuna kadar ekranda kalıyordu)
+var rozet_yazi := "":
+	set(v):
+		rozet_yazi = v
+		if _rozet: _rozet.queue_redraw()
 
 func _ready():
 	layer = 20
@@ -27,6 +32,20 @@ func _ready():
 	_rozet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rozet.draw.connect(_rozet_ciz)
 	add_child(_rozet)
+
+# sağ üstte geçiş tuşu (tekrarı geç)
+var _gec: Button
+func gec_goster(goster: bool, f := Callable()):
+	if _gec == null:
+		_gec = Tema.dugme("GEÇ  ›", func(): pass, false, 22)
+		_gec.custom_minimum_size = Vector2(140, 56)
+		add_child(_gec)
+		_gec.pressed.connect(func(): Ses.tus(); if _gec.has_meta("f"): (_gec.get_meta("f") as Callable).call())
+	if f.is_valid(): _gec.set_meta("f", f)
+	var k: Vector4 = Tema.guvenli_kenar()
+	_gec.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	_gec.position = Vector2(_cizim.size.x - 140 - 24 - k.z, 24 + k.y)
+	_gec.visible = goster
 
 func _process(_dt):
 	if rozet_yazi != "": _rozet.queue_redraw()
@@ -132,7 +151,7 @@ func _rozet_ciz():
 	var c := _rozet
 	var f := Tema.yazi("Bold")
 	var kenar: Vector4 = Tema.guvenli_kenar()
-	var p := Vector2(24 + kenar.x, 96 + kenar.y)
+	var p := Vector2(24 + kenar.x, 24 + kenar.y)
 	var gen := f.get_string_size(rozet_yazi, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	_kapsul_c(c, Rect2(p, Vector2(gen + 64, 40)), Color(LACI, 0.9))
 	var m := p + Vector2(24, 20)                       # küçük "A" işareti

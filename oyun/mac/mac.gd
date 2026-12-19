@@ -162,8 +162,11 @@ func adim(dt: float, giris):
 	_oyun_t += dt
 	match durum:
 		"gol":
-			durum_sure -= dt; _olu_sure += dt
-			if durum_sure <= 0.0: baslama_vurusu(-_gol_atan)
+			_olu_sure += dt
+			if not _gol.is_empty(): _gol_akis(dt)        # sevinç → tekrar → yerlerine dönüş → santra
+			else:
+				durum_sure -= dt
+				if durum_sure <= 0.0: baslama_vurusu(-_gol_atan)
 		"devre_arasi":
 			if not (ana.get("toren") and ana.toren.calisiyor()): durum_sure -= dt   # soyunma odasına gidiş / dönüş sürerken bekler
 			if durum_sure <= 0.0:
@@ -273,6 +276,26 @@ func _kullanici(dt: float, g):
 	fz = fz.lerp(ham, 1.0 - exp(-dt * 16.0)); _cubuk_f[tk] = fz
 	var istek := fz if fz.length() > 0.1 else Vector3.ZERO
 	var maks := 7.9 if g.basili["kos"] else 5.6
+	# top kendi kalecimizin elinde: kaleci bekler, kullanıcı başlatır — çubuk yönü (yoksa ileri); PAS: elle atış,
+	# ORTA / ŞUT: uzun vole. Bu sırada saha oyuncusu yerinde, takım arkadaşları açılır.
+	if kaleci_elde and _takim(kaleci_elde) == tk and durum == "oyun":
+		var kl := kaleci_elde
+		var ky := istek if istek.length() > 0.2 else Vector3(hy(tk), 0, 0)
+		ky.x = absf(ky.x) * hy(tk) if absf(ky.x) > 0.05 else ky.x            # kendi kalesine atmaz
+		kl.rotation.y = lerp_angle(kl.rotation.y, atan2(ky.x, ky.z), clampf(dt * 8.0, 0.0, 1.0))
+		kontrol.sur(Vector3.ZERO, dt)
+		if g.birak.has("pas") or g.birak.has("orta") or g.birak.has("sut"):
+			kaleci_elde = null; _karar[kl.get_instance_id()] = 99.0
+			top.position = kl.position + kl.global_transform.basis.z * 0.8 + Vector3(0, 0.6, 0)
+			if g.birak.has("pas"): kl.eylem("kl_firlat", 1.2); _pas(kl, ky, "yer")
+			else: kl.eylem("kl_vole", 1.2); _pas(kl, ky, "hava")
+		return
+	if durum == "gol" and not _gol.is_empty():
+		if _gol.asama == "don" and (g.birak.has("pas") or g.birak.has("sut") or g.birak.has("orta")): _gol.t = 99.0   # dönüşü hızlandır
+		return
+	if durum == "duran" and duran.has("hz"):          # duran top hazırlığı: herkes yerine yürür; bir tuş hazırlığı geçer
+		if g.birak.has("pas") or g.birak.has("sut") or g.birak.has("orta"): _hazirlik_bitir()
+		return
 	if durum == "duran":
 		if duran.vurucu == kontrol:
 			kontrol.sur(Vector3.ZERO, dt)
@@ -918,12 +941,12 @@ func _kurallar():
 				return
 			_kacan_ofsayt = {}
 			skor[_gol_atan] += 1; ist[_gol_atan]["gol"] += 1
-			durum = "gol"; durum_sure = 3.5; surucu = null
+			durum = "gol"; durum_sure = 99.0; surucu = null
 			_yaz("GOOOL!", 2.8)
 			var atan: Futbolcu = _son_dokunan if _son_dokunan and _takim(_son_dokunan) == _gol_atan else null
 			_olay("gol", atan, {"kendi_kalesine": _son_dokunan != null and _takim(_son_dokunan) != _gol_atan})
 			if OS.get_cmdline_user_args().has("--gol-iz"): print("GOL t=%d son=%s (%s) kaleci=%s hiz=%s y=%.2f" % [_gol_atan, _son_dokunan.name if _son_dokunan else "-", _takim(_son_dokunan) if _son_dokunan else 0, _kaleci(_son_dokunan) if _son_dokunan else false, top.hiz.snapped(Vector3.ONE*0.1), p.y])
-			if atan: atan.eylem(["sevinc_1", "sevinc_2", "alkis"][randi() % 3], 1.0)
+			_gol_akis_baslat(atan)
 			return
 		var savunan := 1 if signf(p.x) == -hy(1) else -1     # bu kaleyi savunan takım
 		if _son_dokunan and _takim(_son_dokunan) == savunan:
@@ -939,6 +962,9 @@ func _kurallar():
 const DURAN_YAZI := {"serbest": "SERBEST VURUŞ", "korner": "KORNER", "penalti": "PENALTI", "tac": "TAÇ", "kale": "KALE VURUŞU"}
 
 func _duran_baslat(tur: String, t: int, nokta: Vector3):
+	var eski := {}                                    # hazırlık için: herkesin şimdiki yeri (dizilişten sonra geri konur)
+	for tt in [1, -1]: for o in _aktif(tt): eski[o] = [o.position, o.rotation.y]
+	var top_eski := top.position; var top_hiz := top.hiz
 	surucu = null; _ofsayt_aday = null
 	durum = "duran"
 	if DURAN_YAZI.has(tur): _yaz(DURAN_YAZI[tur], 1.5)
@@ -963,6 +989,145 @@ func _duran_baslat(tur: String, t: int, nokta: Vector3):
 	top.position = Vector3(nokta.x, Top.R if tur != "tac" else 2.1, nokta.z); top.vur(Vector3.ZERO)
 	if tur == "tac": top.position.z = signf(nokta.z) * (Ayar.SAHA_Z - 0.2)
 	_dizil(tur, t, nokta)
+	if tur != "baslama" and not antrenman: _hazirlik_kur(eski, top_eski, top_hiz)
+
+# ═════════════ duran top hazırlığı (gerçek maç akışı) ═════════════
+# Diziliş hesaplanır ama kimse ışınlanmaz: oyuncular yeni yerlerine yürür/koşar. Vurucu topun gittiği yere gider, topu
+# eline alıp vuruş noktasına taşır ve yere koyar (taçta başının üstüne kaldırır). Top çok uzağa gittiyse (kale arkası,
+# tribün dibi) top toplayıcı topu noktaya atar, vurucu doğrudan noktaya yürür. En fazla ~7 sn; bir tuş hazırlığı geçer.
+func _hazirlik_kur(eski: Dictionary, top_eski: Vector3, top_hiz: Vector3):
+	var hedef := {}
+	for o in eski:
+		hedef[o] = [o.position, o.rotation.y]
+		o.position = eski[o][0]; o.rotation.y = eski[o][1]
+	var top_hedef := top.position
+	top.position = Vector3(top_eski.x, maxf(top_eski.y, Top.R), top_eski.z)
+	var uzak := Vector2(top_eski.x - top_hedef.x, top_eski.z - top_hedef.z).length() > 14.0
+	if uzak:                                          # top toplayıcı atışı (yaklaşık balistik, ~1,3 sn)
+		var T := 1.3; var d := top_hedef - top.position
+		top.position.y = maxf(top.position.y, 1.0); d = top_hedef - top.position
+		top.vur(Vector3(d.x / T, (d.y + 0.5 * Top.G * T * T) / T, d.z / T) * 1.08)
+	else: top.vur(top_hiz.limit_length(5.0))
+	duran["hz"] = {"hedef": hedef, "t": 0.0, "asama": "getir", "top_hedef": top_hedef, "uzak": uzak}
+
+func _yuru(o: Futbolcu, hedef: Vector3, roty: float, dt: float, hmax: float) -> bool:
+	var d := hedef - o.position; d.y = 0
+	o.bakis = Vector3.ZERO
+	if d.length() > 0.3:
+		o.sur(d.normalized() * clampf(d.length() * 1.8, 0.9, hmax), dt); return false
+	o.sur(Vector3.ZERO, dt)
+	o.rotation.y = lerp_angle(o.rotation.y, roty, clampf(dt * 6.0, 0.0, 1.0))
+	return true
+
+func _hazirlik(dt: float):
+	var h: Dictionary = duran.hz
+	h.t += dt
+	var v: Futbolcu = duran.vurucu
+	var herkes := true
+	for o in h.hedef:
+		if o == v or not is_instance_valid(o): continue
+		if not _yuru(o, h.hedef[o][0], h.hedef[o][1], dt, 5.2): herkes = false
+	var vh: Array = h.hedef.get(v, [v.position, v.rotation.y])
+	var sag := v.global_transform.basis.z
+	match h.asama:
+		"getir":
+			if h.uzak:
+				var vardi := _yuru(v, vh[0], vh[1], dt, 5.5)
+				if vardi and h.t > 1.5: h.asama = "koy"
+			else:
+				var bp := top.position; bp.y = 0
+				_yuru(v, bp - (bp - v.position).normalized() * 0.4, v.rotation.y, dt, 5.5)
+				if Vector2(bp.x - v.position.x, bp.z - v.position.z).length() < 0.9: h.asama = "tasi"
+		"tasi":                                       # top ellerde (bel hizası), vuruş noktasına taşınır
+			top.position = v.position + sag * 0.35 + Vector3(0, 1.0, 0); top.vur(Vector3.ZERO)
+			if _yuru(v, vh[0], vh[1], dt, 4.2): h.asama = "koy"
+		"koy":
+			top.position = h.top_hedef; top.vur(Vector3.ZERO)
+			_yuru(v, vh[0], vh[1], dt, 3.0)
+			h.asama = "bekle"
+		"bekle":
+			top.position = h.top_hedef; top.vur(Vector3.ZERO)
+			if _yuru(v, vh[0], vh[1], dt, 3.0) and herkes: _hazirlik_bitir(); return
+	if h.t > 7.0: _hazirlik_bitir()
+
+func _hazirlik_bitir():
+	if not duran.has("hz"): return
+	var h: Dictionary = duran.hz
+	for o in h.hedef:
+		if is_instance_valid(o): o.position = h.hedef[o][0]; o.rotation.y = h.hedef[o][1]; o.hiz = Vector3.ZERO
+	top.position = h.top_hedef; top.vur(Vector3.ZERO)
+	duran.erase("hz"); duran.sure = 0.0
+
+# ═════════════ gol akışı ═════════════
+# 1) sevinç (~5 sn): golcü köşe bayrağına / tribüne koşar, takım arkadaşları ona koşar, rakip başını sallayıp yürür.
+#    Golcü kullanıcınınsa ekranda 3 sevinç seçeneği çıkar (seçmezse sevinç yok); yapay zekâ golcüsü kendisi seçer.
+# 2) tekrar (ana, "gol_tekrar" olayı; mac.bekle iken akış durur)
+# 3) dönüş: herkes başlama yerine yürür; gol yiyen kaleci topu ağlardan alıp orta sahaya atar → santra
+var _gol := {}
+func _gol_akis_baslat(atan: Futbolcu):
+	var kose := Vector3(signf(top.position.x) * (Ayar.SAHA_X - 4.0), 0, Ayar.SAHA_Z - 3.0)   # kamera tarafı köşe
+	_gol = {"t": 0.0, "asama": "sevinc", "atan": atan, "kose": kose, "sevinc": false, "kullanici": atan != null and _takim(atan) == 1 and not yapay_ev}
+	for o in _aktif(-_gol_atan):
+		if not _kaleci(o) and randf() < 0.6: o.eylem("hayir", 1.0)
+	if _gol.kullanici: _olay("sevinc_sec", atan, {})
+
+func sevinc_yap(ad: String):
+	if _gol.is_empty() or _gol.sevinc or _gol.atan == null: return
+	_gol.sevinc = true
+	var o: Futbolcu = _gol.atan
+	o.hiz = Vector3.ZERO
+	o.eylem(ad, 1.0)
+
+func _gol_akis(dt: float):
+	_gol.t += dt
+	var atan: Futbolcu = _gol.atan
+	match _gol.asama:
+		"sevinc":
+			if atan and is_instance_valid(atan):
+				var vardi := true
+				if not _gol.sevinc: vardi = _yuru(atan, _gol.kose, atan.rotation.y, dt, 7.5)
+				else: atan.sur(Vector3.ZERO, dt)
+				if vardi and not _gol.sevinc and not _gol.kullanici and _gol.t > 1.2: sevinc_yap(["sevinc_1", "sevinc_2", "zipla", "sevinc_3"][randi() % 4])
+				var i := 0
+				for o in _aktif(_gol_atan):
+					if o == atan or _kaleci(o): continue
+					var hedef := atan.position + Vector3(cos(i * 1.3), 0, sin(i * 1.3)) * (1.4 + (i % 3) * 0.6)
+					if o.position.distance_to(atan.position) < 25.0: _yuru(o, hedef, o.rotation.y, dt, 7.0)
+					else: _yuru(o, o.position.lerp(atan.position, 0.02), o.rotation.y, dt, 3.0)
+					i += 1
+			for o in _aktif(-_gol_atan):
+				var yer: Vector3 = o.position.lerp(Vector3(-_gol_atan * hy(1) * 8.0, 0, o.position.z * 0.8), 0.01)
+				_yuru(o, yer, o.rotation.y, dt, 1.4)
+			for o in _aktif(_gol_atan): if _kaleci(o): o.sur(Vector3.ZERO, dt)
+			if _gol.t > (5.5 if not yapay_ev else 1.0):
+				_gol.asama = "don"; _gol.t = 0.0
+				_gol["yer"] = baslama_yerleri(-_gol_atan)
+				_gol["kl"] = takim[-_gol_atan][0]; _gol["top_asama"] = "al"
+				_olay("gol_tekrar", atan, {})               # ana tekrarı oynatır (bekle); bittiğinde akış sürer
+		"don":
+			var herkes := true
+			var kl: Futbolcu = _gol.kl
+			for o in _gol.yer:
+				if o == kl and _gol.top_asama != "bitti": continue
+				var ry := PI / 2 if hy(_takim(o)) > 0 else -PI / 2
+				if not _yuru(o, _gol.yer[o], ry, dt, 4.0 if _takim(o) == _gol_atan else 3.2): herkes = false
+			match _gol.top_asama:
+				"al":                                    # kaleci topu ağlardan alır
+					var bp := top.position; bp.y = 0
+					_yuru(kl, bp, kl.rotation.y, dt, 3.5)
+					if Vector2(bp.x - kl.position.x, bp.z - kl.position.z).length() < 1.0:
+						_gol.top_asama = "at"; kl.eylem("kl_firlat", 1.0); _gol["at_t"] = 0.5
+				"at":
+					top.position = kl.position + kl.global_transform.basis.z * 0.3 + Vector3(0, 1.4, 0); top.vur(Vector3.ZERO)
+					kl.sur(Vector3.ZERO, dt)
+					_gol.at_t -= dt
+					if _gol.at_t <= 0.0:                 # orta noktaya atış
+						var T := 1.8; var d := Vector3(0, Top.R, 0) - top.position
+						top.vur(Vector3(d.x / T, (d.y + 0.5 * Top.G * T * T) / T, d.z / T) * 1.1)
+						_gol.top_asama = "bitti"
+			if (herkes and _gol.top_asama == "bitti" and _gol.t > 2.5) or _gol.t > 12.0:
+				_gol = {}
+				baslama_vurusu(-_gol_atan)
 
 # Duran topta diziliş: serbest vuruşta baraj (9,15 m), kornerde ceza sahası, penaltıda kaleci çizgide, diğerleri dışarıda.
 func _dizil(tur: String, t: int, nokta: Vector3):
@@ -1004,6 +1169,7 @@ func _dizil(tur: String, t: int, nokta: Vector3):
 		if d.length() < 9.15: o.position = nokta + d.normalized() * 9.3
 
 func _duran_top(dt: float, g):
+	if duran.has("hz"): _hazirlik(dt); return
 	duran.sure += dt
 	var v: Futbolcu = duran.vurucu
 	top.position = Vector3(duran.nokta.x, top.position.y, top.position.z) if duran.tur != "tac" else top.position
@@ -1094,6 +1260,7 @@ func _en_yakin(liste: Array, p: Vector3) -> Futbolcu:
 # Pres: topa en çabuk ulaşacak oyuncu (tahminle) basar, gerideyse kale tarafını keser; ikinci oyuncu kaleye giden
 # yolu kapatır, tehlikeli bölgede iki oyuncu bloke yapar; diğerleri pas yollarını kapatır.
 func _yapay_zeka(dt: float):
+	if (durum == "duran" and duran.has("hz")) or (durum == "gol" and not _gol.is_empty()): return    # oyuncuları akış yürütür
 	for t in [1, -1]:
 		var aktif := _aktif(t)
 		# hücum: top bizdeyse ya da pas yolda (son dokunan bizden). Önceden pas anında "savunma" sayılıp forvetler
@@ -1197,6 +1364,8 @@ func _topla_ai(o: Futbolcu, t: int, dt: float):
 	var baski := 99.0
 	for r in _aktif(-t): baski = minf(baski, r.position.distance_to(o.position))
 	if _kaleci(o):
+		if t == 1 and not yapay_ev:                     # kullanıcının kalecisi: oyunu kullanıcı başlatır (PAS el ile, ORTA/ŞUT uzun)
+			o.sur(Vector3.ZERO, dt); return
 		if _karar.get(k, 0.0) <= -9.0 or _karar[k] > 2.0: _karar[k] = randf_range(1.0, 2.0)
 		if _karar[k] <= 0.0:
 			_karar[k] = 99.0
