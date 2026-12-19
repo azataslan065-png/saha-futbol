@@ -1,0 +1,66 @@
+// SAHA FUTBOL telefon bildirimi aktarıcısı (2026-12-20).
+// Yönetim Paneli → Merkez → SAHA FUTBOL → Bildirim'de "Telefona bildirim" seçilen kayıtlar ortak veritabanında
+// test/uygulamaBildirim/saha-futbol altına yazılır (telefon: true). Bu betik 5 dakikada bir onları okur ve oyunun kendi
+// Firebase projesinden (saha-futbol-test) "hepsi" konusuna Firebase Cloud Messaging ile gönderir; oyunu kuran her
+// telefon bildirimi alır. Gönderilenler saha-futbol-test veritabanında pushGonderilen/<id> altında işaretlenir.
+// Ortak veritabanını okumak için anonim oturum açılır; yenileme anahtarı saklanır (her çalışmada yeni hesap açılmaz).
+const admin = require('firebase-admin');
+const ORTAK_API = 'AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY';
+const ORTAK_DB = 'https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app';
+const OYUN_DB = 'https://saha-futbol-test-default-rtdb.europe-west1.firebasedatabase.app';
+const YOL = 'test/uygulamaBildirim/saha-futbol';
+const KONU = 'hepsi';
+function anahtar(){
+  const t = process.env.SA || '';
+  try{ return JSON.parse(t); }catch(e){}
+  return JSON.parse(t.replace(/\r\n|\r|\n/g, '\\n'));
+}
+async function jsonPost(url, govde, tur){
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': tur || 'application/json' }, body: tur ? govde : JSON.stringify(govde) });
+  return r.json();
+}
+(async () => {
+  admin.initializeApp({ credential: admin.credential.cert(anahtar()), databaseURL: OYUN_DB });
+  const db = admin.database();
+  const durum = db.ref('pushGonderilen');
+  // ortak veritabanı oturumu
+  let yen = (await durum.child('_oturum').once('value')).val();
+  let tok = '';
+  if(yen){
+    const j = await jsonPost('https://securetoken.googleapis.com/v1/token?key=' + ORTAK_API, 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(yen), 'application/x-www-form-urlencoded');
+    tok = j.id_token || ''; if(j.refresh_token && j.refresh_token !== yen) await durum.child('_oturum').set(j.refresh_token);
+  }
+  if(!tok){
+    const j = await jsonPost('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + ORTAK_API, { returnSecureToken: true });
+    tok = j.idToken || ''; if(j.refreshToken) await durum.child('_oturum').set(j.refreshToken);
+  }
+  if(!tok){ console.log('::error::ortak veritabanı oturumu açılamadı'); process.exit(1); }
+  const r = await fetch(`${ORTAK_DB}/${YOL}.json?auth=${tok}&orderBy=%22zaman%22&limitToLast=30`);
+  const liste = (await r.json()) || {};
+  if(liste.error){ console.log('::error::okunamadı: ' + liste.error); process.exit(1); }
+  const simdi = Date.now();
+  const gonderilen = (await durum.once('value')).val() || {};
+  let n = 0;
+  for(const [id, b] of Object.entries(liste)){
+    if(!b || b.telefon !== true || gonderilen[id]) continue;
+    const z = Number(b.zaman) || 0;
+    if(z > simdi || simdi - z > 6 * 3600 * 1000) continue;        // planlı olan zamanını bekler; 6 saatten eskiye gönderilmez
+    const al = await durum.child(id).transaction((d) => d ? undefined : { t: simdi, durum: 'isleniyor' });
+    if(!al.committed) continue;
+    try{
+      const mid = await admin.messaging().send({
+        topic: KONU,
+        notification: { title: String(b.baslik || 'SAHA FUTBOL').slice(0, 80), body: String(b.metin || '').slice(0, 500) },
+        data: { baslik: String(b.baslik || ''), metin: String(b.metin || ''), id: String(id) },
+        android: { priority: 'high', notification: { channelId: 'genel' } }
+      });
+      await durum.child(id).set({ t: simdi, durum: 'gonderildi', mid });
+      console.log(`${id}: gönderildi (${b.baslik})`); n++;
+    }catch(e){
+      await durum.child(id).set({ t: simdi, durum: 'hata', hata: String(e && e.message || e).slice(0, 300) });
+      console.log('::error::' + id + ': ' + (e && e.message));
+    }
+  }
+  console.log(n ? `${n} bildirim gönderildi` : 'Gönderilecek bildirim yok');
+  process.exit(0);
+})().catch((e) => { console.log('::error::' + (e && e.message)); process.exit(1); });

@@ -1,0 +1,30 @@
+# SAHA FUTBOL: Yönetim Panelinden "telefona" gönderilen bildirimleri oyunun Firebase projesinden (FCM) telefonlara iletir.
+# 5 dakikada bir çalışır (GitHub zamanlanmış görevleri birkaç dakika gecikebilir).
+name: SAHA FUTBOL telefon bildirimleri
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/oyun-bildirim.yml, .github/scripts/oyun-bildirim.js]
+concurrency:
+  group: oyun-bildirim
+  cancel-in-progress: false
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bildirimleri gonder
+        env:
+          SA: ${{ secrets.FIREBASE_HIZMET }}
+        run: |
+          cd "$RUNNER_TEMP" && npm i --silent firebase-admin@12 >/dev/null 2>&1
+          NODE_PATH="$RUNNER_TEMP/node_modules" node "$GITHUB_WORKSPACE/.github/scripts/oyun-bildirim.js"

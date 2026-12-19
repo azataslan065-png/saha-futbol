@@ -69,6 +69,29 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
           sed -i 's/^ *//' "$HOME/.config/godot/editor_settings-4.6.tres"
+      - name: Telefon bildirimi (Firebase Cloud Messaging) — Gradle derlemesi
+        # google-services.json hizmet hesabıyla Firebase'den alınır (depoya konmaz); başarısız olursa APK bildirimsiz derlenir
+        continue-on-error: true
+        env:
+          SA: ${{ secrets.FIREBASE_HIZMET }}
+        run: |
+          set -e
+          pip install --quiet google-auth >/dev/null 2>&1
+          python3 oyun/android_ek/gs_al.py saha-futbol-test com.azat.sahafutbol.test /tmp/google-services.json
+          cd oyun
+          rm -rf android && mkdir -p android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/$GODOT_SABLON/android_source.zip" -d android/build
+          printf '%s' "$GODOT_SABLON" > android/.build_version
+          touch android/.gdignore
+          python3 android_ek/kur.py android/build /tmp/google-services.json com.azat.sahafutbol.test
+          # yalnız "Android" (test) ön ayarında Gradle derlemesi
+          python3 - <<'PY'
+          import re
+          p = 'export_presets.cfg'; s = open(p).read()
+          i = s.index('gradle_build/use_gradle_build=false'); s = s[:i] + 'gradle_build/use_gradle_build=true' + s[i + len('gradle_build/use_gradle_build=false'):]
+          open(p, 'w').write(s)
+          PY
+          grep -n "use_gradle_build" export_presets.cfg | head -2
       - name: Derle
         run: |
           cd oyun

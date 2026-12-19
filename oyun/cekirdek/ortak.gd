@@ -68,6 +68,17 @@ func _ready():
 	var t := Timer.new(); t.wait_time = 15.0; t.autostart = true; add_child(t); t.timeout.connect(_yokla)      # yönetici komutları en geç 15 sn
 	var n := Timer.new(); n.wait_time = 60.0; n.autostart = true; add_child(n); n.timeout.connect(_nabiz)
 	_yokla()
+	_telefon_bildirimi.call_deferred()
+
+# Telefon bildirimleri (2026-12-20): Android eklentisi (SahaBildirim, Firebase Cloud Messaging) varsa izin ister ve
+# "hepsi" konusuna abone olur. Yönetim Panelinden "Telefona bildirim" ile gönderilenler oyun kapalıyken de gelir.
+var fcm_jeton := ""
+func _telefon_bildirimi():
+	if not Engine.has_singleton("SahaBildirim"): return
+	var b = Engine.get_singleton("SahaBildirim")
+	b.connect("jeton", func(j: String): fcm_jeton = j; Ayar.profil["fcm"] = {"jeton": j, "t": int(simdi())})
+	b.connect("hata", func(h: String): push_warning("Telefon bildirimi: " + h))
+	b.baslat("hepsi")
 
 func simdi() -> float: return Time.get_unix_time_from_system() * 1000.0 + _srv_fark
 func ayar(ad: String, varsayilan: Variant = null) -> Variant:
@@ -462,6 +473,7 @@ func _bildirim_kontrol():
 	for id in idler:
 		var b: Dictionary = bildirimler[id]
 		if gor.has(id) or float(b.get("zaman", 0)) > s or s - float(b.get("zaman", 0)) > 7 * 86400000.0: continue
+		if b.get("icte", true) == false: continue          # yalnız telefona gönderilmiş: açılır kutu yok (zil listesinde durur)
 		if _kutu_sira.any(func(k): return k.id == "b:" + id): continue
 		kutu(str(b.get("baslik", "Bildirim")), str(b.get("metin", "")), "b:" + id, func():
 			var g: Dictionary = Ayar.profil.get("bildirim_gor", {}); g[id] = 1; Ayar.profil["bildirim_gor"] = g; Ayar.kaydet())
