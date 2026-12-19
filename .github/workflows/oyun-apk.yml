@@ -103,6 +103,14 @@ jobs:
           grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -40
           ls -la build
           test -f build/SAHA-Futbol-Test.apk
+      - name: Telefon bildirimi APK denetimi
+        continue-on-error: true
+        run: |
+          AAPT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/ | sort -V | tail -1)aapt
+          if "$AAPT" dump xmltree oyun/build/SAHA-Futbol-Test.apk AndroidManifest.xml | grep -q "SahaBildirim"; then echo "BİLDİRİM: eklenti APK'da var"; else echo "::warning::BİLDİRİM: eklenti APK'da yok (Gradle derlemesi yapılmadı)"; fi
+          "$AAPT" dump xmltree oyun/build/SAHA-Futbol-Test.apk AndroidManifest.xml | grep -E "POST_NOTIFICATIONS|MESSAGING_EVENT|SahaMesaj" | head -5
+          unzip -l oyun/build/SAHA-Futbol-Test.apk | grep -E "classes[0-9]*\.dex" | head
+          grep -iE "gradle|BUILD (SUCCESSFUL|FAILED)|error:" derle.log | head -20 || true
       - name: Firebase bağlantı testi
         continue-on-error: true
         run: |
