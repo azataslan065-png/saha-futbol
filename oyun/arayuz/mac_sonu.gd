@@ -118,10 +118,10 @@ func goster(a: Node3D):
 	var diger := (Lig.diger_maclar(bn) + Kupa.diger_maclar(bn)) if Ayar.mac.get("tur", "") in ["lig", "kupa", "avrupa"] else []
 	if ana.izleme() or not diger.is_empty():           # lig: haftanın diğer maçları (izle / simüle et) Lig sekmesinde
 		ikinci = ["Diğer maçlar (%d)" % diger.size() if not diger.is_empty() else "Lige dön", func(): Ayar.mac["donus_sekmesi"] = "lig"; ana.ust_menu(), not diger.is_empty()]
-	for b in [["Golleri izle", _golleri_izle, false], ikinci,
+	for b in [["Maç özeti", _mac_ozeti, false], ["Golleri izle", _golleri_izle, false], ikinci,
 			["Ana menü", func(): ana.ust_menu(), true]]:
 		var x := Tema.dugme(b[0], b[1], b[2]); x.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d.add_child(x)
-	if ana.tekrar.klipler.is_empty(): d.get_child(0).disabled = true
+	if ana.tekrar.klipler.is_empty(): d.get_child(1).disabled = true
 	var d2 := HBoxContainer.new(); d2.add_theme_constant_override("separation", 12); v.add_child(d2)
 	var bk := Tema.dugme("Sonucu görsel olarak kaydet", func(): _gorsel_kaydet(), false, 22); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bk)
 	var bp := Tema.dugme("Paylaş", func(): _paylas(m), false, 22); bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; d2.add_child(bp)
@@ -244,6 +244,14 @@ func _lig_isle(m: Mac):
 	Lig.yaz("bekleyen", b)
 	if not ana.izleme(): Ortak.skor_ekle(int((3 if kayit.skor[0 if ev_biz else 1] > kayit.skor[1 if ev_biz else 0] else (1 if kayit.skor[0] == kayit.skor[1] else 0)) * Ortak.carpan()))
 	Sunucu.lig_bekleyenleri_gonder()
+
+# Otomatik maç özeti (2026-12-20)
+func _mac_ozeti():
+	visible = false
+	var oz := MacOzeti.new(); ana.add_child(oz)
+	await oz.oynat(ana)
+	oz.queue_free()
+	visible = true
 
 func _golleri_izle():
 	visible = false

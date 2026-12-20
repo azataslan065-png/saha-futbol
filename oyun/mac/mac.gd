@@ -1836,6 +1836,7 @@ func _kaleci_ai(o: Futbolcu, t: int, dt: float):
 				if top.zemin == "islak": sans -= 0.12
 				if absf(yan) < minf(3.2, ulasim) and randf() < sans:
 					ist[t]["kurtaris"] += 1; _anlat("kurtaris", o)
+					if top.hiz.length() > 16.0: _olay("kurtaris", o, {})          # özet için büyük kurtarış
 					var celme := top.hiz.length() > 20.0
 					var cel_v := Vector3(-signf(kale.x) * 4.0, 1.5, signf(yan) * 3.0)
 					if randf() < 0.6: cel_v = Vector3(signf(kale.x) * 3.0, 2.5, signf(yan + 0.01) * 7.0)   # kornere çeler

@@ -39,8 +39,24 @@ func anlik() -> Array:
 		if not o.son_eylem.is_empty(): e.append([i, o.son_eylem[0], o.son_eylem[1]]); o.son_eylem = []
 	return [p, top.position, e]
 
-func gol_klibi_sakla(yazi: String, dk: int):
-	klipler.append({"yazi": yazi, "dakika": dk, "kareler": _tampon.slice(maxi(0, _tampon.size() - 420))})
+func gol_klibi_sakla(yazi: String, dk: int, takim := 0, skor := []):
+	var k := {"yazi": yazi, "dakika": dk, "kareler": _tampon.slice(maxi(0, _tampon.size() - 420)), "tur": "gol", "takim": takim, "skor": skor}
+	klipler.append(k)
+	ozet.append(k)
+
+# Maç özeti (2026-12-20): gollere ek olarak kurtarışlar, direkten dönenler, kırmızı kartlar ve tartışmalı pozisyonlar.
+# Her klip son ~6 sn'yi saklar; en çok 16 klip (önemsizler önce düşer).
+const ONEM := {"gol": 10, "kirmizi": 7, "tartismali": 6, "direk": 5, "kurtaris": 4}
+var ozet: Array = []
+func ozet_sakla(tur: String, yazi: String, dk: int, takim: int, skor := []):
+	if oynuyor: return
+	ozet.append({"tur": tur, "yazi": yazi, "dakika": dk, "takim": takim, "skor": skor, "kareler": _tampon.slice(maxi(0, _tampon.size() - 360))})
+	if ozet.size() > 16:
+		var en := -1
+		for i in ozet.size():
+			if ozet[i].tur == "gol": continue
+			if en < 0 or ONEM[ozet[i].tur] < ONEM[ozet[en].tur]: en = i
+		if en >= 0: ozet.remove_at(en)
 
 # Tekrar ekranı: yalnız sol üstte "POZİSYON TEKRARI" etiketi, sağ üstte geçiş tuşları (GEÇ: tekrarı bitir); oyun
 # arayüzü (skor, radar, düğmeler) tekrar boyunca gizli. Ekranın herhangi bir yerine dokunmak artık tekrarı geçmez.

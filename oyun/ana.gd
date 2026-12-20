@@ -111,6 +111,11 @@ func _ready():
 			if _protesto: _protesto_t = 12.0
 		if tur == "mac_sonu" and _benim_ev_mac and mac.skor[biz()] < mac.skor[-biz()] and Memnuniyet.islik(): Ses.cal("yuhalama", 1.0)
 		if tur == "gol_tekrar": _gol_tekrari()
+		var oo = _v.get("oyuncu")
+		var soy: String = oo.bilgi.get("soyad", "") if oo and oo.bilgi else ""
+		if tur == "kurtaris": _ozet_klibi("kurtaris", soy, int(_v.get("takim", 0)), 1.3)      # kaleci ve takımı
+		if tur in ["kirmizi", "ikinci_sari"]: _ozet_klibi("kirmizi", soy, int(_v.get("takim", 0)), 0.4)
+		if tur == "tartismali": _ozet_klibi("tartismali", soy, int(_v.get("takim", 0)), 1.0)
 		if tur == "sevinc_sec": _sevinc_secenekleri()
 		if tur == "var" and dokunmatik and not izleme(): dokunmatik.gizli_dugmeler = true
 		if tur == "var_karar" and dokunmatik and not izleme():
@@ -119,7 +124,10 @@ func _ready():
 		if tur == "var_tekrar": _var_tekrari(_v)
 		if tur == "var_karar": _var_rozet("VAR KARARI", str(_v.get("yazi", "")), true); Ses.cal("duduk", 0.9)
 		if tur == "mac_sonu" and (not mac.yapay_ev or izleme()): _mac_bitti())
-	top.direge_carpti.connect(func(g): Ses.cal_konum("direk", clampf(g / 15.0, 0.3, 1.0), top.position); _tribun_patlama = maxf(_tribun_patlama, 0.6))
+	top.direge_carpti.connect(func(g):
+		Ses.cal_konum("direk", clampf(g / 15.0, 0.3, 1.0), top.position); _tribun_patlama = maxf(_tribun_patlama, 0.6)
+		if mac and mac.durum == "oyun" and g > 10.0 and mac._son_dokunan:      # şut direkten döndü → özete
+			_ozet_klibi("direk", mac._son_dokunan.bilgi.get("soyad", "") if mac._son_dokunan.bilgi else "", mac._takim(mac._son_dokunan), 1.2))
 	top.yere_vurdu.connect(func(g): if g > 3.0: Ses.cal_konum("sekme", clampf(g / 14.0, 0.15, 0.6), top.position))
 	# spiker, yorumcu, stat anonsu, taraftar: Ses Kaydı sayfasındaki kayıtlarla (mac/anlatici.gd, cekirdek/anlatim.gd)
 	anlatici = Anlatici.new(); anlatici.name = "Anlatici"; add_child(anlatici); anlatici.kur(self)
@@ -251,7 +259,13 @@ func _gol_klibi(veri: Dictionary):
 	await get_tree().create_timer(1.4, false).timeout
 	var o = veri.get("oyuncu")
 	var yazi: String = (o.bilgi.get("soyad", "") if o else "") + (" (k.k.)" if veri.get("kendi_kalesine", false) else "")
-	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0))
+	tekrar.gol_klibi_sakla(yazi, veri.get("dakika", 0), mac._gol_atan, [mac.skor[1], mac.skor[-1]])
+
+# Maç özeti için öteki önemli anlar (2026-12-20): kısa gecikmeyle (pozisyonun sonu da girsin) tekrar tamponundan saklanır
+func _ozet_klibi(tur: String, yazi: String, takim: int, gecikme: float):
+	if test_modu or not tekrar: return
+	await get_tree().create_timer(gecikme, false).timeout
+	if mac and is_instance_valid(tekrar): tekrar.ozet_sakla(tur, yazi, mac.dakika(), takim, [mac.skor[1], mac.skor[-1]])
 
 func _gol_tekrari():
 	_sevinc_kapat()
@@ -333,7 +347,6 @@ func _koreo_hazirla(sv: int):
 		var tur0 := str(Ayar.mac.get("tur", ""))
 		_benim_ev_mac = ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and tur0 in ["lig", "kupa", "avrupa", "serbest", "hazirlik"]
 		_derbi = tur0 in ["lig", "kupa", "avrupa"] and Rakiplik.derbi_mi(takim_adi(-biz()))
-		if _derbi: mac.sertlik_carpani = 1.45                       # derbi: daha sert müdahaleler
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--koreo="): _koreo = a.trim_prefix("--koreo=")
 	if _koreo == "":
 		if test_modu or izleme() or ag_rol() != "": return
@@ -408,6 +421,7 @@ func _takimlar():
 	ok.material_override = om; ok.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ok.visible = false
 	add_child(ok)
 	mac = Mac.new(); mac.name = "Mac"
+	if _derbi: mac.sertlik_carpani = 1.45                       # derbi: daha sert müdahaleler
 	mac.yapay_ev = has_meta("yapay_ev") or izleme()          # izleme: lig fikstüründeki başka maçı yapay zekâlar oynar
 	add_child(mac)
 	if not has_meta("yapay_ev"): mac.SURE_DAKIKA_SN = float(Ortak.ayar("mac_suresi", "6")) * 60.0 / 90.0   # Admin Paneli → Oyun ayarları
