@@ -1,0 +1,17 @@
+# Teşhis: Yönetim Panelinin SAHA FUTBOL için kaydettiği ayarları (test ve kök) okur; yalnız elle çalıştırılır.
+name: Panel ayarlari teshis
+on: [workflow_dispatch]
+jobs:
+  oku:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for y in test/uygulamaOzel/saha-futbol uygulamaOzel/saha-futbol; do
+            echo "== $y"; curl -s "https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app/$y.json" | python3 -c "
+          import json,sys,datetime
+          d=json.load(sys.stdin) or {}
+          print('anahtarlar:', sorted(d.keys()))
+          if 't' in d: print('son kayıt:', datetime.datetime.utcfromtimestamp(d['t']/1000))
+          for k in ['sponsorlar','led_yazilari','led_medya','muzikler','muzik_sirasi']:
+              if k in d: print(k, '=', json.dumps(d[k], ensure_ascii=False)[:600])
+          "; done
