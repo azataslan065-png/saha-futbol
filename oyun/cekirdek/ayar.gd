@@ -9,7 +9,7 @@ const KALE_YUK := 2.44
 # Kanal: test APK'sı ile kök (gerçek) APK aynı koddan; kök dışa aktarımında "kok" özelliği vardır.
 # Test her şeyi test/ altında ve ayrı veritabanında yapar; kök gerçek veriyi kullanır.
 static var TEST: bool = not OS.has_feature("kok")
-const SURUM := "2026-12-20-A"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
+const SURUM := "2026-12-20-B"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
 const DOSYA := "user://ayarlar.cfg"
 
 # ── görüntü ──
