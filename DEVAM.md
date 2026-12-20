@@ -197,4 +197,5 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Y18 (14) Hava maç içinde yavaş yavaş değişir
 
 ## Not (2026-12-20): sonraki komutla birlikte düzelt
-- [ ] Kök veritabanı kuralı: uygulamaOzel.$app.$k doğrulamasına liste (hasChildren) desteği — testtekiyle aynı düzeltme; kök panelde müzik listesi gibi liste içeren ayarlar kaydedilemiyor. AZAT'ın bir sonraki komutuyla birlikte yapılacak (kök değişikliği → onaylı).
+- [x] (2026-12-20 yapıldı) Kök veritabanı kuralı: uygulamaOzel.$app.$k doğrulamasına liste (hasChildren) desteği — testtekiyle aynı düzeltme; kök panelde müzik listesi gibi liste içeren ayarlar kaydedilemiyor. AZAT'ın bir sonraki komutuyla birlikte yapılacak (kök değişikliği → onaylı).
+- [x] (2026-12-20) Telefon bildirimi: FCM eklentisi (oyun/android_ek), test APK Gradle ile; aktarıcı .github/workflows/oyun-bildirim.yml (5 dk). Kök için: kök Android uygulaması saha-futbol projesine eklenince aynısı (FIREBASE_KOK_HIZMET, kök yolu) — onayla.
