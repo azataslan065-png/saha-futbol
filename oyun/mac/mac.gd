@@ -582,7 +582,7 @@ func _sahiplik(dt: float):
 		for o in _aktif(-t):
 			if _sersem.get(o, 0.0) > 0.0: continue
 			if o.position.distance_to(top.position) < 0.85 and randf() < 0.03 * zorluk(_takim(o)) * (1.6 if surucu.hiz.length() > 6.5 else 1.0):
-				if randf() < 0.3 and not antrenman:       # topa değil adama → faul
+				if randf() < 0.3 * sertlik_carpani and not antrenman:       # topa değil adama → faul
 					_faul(o, surucu, false); return
 				_al(o); break
 
@@ -1175,6 +1175,7 @@ func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
 	return true
 
 # ═════════════ kurallar: gol ve top dışarı ═════════════
+var sertlik_carpani := 1.0           # derbi (2026-12-20): adama yapılan müdahale olasılığı ×1,45
 var antrenman := false               # antrenman: süre işlemez, faul/ofsayt yok, top dışarı çıkınca ana.antrenman karar verir
 func _kurallar():
 	var p := top.position

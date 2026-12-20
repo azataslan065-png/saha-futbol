@@ -106,6 +106,10 @@ func _ready():
 		if tur == "devre_arasi": Ses.cal("duduk_devre", 0.9)
 		if tur == "mac_sonu": Ses.cal("duduk_son", 0.9)
 		if tur == "gol": Ses.cal("ag", 1.0); _tribun_patlama = 1.0; _gol_klibi(_v)
+		if tur == "gol" and _benim_ev_mac and mac._gol_atan != biz():       # iç sahada gol yiyince huzursuz tribün
+			if Memnuniyet.islik(): Ses.cal("yuhalama", 0.85, "efekt", 0.04)
+			if _protesto: _protesto_t = 12.0
+		if tur == "mac_sonu" and _benim_ev_mac and mac.skor[biz()] < mac.skor[-biz()] and Memnuniyet.islik(): Ses.cal("yuhalama", 1.0)
 		if tur == "gol_tekrar": _gol_tekrari()
 		if tur == "sevinc_sec": _sevinc_secenekleri()
 		if tur == "var" and dokunmatik and not izleme(): dokunmatik.gizli_dugmeler = true
@@ -301,6 +305,18 @@ func _mac_bitti():
 var pas_hedefi: Futbolcu = null   # pas alacak oyuncu (ok göstergesi)
 var _tar := {}                    # taraftar durumu (gölgelendiriciye)
 var _koreo := ""                  # bu maçta yapılacak tribün koreografisi (boş: yok)
+var _benim_ev_mac := false        # kullanıcının iç saha maçı (memnuniyet etkileri)
+var _derbi := false               # ezeli rakiple resmî maç
+
+# Protesto (2026-12-20): taraftar memnuniyeti 25'in altındaysa iç saha maçlarında protesto pankartı ve beyaz mendiller
+# (maç öncesi, ilk dakikalar ve iç sahada gol yiyince); gol yiyince ıslık ve yuhalama (memnuniyet 40'ın altında).
+var _protesto := false
+var _protesto_t := 0.0
+const PROTESTO_YAZI := ["YÖNETİM İSTİFA", "BU FORMA TER İSTER", "SABRIMIZ TÜKENDİ", "ARMAYA SAYGI"]
+func _protesto_kur():
+	_protesto = true
+	stadyum.taraftar_durum({"koreo_tur": 5, "koreo_pay": 0.75, "koreo": 0.0})
+	stadyum.pankart_kur(PROTESTO_YAZI[absi(hash(str(Lig.sezon()) + str(Ayar.profil.get("sl", 0)))) % PROTESTO_YAZI.size()], Color(0.05, 0.05, 0.06), Color(0.95, 0.95, 0.95))
 
 # Tribün doluluğu (2026-12-19): kullanıcının iç saha maçında bilet fiyatına göre; seyirci sayısı gelir için saklanır
 func _doluluk_hesapla() -> float:
@@ -313,12 +329,20 @@ func _doluluk_hesapla() -> float:
 
 # Koreografi: kullanıcının iç saha derbisi (rakip ligde ilk 4'te), finaller ve Avrupa eleme maçları
 func _koreo_hazirla(sv: int):
+	if not test_modu and not izleme() and ag_rol() == "":
+		var tur0 := str(Ayar.mac.get("tur", ""))
+		_benim_ev_mac = ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and tur0 in ["lig", "kupa", "avrupa", "serbest", "hazirlik"]
+		_derbi = tur0 in ["lig", "kupa", "avrupa"] and Rakiplik.derbi_mi(takim_adi(-biz()))
+		if _derbi: mac.sertlik_carpani = 1.45                       # derbi: daha sert müdahaleler
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--koreo="): _koreo = a.trim_prefix("--koreo=")
 	if _koreo == "":
 		if test_modu or izleme() or ag_rol() != "": return
 		var tur := str(Ayar.mac.get("tur", ""))
 		if not tur in ["lig", "kupa", "avrupa"] or not Ayar.mac.get("ev_sahibi", true): return
-		if not Tesis.buyuk_mac(takim_adi(-1)): return
+		var benim_ev := ev_sahibi_adi() == str(Ayar.profil.get("takim", ""))
+		if Memnuniyet.protesto() and benim_ev:                     # huzursuz taraftar: koreografi yok, protesto var
+			_protesto_kur(); return
+		if not Tesis.buyuk_mac(takim_adi(-1)) and not (Memnuniyet.her_mac_koreo() and benim_ev): return
 		_koreo = Tesis.koreo_secimi()
 	if _koreo == "" or not Tesis.KOREO.has(_koreo): _koreo = ""; return
 	var tk := Takimlar.bul(ev_sahibi_adi())
@@ -579,6 +603,7 @@ func _process(_dt: float):
 	if mac and stadyum:
 		# tribün uğultusu / coşku pozisyona göre: top kalelere yaklaştıkça artar; gol anında gol atanın taraftarı
 		var c := 0.25 + 0.75 * smoothstep(30.0, 50.0, absf(top.position.x))
+		if _benim_ev_mac: c = clampf(c * Memnuniyet.cosku_carpani() + (0.15 if _derbi else 0.0), 0.05, 1.0)      # memnuniyet / derbi
 		var gol: bool = mac.durum == "gol" and not mac._gol.is_empty() and mac._gol.get("asama", "") == "sevinc"
 		# taraf: stadyumdaki "ev" taraftarı ev sahibi takımın (kullanıcı deplasmandaysa rakip)
 		var ev_t := 1 if ev_sahibi_adi() == takim_adi(1) else -1
@@ -593,6 +618,11 @@ func _process(_dt: float):
 			var f: int = mac.skor[1] - mac.skor[-1]
 			if f == 0 and mac.penalti.size() == 2: f = signi(mac.penalti[0] - mac.penalti[1])
 			_tar["bitti"] = 1.0; _tar["sonuc_ev"] = float(signi(f) * ev_t)
+		if _protesto:                        # protesto: maç öncesi, ilk dakikalar ve iç sahada gol yiyince bir süre
+			_protesto_t = maxf(0.0, _protesto_t - _dt)
+			var ph := 1.0 if (mac.devre == 1 and mac.sure < 20.0) or _protesto_t > 0.0 else 0.0
+			_tar["koreo"] = move_toward(float(_tar.get("koreo", 0.0)), ph, _dt * 0.6)
+			stadyum.koreo_goster(_tar["koreo"])
 		if _koreo != "":                    # maç öncesi ve ilk dakikalar (yaklaşık 20 sn oyun)
 			var kh := 1.0 if mac.devre == 1 and mac.sure < 20.0 and mac.durum != "bitti" else 0.0
 			_tar["koreo"] = move_toward(float(_tar.get("koreo", 0.0)), kh, _dt * 0.5)

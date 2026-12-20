@@ -87,6 +87,7 @@ static func yukselt_stadyum() -> bool:
 	var f: int = STADYUM[s + 1].fiyat
 	if int(a.profil.sl) < f: return false
 	a.profil.sl = int(a.profil.sl) - f; a.profil["stadyum"] = s + 1; a.kaydet()
+	Memnuniyet.degistir(6.0, "stadyum büyütüldü", false)
 	Haberler.kulup("%s stadyumunu büyüttü" % str(a.profil.get("takim", "")), "Yeni stadyum: %s, %d kişilik. Taraftarlar heyecanlı." % [STADYUM[s + 1].ad, kapasite(s + 1)])
 	return true
 
@@ -125,7 +126,7 @@ static func fiyat_yaz(ad: String, deger: int):
 	f[ad] = deger; _ayar().profil["fiyatlar"] = f; _ayar().kaydet()
 static func doluluk(buyuk := false, bilet := -1) -> float:
 	var b := fiyat("bilet") if bilet < 0 else bilet
-	return clampf(1.05 - 0.0016 * (b - 100) + (0.12 if buyuk else 0.0), 0.12, 1.0)
+	return clampf((1.05 - 0.0016 * (b - 100) + (0.12 if buyuk else 0.0)) * Memnuniyet.doluluk_carpani(), 0.05, 1.0)
 static func seyirci(buyuk := false, bilet := -1) -> int:
 	return int(kapasite(seviye()) * doluluk(buyuk, bilet))
 static func urun_talebi(ad: String, f := -1) -> float:
@@ -133,7 +134,7 @@ static func urun_talebi(ad: String, f := -1) -> float:
 	return clampf(1.6 - 0.6 * x, 0.05, 1.6)
 # [SL, notlar, {ürün: adet}]
 static func magaza_satisi(sey: int) -> Array:
-	var sv := tesis("magaza"); var c: float = MAGAZA_CARPAN[sv]
+	var sv := tesis("magaza"); var c: float = MAGAZA_CARPAN[sv] * Memnuniyet.magaza_carpani()
 	var tl := 0.0; var adet := {}; var notlar := []
 	for ad in URUNLER:
 		if int(URUNLER[ad].sv) > sv: continue
@@ -146,6 +147,7 @@ static func buyuk_mac(rakip: String) -> bool:
 	var m: Dictionary = _ayar().mac
 	var tur := str(m.get("tur", ""))
 	if bool(m.get("final", false)) or (tur == "avrupa" and bool(m.get("eleme", false))): return true
+	if tur in ["lig", "kupa", "avrupa"] and Rakiplik.derbi_mi(rakip): return true          # ezeli rakip
 	if tur == "lig":
 		var tb := Lig.tablo()
 		for i in mini(4, tb.size()): if str(tb[i][0]) == rakip: return true

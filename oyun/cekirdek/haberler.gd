@@ -108,6 +108,7 @@ static func mac_sonu(m, a):
 	var buyuk := Tesis.buyuk_mac(rakip)
 	var final_ := bool(_ayar().mac.get("final", false))
 	# goller
+	var ek_rapor := ""
 	var golcu := {}; var dakikalar := []; var son_dk_gol := false; var geri_donus := false
 	var sk := {1: 0, -1: 0}; var geride := false
 	for o in m.olaylar:
@@ -130,7 +131,16 @@ static func mac_sonu(m, a):
 	var skor := "%d-%d" % [g, y]
 	var yer := "evinde" if _ayar().mac.get("ev_sahibi", true) else "deplasmanda"
 	var baslik := ""
-	if final_ and sonuc == "g": baslik = _sec(["ŞAMPİYON %s!" % biz.to_upper(), "Kupa %s'in! Tarihi gece" % biz, "%s zirveye çıktı: Kupa müzede" % biz])
+	var derbi := Rakiplik.derbi_mi(rakip)
+	if derbi and not final_:                              # ezeli rakip: derbiye özel manşet
+		var rv := Rakiplik.veri()
+		match sonuc:
+			"g": baslik = _sec(["Derbi %s'in! %s yıkıldı" % [biz, rakip], "Ezeli rakibe %s'lik darbe" % skor, "Şehir bu gece %s renginde" % biz])
+			"b": baslik = _sec(["Derbide kazanan çıkmadı: %s" % skor, "Nefes kesen derbi berabere bitti"])
+			_: baslik = _sec(["Derbide acı gece: %s, %s'e boyun eğdi" % [biz, rakip], "%s ezeli rakibine kaybetti" % biz])
+		ek_rapor = " Rekabette durum: %d galibiyet, %d beraberlik, %d mağlubiyet." % [int(rv.g), int(rv.b), int(rv.m)]
+	if baslik != "": pass
+	elif final_ and sonuc == "g": baslik = _sec(["ŞAMPİYON %s!" % biz.to_upper(), "Kupa %s'in! Tarihi gece" % biz, "%s zirveye çıktı: Kupa müzede" % biz])
 	elif final_: baslik = _sec(["Finalde hüzün: %s kupayı kaçırdı" % biz, "%s finalde %s'e boyun eğdi" % [biz, rakip]])
 	elif hat != "": baslik = _sec(["%s'den hat-trick şov!" % hat, "Gecenin adamı %s: 3 gol" % hat, "%s durdurulamadı, %s %s" % [hat, biz, skor]])
 	elif son_dk_gol and sonuc == "g": baslik = _sec(["Son dakika delisi! %s %s" % [biz, skor], "%s'den son nefeste galibiyet" % biz, "Uzatmada gelen zafer"])
@@ -140,13 +150,14 @@ static func mac_sonu(m, a):
 	elif sonuc == "b": baslik = _sec(["%s ile %s yenişemedi" % [biz, rakip], "Puanlar paylaşıldı: %s" % skor, "%s'e bir puan yetmedi" % biz])
 	elif fark >= 3: baslik = _sec(["%s'e ağır darbe: %s" % [biz, skor], "Kabus gibi gece: %s farklı kaybetti" % biz, "%s, %s karşısında dağıldı" % [biz, rakip]])
 	else: baslik = _sec(["%s %s kaybetti" % [biz, yer], "%s'e %s freni" % [biz, rakip], "%s puan kaybetti: %s" % [biz, skor]])
-	var rapor := "%s, %s %s karşısında %s %s." % [biz, yer, rakip, skor, {"g": "kazandı", "b": "berabere kaldı", "m": "kaybetti"}[sonuc]]
+	var rapor := ("Derbi: " if derbi else "") + "%s, %s %s karşısında %s %s." % [biz, yer, rakip, skor, {"g": "kazandı", "b": "berabere kaldı", "m": "kaybetti"}[sonuc]]
 	if pen.size() == 2: rapor += " Seri penaltılarda sonuç %d-%d." % ([pen[0], pen[1]] if b == 1 else [pen[1], pen[0]])
 	if not dakikalar.is_empty(): rapor += " Goller: " + ", ".join(dakikalar) + "."
 	if adam != "": rapor += " Maçın en iyisi %.1f puanla %s." % [adam_p, adam]
 	var kart := 0
 	for o in m.olaylar: if o[2] == b and o[1] in ["kirmizi", "ikinci_sari"]: kart += 1
 	if kart > 0: rapor += " Takım %d kırmızı kart gördü." % kart
+	rapor += ek_rapor
 	var tur_ad: String = {"lig": Lig.lig_adi(), "kupa": "Saha Kupası", "avrupa": Avrupa.AD, "serbest": "Hazırlık maçı"}.get(tur, "")
 	ekle("manset", baslik, rapor, _sec(GAZETELER), {"etiket": tur_ad, "sonuc": sonuc}, false)
 	# sosyal medya: kendi taraftarlarımız
@@ -165,6 +176,14 @@ static func mac_sonu(m, a):
 		ekle("sosyal", "", _sec(["%s! %s! %s! Adını tribünler haykırıyor." % [en_golcu.to_upper(), en_golcu.to_upper(), en_golcu.to_upper()], "%s'e bir heykel dikilsin." % en_golcu, "%s formasını hemen alıyorum." % en_golcu]), _hesap(biz), {"takim": biz, "begeni": _begeni(buyuk) * 2, "ruh": "g"}, false)
 	if kotu != "" and kotu_p < 5.6 and randf() < 0.7:
 		ekle("sosyal", "", _sec(["%s bu formayı hak etmiyor." % kotu, "%s yedeğe, başka yolu yok." % kotu, "%s'in kötü günüydü, olur böyle." % kotu]), _hesap(biz), {"takim": biz, "begeni": _begeni(false), "ruh": "m"}, false)
+	if derbi:
+		var dh: Array = {"g": ["Bu şehrin tek hakimi biziz!", "Ezeli rakip yine boynunu büktü.", "Derbi haftası bizim haftamız."],
+			"b": ["Derbide bir puan... içimiz rahat değil.", "Bu derbi kazanılırdı."],
+			"m": ["Derbi kaybedilmez! Kabul edemiyoruz.", "Ezeli rakibe yenilmek her şeyden kötü."]}[sonuc]
+		ekle("sosyal", "", _sec(dh), _hesap(biz), {"takim": biz, "begeni": _begeni(true) * 2, "ruh": sonuc}, false)
+	var md := Memnuniyet.deger()
+	if md < 25.0: ekle("sosyal", "", _sec(["#YönetimİstifA Bu gidişe dur deyin.", "Tribünleri boşaltırsanız bu olur. Taraftara saygı!", "Biz bu formaya ter istiyoruz, bahane değil."]), _hesap(biz), {"takim": biz, "begeni": _begeni(true), "ruh": "m"}, false)
+	elif md >= 85.0: ekle("sosyal", "", _sec(["Bu takımla gurur duyuyoruz, sonuna kadar arkanızdayız!", "Tribünler doluyor, bu sezon bizim!", "Böyle bir bağ az bulunur, takım ve taraftar tek yürek."]), _hesap(biz), {"takim": biz, "begeni": _begeni(true), "ruh": "g"}, false)
 	# rakip taraftar
 	var rh := []
 	match sonuc:
@@ -172,6 +191,13 @@ static func mac_sonu(m, a):
 		"b": rh = ["Deplasmanda bir puan fena değil.", "Kazanabileceğimiz maçtı.", "%s'den korkacak bir şey yok." % biz]
 		_: rh = ["%s'i yendik, gece bizim!" % biz, "Eşek şakası gibi maçtı, rahat kazandık.", "Tebrikler çocuklar, %s karşısında harika oyun." % biz]
 	ekle("sosyal", "", _sec(rh), _hesap(rakip), {"takim": rakip, "begeni": _begeni(buyuk) / 2, "ruh": "rakip"}, false)
+	# sıradaki lig maçı ezeli rakiple: derbi haftası haberi
+	var sr := Lig.siradaki(biz)
+	if not sr.is_empty():
+		var sr_rakip: String = sr.dep if sr.ev == biz else sr.ev
+		if Rakiplik.derbi_mi(sr_rakip):
+			var rv2 := Rakiplik.veri()
+			ekle("manset", "Derbi haftası: %s – %s" % [sr.ev, sr.dep], "Gözler ezeli rekabete çevrildi. Son durum: %s %d galibiyet, %d beraberlik, %d mağlubiyet (atılan %d, yenilen %d)." % [biz, int(rv2.g), int(rv2.b), int(rv2.m), int(rv2.attik), int(rv2.yedik)], _sec(GAZETELER), {"etiket": "Derbi"}, false)
 	# lig tablosu: zirve haberi
 	if tur == "lig":
 		var tb := Lig.tablo()
@@ -197,6 +223,7 @@ static func basin(cevaplar: Array, td: String):
 	ekle("basin", baslik, metin.strip_edges(), str(en_ses[0]), {"etiket": "Basın toplantısı"}, false)
 	var top_t := 0
 	for c in cevaplar: top_t += int(c[5])
+	if top_t != 0: Memnuniyet.degistir(clampf(top_t * 1.5, -8.0, 8.0), "basın toplantısındaki sözler", false)
 	var tepki := []
 	if top_t >= 3: tepki = ["Hocanın sözleri içimizi ısıttı, arkandayız!", "İşte böyle konuşan bir hoca istiyorduk.", "Bu sözlerden sonra tribün dolar."]
 	elif top_t >= 0: tepki = ["Klasik basın toplantısı, sahada görelim.", "Sözler güzel, icraat önemli.", "Hoca dengeli konuştu."]

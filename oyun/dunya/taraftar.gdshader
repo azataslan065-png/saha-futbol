@@ -58,15 +58,16 @@ void vertex() {
 	float k_dalga = kat * float(koreo_tur == 2);
 	float k_mesale = kat * float(koreo_tur == 3) * step(0.45, h1(faz * 4.1));
 	float k_pankart = kat * float(koreo_tur == 4);
+	float k_mendil = kat * float(koreo_tur == 5);                       // protesto: beyaz mendil sallama
 	float dalga = smoothstep(0.8, 0.98, sin(atan(dunya.z, dunya.x) * 1.0 - TIME * 1.7)) * k_dalga;
 	// ayakta mı (kişiye göre yumuşak eşik: hepsi aynı anda kalkmasın)
 	float esik = 1.0 - cosku * 0.55;
 	float ayak = clamp(smoothstep(0.8, 0.84, akt) + smoothstep(esik, esik + 0.05, akt) + gol * smoothstep(0.0, 0.3, gol + faz * 0.3) + kazandi + berabere * step(0.4, akt), 0.0, 1.0);
 	ayak *= 1.0 - clamp(uz + kaybetti, 0.0, 1.0) * step(akt, 0.95);
-	ayak = max(ayak, max(max(k_kart, k_mesale), max(k_pankart, k_dalga)));
+	ayak = max(ayak, max(max(max(k_kart, k_mesale), max(k_pankart, k_dalga)), k_mendil));
 	float zip = ayak * max(sin(t * (5.5 + akt * 2.0)), 0.0) * (0.02 + gol * 0.2 + kazandi * 0.14 + cosku * 0.04 * step(0.82, akt)) + dalga * 0.25;
 	// kol pozları
-	float bayrakli = max(step(0.75, aks) * (1.0 - k_kart), max(k_mesale, k_dalga));
+	float bayrakli = max(step(0.75, aks) * (1.0 - k_kart), max(max(k_mesale, k_dalga), k_mendil));
 	float kaldir = clamp(gol + kazandi + step(0.25, aks) * step(0.55, akt) * cosku * 1.2 + k_kart + dalga, 0.0, 1.0);
 	float bas = clamp(uz + kaybetti, 0.0, 1.0) * (1.0 - kaldir);
 	float alkis = clamp(step(0.55, akt) * cosku * 0.9 + berabere + k_pankart, 0.0, 1.0) * (1.0 - kaldir) * (1.0 - bas);
@@ -98,6 +99,7 @@ void vertex() {
 			float yuk = (1.0 - UV2.y) * 0.42 * tit;               // alev: altı geniş, üstü sivri
 			p = parca == 10 ? p * vec3(1.0, 0.45, 1.0) : vec3((UV2.x - 0.5) * 0.3 * (1.0 - (1.0 - UV2.y) * 0.8), 0.46 + yuk, 0.0);
 		}
+		if (k_mendil > 0.5) p = parca == 10 ? p * vec3(1.0, 0.35, 1.0) : vec3(0.0, 0.32, 0.0) + (p - vec3(0.0, 0.55, 0.0)) * vec3(0.55, 0.6, 1.0) + vec3(0.0, 0.0, sin(TIME * 9.0 + faz * 30.0) * 0.08);
 		v = mix(elR, elR + p, bayrakli);
 	}
 	// bacaklar: oturma ↔ ayakta
@@ -131,6 +133,7 @@ void vertex() {
 		float elmas = 1.0 - step(4.2, abs(yan) * 0.45 + abs(dunya.y - 5.5) * 1.1);
 		renk = mix(forma, ikinci, abs(bant - elmas));
 	}
+	if (k_mendil > 0.5 && parca == 11) renk = vec3(0.96, 0.96, 0.94);
 	if (k_mesale > 0.5 && (parca == 11 || (basit && parca == 6))) { renk = vec3(1.0, 0.28, 0.05); yanma = 1.6 + 0.6 * sin(TIME * 31.0 + faz * 17.0); }
 }
 

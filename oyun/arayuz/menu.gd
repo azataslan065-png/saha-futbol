@@ -264,9 +264,150 @@ func _ana_sayfa():
 			["ev", Tema.YESIL, "Stadyum", "%d. seviye · tesisler" % Tesis.seviye(), _stadyum_sayfasi],
 			["transfer", Color(0.75, 0.45, 1.0), "Transfer", "Satın al · kirala", _transfer],
 			["sponsor", Tema.VURGU, "Sponsor", ("%d aktif" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar],
-			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama]]:
+			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama],
+			["kutlama", Memnuniyet.durum()[2], "Taraftar", "%s · %d/100" % [Memnuniyet.durum()[1], roundi(Memnuniyet.deger())], _taraftar_sayfasi],
+			["kalkan", Color(1.0, 0.78, 0.3), "Müze ve tarih", "%d kupa · rekorlar" % Muze.kupalar().size(), _muze_sayfasi]]:
 		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
 	_haber_seridi()
+
+# ── Taraftar: memnuniyet (iyisiyle kötüsüyle) ve ezeli rakip (2026-12-20) ──
+func _taraftar_sayfasi():
+	_temizle(); _baslik("Taraftar")
+	var d: Array = Memnuniyet.durum(); var v := Memnuniyet.deger()
+	var kv := _kart()
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 18); kv.add_child(ust)
+	var sol := VBoxContainer.new(); sol.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(sol)
+	sol.add_child(Tema.ust_yazi("Taraftar memnuniyeti", Tema.VURGU))
+	sol.add_child(Tema.etiket("%s · %d/100" % [d[1], roundi(v)], 36, d[2], false, "Bold"))
+	sol.add_child(Tema.etiket(d[3], 20, Tema.SOLUK, true))
+	# gösterge çubuğu: 7 durumun bölgeleri ve şimdiki değer
+	var gst := Control.new(); gst.custom_minimum_size = Vector2(0, 46); kv.add_child(gst)
+	gst.draw.connect(func():
+		var w := gst.size.x; var h := 18.0
+		var sinir := [0, 12, 25, 40, 55, 75, 90, 100]
+		for i in 7:
+			var x0: float = w * float(sinir[i]) / 100.0; var x1: float = w * float(sinir[i + 1]) / 100.0
+			var dd: Array = Memnuniyet.DURUMLAR[6 - i]
+			gst.draw_rect(Rect2(x0 + 1, 4, x1 - x0 - 2, h), Color(dd[2], 0.85 if v >= sinir[i] and v < sinir[i + 1] else 0.35))
+		var px := w * v / 100.0
+		gst.draw_colored_polygon(PackedVector2Array([Vector2(px, 24), Vector2(px - 9, 40), Vector2(px + 9, 40)]), Color.WHITE))
+	# etkiler
+	_baslik("Şu anki etkiler")
+	var ev := _kart()
+	var etkiler := []
+	var dc := Memnuniyet.doluluk_carpani(); var mc := Memnuniyet.magaza_carpani()
+	etkiler.append(["Stat doluluğu", ("yüzde %+d" % roundi((dc - 1.0) * 100.0)) if absf(dc - 1.0) > 0.01 else "normal", dc >= 1.0])
+	etkiler.append(["Mağaza satışları", ("yüzde %+d" % roundi((mc - 1.0) * 100.0)) if absf(mc - 1.0) > 0.01 else "normal", mc >= 1.0])
+	etkiler.append(["Tribün coşkusu", "yüzde %d" % roundi(Memnuniyet.cosku_carpani() * 100.0), Memnuniyet.cosku_carpani() >= 1.0])
+	if Memnuniyet.her_mac_koreo(): etkiler.append(["Koreografi", "her iç saha maçında", true])
+	if Memnuniyet.islik(): etkiler.append(["Islık ve yuhalama", "iç sahada gol yiyince", false])
+	if Memnuniyet.protesto(): etkiler.append(["Protesto", "pankart ve beyaz mendiller, yönetim güveni düşüyor", false])
+	if v >= 75.0: etkiler.append(["Takım morali", "her maç artıyor", true])
+	elif v < 40.0: etkiler.append(["Takım morali", "her maç düşüyor", false])
+	for e in etkiler:
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); ev.add_child(h)
+		h.add_child(Tema.rozet("İYİ" if e[2] else "KÖTÜ", Tema.YESIL if e[2] else Tema.KIRMIZI, 14, e[2]))
+		var a := Tema.etiket(str(e[0]), 21, Tema.YAZI, false, "Bold"); a.custom_minimum_size.x = 260; h.add_child(a)
+		h.add_child(Tema.etiket(str(e[1]), 21, Tema.SOLUK, true))
+	ev.add_child(Tema.etiket("Neler etkiler: maç sonuçları (derbide iki kat), seriler, bilet ve mağaza fiyatları, kupadan elenme ve kupa kazanma, şampiyonluk ya da küme düşme, sezon hedefi, yıldız oyuncu satışı ya da yıldız transferi, basın toplantısındaki sözlerin, stadyum büyütme.", 18, Tema.SOLUK, true))
+	# son değişimler
+	var g: Array = Memnuniyet.veri().get("gecmis", [])
+	if not g.is_empty():
+		_baslik("Son değişimler")
+		var gk := _kart()
+		for x in g.slice(0, 12):
+			var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 10); gk.add_child(h2)
+			var dg := float(x.d)
+			var r := Tema.etiket("%+.1f" % dg, 21, Tema.YESIL if dg >= 0.0 else Tema.KIRMIZI, false, "Bold"); r.custom_minimum_size.x = 70; h2.add_child(r)
+			var n := Tema.etiket(str(x.neden), 20, Tema.YAZI, true); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(n)
+			h2.add_child(Tema.etiket("%d · %s" % [roundi(float(x.deger)), Haberler.zaman_yazi(int(x.t))], 17, Tema.SOLUK))
+	# ezeli rakip
+	_baslik("Ezeli rakip")
+	var rv := Rakiplik.veri()
+	var rk := _kart()
+	var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 16); rk.add_child(rh)
+	rh.add_child(Simge.Arma.yeni(Takimlar.bul(str(rv.ad)), 72))
+	var rs := VBoxContainer.new(); rs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rh.add_child(rs)
+	rs.add_child(Tema.etiket(str(rv.ad), 30, Tema.YAZI, false, "Bold"))
+	rs.add_child(Tema.etiket("Rekabet: %d galibiyet · %d beraberlik · %d mağlubiyet · goller %d–%d" % [int(rv.g), int(rv.b), int(rv.m), int(rv.attik), int(rv.yedik)], 20, Tema.SOLUK, true))
+	if not rv.en_buyuk.is_empty(): rs.add_child(Tema.etiket("En farklı galibiyet: %d-%d (sezon %d)" % [int(rv.en_buyuk.attik), int(rv.en_buyuk.yedik), int(rv.en_buyuk.sezon)], 19, Tema.YESIL))
+	if not rv.en_agir.is_empty(): rs.add_child(Tema.etiket("En ağır yenilgi: %d-%d (sezon %d)" % [int(rv.en_agir.attik), int(rv.en_agir.yedik), int(rv.en_agir.sezon)], 19, Tema.KIRMIZI))
+	var sm: Array = rv.get("maclar", [])
+	if not sm.is_empty():
+		var hs := HBoxContainer.new(); hs.add_theme_constant_override("separation", 6); rs.add_child(hs)
+		hs.add_child(Tema.etiket("Son maçlar:", 18, Tema.SOLUK))
+		for x in sm.slice(0, 8):
+			var sn := "G" if int(x.attik) > int(x.yedik) else ("B" if int(x.attik) == int(x.yedik) else "M")
+			hs.add_child(Tema.rozet("%s %d-%d" % [sn, int(x.attik), int(x.yedik)], {"G": Tema.YESIL, "B": Tema.SOLUK, "M": Tema.KIRMIZI}[sn], 14, sn != "M"))
+	rk.add_child(Tema.etiket("Ezeli rakiple her resmî maç derbidir: tribün daha coşkulu ve koreografili, maç daha sert geçer; taraftar memnuniyetine ve takım moraline etkisi iki kat.", 18, Tema.SOLUK, true))
+	var db := Tema.dugme("Ezeli rakibi değiştir" if Rakiplik.degistirebilir() else "Bu sezon değiştirildi", func():
+		var adlar: Array = Lig.takimlar().filter(func(x): return x != str(Ayar.profil.get("takim", "")) and x != str(rv.ad))
+		_liste_sec("Yeni ezeli rakip (sezonda bir kez; rekabet geçmişi sıfırlanır)", adlar, func(i):
+			var hata := Rakiplik.sec(adlar[i])
+			if hata != "": _mesaj("Olmadı", hata)
+			_taraftar_sayfasi()), false, 19)
+	db.disabled = not Rakiplik.degistirebilir(); rk.add_child(db)
+	icerik.add_child(Tema.dugme("‹ Ana sayfa", func(): sec("ana"), false, 20))
+
+# ── Kupa müzesi ve kulüp tarihi (2026-12-20) ──
+func _muze_sayfasi():
+	_temizle(); _baslik("Kupa müzesi")
+	var mv := Muze.veri()
+	var tk := Takimlar.bul(str(Ayar.profil.get("takim", "")))
+	var vit := MuzeVitrin.new(); icerik.add_child(vit)
+	vit.kur(Muze.kupalar(), tk.get("forma", Tema.VURGU) if not tk.is_empty() else Tema.VURGU)
+	var kv := _kart()
+	var kh := HBoxContainer.new(); kh.add_theme_constant_override("separation", 10); kv.add_child(kh)
+	for t in Muze.KUPA_TURLERI:
+		var n := Muze.kupa_sayisi(t)
+		kh.add_child(Tema.rozet("%s × %d" % [Muze.KUPA_TURLERI[t][0], n], Muze.KUPA_TURLERI[t][1] if n > 0 else Color(0.4, 0.42, 0.48), 15, n > 0))
+	kv.add_child(Tema.etiket("Vitrini parmağınla sağa sola kaydırabilirsin. Kazanılmamış kupalar yarı saydam durur.", 17, Tema.SOLUK, true))
+	# kulüp tarihi
+	_baslik("Kulüp tarihi")
+	var tt: Dictionary = mv.toplam
+	var tv := _kart()
+	tv.add_child(Tema.etiket("İlk sezon: %d · Resmî maç: %d · %d galibiyet, %d beraberlik, %d mağlubiyet · Goller %d–%d" % [int(mv.get("kurulus", 1)), int(tt.mac), int(tt.g), int(tt.b), int(tt.m), int(tt.a), int(tt.y)], 21, Tema.YAZI, true))
+	var ar: Array = mv.arsiv
+	if ar.is_empty(): tv.add_child(Tema.etiket("Sezon arşivi ilk sezon bitince dolmaya başlar.", 19, Tema.SOLUK, true))
+	else:
+		var gr := GridContainer.new(); gr.columns = 7; gr.add_theme_constant_override("h_separation", 18); tv.add_child(gr)
+		for b in ["Sezon", "Lig", "Sıra", "Puan", "G-B-M", "Kupa / Avrupa", "Golcü"]: gr.add_child(Tema.etiket(b, 17, Tema.SOLUK, false, "Bold"))
+		for i in range(ar.size() - 1, -1, -1):
+			var x: Dictionary = ar[i]
+			for c in [str(x.sezon), str(x.lig), "%d." % int(x.sira), str(x.get("puan", "-")), "%s-%s-%s" % [x.get("g", "-"), x.get("b", "-"), x.get("m", "-")],
+					" / ".join([str(x.get("kupa", "")), str(x.get("avrupa", ""))].filter(func(q): return q != "")), str(x.get("golcu", "-"))]:
+				gr.add_child(Tema.etiket(c if c != "" else "-", 18, Tema.VURGU if int(x.sira) == 1 else Tema.YAZI))
+	# rekorlar
+	_baslik("Kulüp rekorları")
+	var rkv := _kart()
+	var r: Dictionary = mv.rekor
+	var rek := [["farkli_g", "En farklı galibiyet", func(x): return "%d-%d %s (sezon %d)" % [int(x.attik), int(x.yedik), x.rakip, int(x.sezon)]],
+		["agir_m", "En ağır yenilgi", func(x): return "%d-%d %s (sezon %d)" % [int(x.attik), int(x.yedik), x.rakip, int(x.sezon)]],
+		["gollu", "En gollü maç", func(x): return "%d-%d %s (sezon %d)" % [int(x.attik), int(x.yedik), x.rakip, int(x.sezon)]],
+		["yenilmezlik", "En uzun yenilmezlik", func(x): return "%d maç (sezon %d)" % [int(x.deger), int(x.sezon)]],
+		["galibiyet_seri", "En uzun galibiyet serisi", func(x): return "%d maç (sezon %d)" % [int(x.deger), int(x.sezon)]],
+		["sezon_puan", "Bir sezonda en çok puan", func(x): return "%d (sezon %d)" % [int(x.deger), int(x.sezon)]],
+		["sezon_gol", "Bir sezonda en çok gol", func(x): return "%d (sezon %d)" % [int(x.deger), int(x.sezon)]],
+		["tek_mac_gol", "Bir maçta en çok gol (oyuncu)", func(x): return "%s · %d gol · %s (sezon %d)" % [x.oyuncu, int(x.deger), x.rakip, int(x.sezon)]]]
+	var var_mi := false
+	for x in rek:
+		if not r.has(x[0]): continue
+		var_mi = true
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); rkv.add_child(h)
+		var a := Tema.etiket(x[1], 20, Tema.SOLUK); a.custom_minimum_size.x = 320; h.add_child(a)
+		h.add_child(Tema.etiket(x[2].call(r[x[0]]), 20, Tema.YAZI, true, "Bold"))
+	if not var_mi: rkv.add_child(Tema.etiket("Resmî maçlar oynadıkça rekorlar burada birikir.", 19, Tema.SOLUK, true))
+	# efsaneler
+	_baslik("Kulüp efsaneleri")
+	var ef := HBoxContainer.new(); ef.add_theme_constant_override("separation", 14); icerik.add_child(ef)
+	for alan in [["gol", "Tüm zamanların golcüleri"], ["mac", "En çok maça çıkanlar"], ["asist", "Asist kralları"], ["adam", "Maçın adamı"]]:
+		var k := _kart(ef); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		k.add_child(Tema.ust_yazi(alan[1], Tema.VURGU))
+		var l := Muze.efsaneler(alan[0], 8)
+		if l.is_empty(): k.add_child(Tema.etiket("—", 18, Tema.SOLUK))
+		for i in l.size():
+			k.add_child(Tema.etiket("%d. %s · %d" % [i + 1, l[i][0], int(l[i][1].get(alan[0], 0))], 18, Tema.VURGU if i == 0 else Tema.YAZI))
+	icerik.add_child(Tema.dugme("‹ Ana sayfa", func(): sec("ana"), false, 20))
 
 # ── Haberler ve sosyal medya (2026-12-19) ──
 func _haber_seridi():
@@ -706,7 +847,8 @@ func _lig():
 					"Başlat", "Vazgeç", func():
 						var tb_ := Lig.tablo(); var sr_ := 18
 						for i_ in tb_.size(): if tb_[i_][0] == Ayar.profil.takim: sr_ = i_ + 1
-						var kn: Array = Kariyer.sezon_sonu(sr_, Lig.kademe()) + Lig.yeni_sezon()     # kariyer hedefi, düşme / çıkma
+						var ks_: Array = Kulup.sezon_sonu(sr_, Lig.kademe())      # müze arşivi, taraftar (biten sezonla)
+						var kn: Array = ks_ + Kariyer.sezon_sonu(sr_, Lig.kademe()) + Lig.yeni_sezon()     # kariyer hedefi, düşme / çıkma
 						var sn: Array = kn + Sozlesme.sezon_sonu() + Akademi.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
 						sec("lig")
 						if not sn.is_empty(): _mesaj("Sezon %d başladı" % Lig.sezon(), "\n".join(sn)), func(): pass), true)
@@ -1798,6 +1940,7 @@ func _sat(t: Dictionary):
 		Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "satilan": giden, "tutar": int(t.tutar), "kulup": t.kulup})
 		_mesaj("Satış tamam", "%s %s, %s kulübüne %s SL'ye satıldı. Yerine altyapıdan %s %s geldi." % [giden.ad, giden.soyad, t.kulup, _sayi(int(t.tutar)), genc.ad, genc.soyad])
 		Haberler.kulup("%s %s, %s'e transfer oldu" % [giden.ad, giden.soyad, t.kulup], "%s, %s %s'i %s SL bedelle %s'e sattı." % [Ayar.profil.takim, giden.ad, giden.soyad, _sayi(int(t.tutar)), t.kulup], "transfer")
+		Memnuniyet.transfer(giden, true)
 		break
 	sec("takim")
 
@@ -1844,6 +1987,7 @@ func _satin_al(o: Dictionary, anahtar: String):
 	Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "alinan": yeni, "giden": giden})
 	_mesaj("Transfer tamam", "%s %s takımına katıldı (yerine %s %s ayrıldı)." % [yeni.ad, yeni.soyad, giden.ad, giden.soyad])
 	Haberler.kulup("%s'e yeni transfer: %s %s" % [Ayar.profil.takim, yeni.ad, yeni.soyad], "%s, %s mevkisinde oynayan %s %s ile anlaştı. %s %s takımdan ayrıldı." % [Ayar.profil.takim, yeni.get("mevki", ""), yeni.ad, yeni.soyad, giden.ad, giden.soyad], "transfer")
+	Memnuniyet.transfer(yeni, false)
 	_transfer()
 
 const RENKLER := ["c8141a", "f07f0f", "f5c518", "1f9e4a", "0e5c2f", "1a3fcc", "0b1f4d", "6fb4ff", "7a1fa0", "ffffff", "1a1a1e", "8a8f98"]

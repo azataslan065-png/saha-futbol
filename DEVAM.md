@@ -201,9 +201,9 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] (2026-12-20) Telefon bildirimi: FCM eklentisi (oyun/android_ek), test APK Gradle ile; aktarıcı .github/workflows/oyun-bildirim.yml (5 dk). Kök için (AZAT 2026-12-20): kök sürüm onaylandığında com.azat.sahafutbol bildirim sistemini Claude kuracak — kök Firebase projesi saha-futbol'da Android uygulamasını (com.azat.sahafutbol) Claude ekler (hizmet hesabı FIREBASE_KOK_HIZMET ile), kok-apk.yml'e aynı Gradle/FCM adımı, aktarıcıya kök yolu (uygulamaBildirim/saha-futbol, kök DB) eklenir.
 
 ## 2026-12-20 04:08 isteği (W) — seçilenler: 3-4-6-7-8-9-10-12-14
-- [ ] W1 (3) Ezeli rakip: rekabet geçmişi, derbi atmosferi, özel haberler
-- [ ] W2 (4) Taraftar memnuniyeti — iyisiyle kötüsüyle detaylı (sonuç, fiyat, transfer, basın; coşku/destek/protesto/boykot, tribünde görünür)
-- [ ] W3 (6) Kupa müzesi (3D vitrin) ve kulüp tarihi — detaylı (sezon arşivi, rekorlar, efsaneler)
+- [x] W1 (3) Ezeli rakip: rekabet geçmişi, derbi atmosferi, özel haberler
+- [x] W2 (4) Taraftar memnuniyeti — iyisiyle kötüsüyle detaylı (sonuç, fiyat, transfer, basın; coşku/destek/protesto/boykot, tribünde görünür)
+- [x] W3 (6) Kupa müzesi (3D vitrin) ve kulüp tarihi — detaylı (sezon arşivi, rekorlar, efsaneler)
 - [ ] W4 (7) Transfer pazarlığı: teklif/karşı teklif, menajer, serbest kalma maddesi, transferin son günü
 - [ ] W5 (8) Sezon öncesi kamp + hazırlık turnuvası
 - [ ] W6 (9) Milli takım arası: çağrı, değer/moral, sakatlık riski

@@ -23,6 +23,7 @@ func _ready():
 	_sentez["direk"] = _ton([[1250.0, 0.35]], 0.4, false, 7.0)
 	_sentez["ag"] = _gurultu(0.25, 0.35, 1800.0)
 	_sentez["tus"] = _ton([[1500.0, 0.03]], 0.2, false, 30.0)
+	_sentez["yuhalama"] = _yuhalama()
 	var kt := _kayit("tribun")
 	_ugultu.stream = kt if kt else _ugultu_uret()
 	_ugultu.volume_db = -60.0
@@ -136,6 +137,30 @@ func _gurultu(sure: float, duzey: float, kesim: float) -> AudioStreamWAV:
 	for i in int(sure * hz):
 		onceki = lerpf(onceki, randf_range(-1, 1), a)
 		veri.append_array(_s16(onceki * duzey * exp(-float(i) / hz * 18.0)))
+	return _wav(veri, hz)
+
+# Tribünden ıslık ve yuhalama (2026-12-20): kalabalığın "uuuu"su (birbirinden ayrık perdeli alçak sesler) + tiz ıslıklar
+func _yuhalama() -> AudioStreamWAV:
+	var hz := 22050; var sure := 3.2; var n := int(hz * sure)
+	var veri := PackedByteArray(); veri.resize(n * 2)
+	var r := RandomNumberGenerator.new(); r.seed = 77
+	var sesler := []
+	for i in 14: sesler.append([r.randf_range(150.0, 260.0), r.randf_range(0.0, TAU), r.randf_range(3.0, 6.0)])
+	var isliklar := []
+	for i in 5: isliklar.append([r.randf_range(1800.0, 2900.0), r.randf_range(0.2, 2.0), r.randf_range(0.5, 1.1)])
+	var g := 0.0
+	for i in n:
+		var t := float(i) / hz
+		var zarf := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(sure - 0.9, sure, t))
+		var x := 0.0
+		for v in sesler: x += sin(TAU * v[0] * (1.0 - t * 0.03) * t + v[1] + sin(TAU * v[2] * t) * 0.6) * 0.06
+		g = g * 0.96 + r.randf_range(-1.0, 1.0) * 0.04; x += g * 0.9
+		for s_ in isliklar:
+			if t > s_[1] and t < s_[1] + s_[2]:
+				var u: float = (t - float(s_[1])) / float(s_[2])
+				x += sin(TAU * s_[0] * (1.0 + 0.08 * sin(u * PI)) * t) * 0.07 * sin(u * PI)
+		var o := int(clampf(x * zarf, -1.0, 1.0) * 26000.0)
+		veri.encode_s16(i * 2, o)
 	return _wav(veri, hz)
 
 func _ugultu_uret() -> AudioStreamWAV:
