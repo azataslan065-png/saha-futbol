@@ -266,7 +266,9 @@ func _ana_sayfa():
 			["sponsor", Tema.VURGU, "Sponsor", ("%d aktif" % spl.size() + (" · %d teklif" % tek if tek > 0 else "")) if not spl.is_empty() else ("%d yeni teklif" % tek if tek > 0 else "Teklif yok"), _sponsorlar],
 			["siralama", Color(0.3, 0.85, 0.95), "Sıralama", "Oyuncu puanları", _siralama],
 			["kutlama", Memnuniyet.durum()[2], "Taraftar", "%s · %d/100" % [Memnuniyet.durum()[1], roundi(Memnuniyet.deger())], _taraftar_sayfasi],
-			["kalkan", Color(1.0, 0.78, 0.3), "Müze ve tarih", "%d kupa · rekorlar" % Muze.kupalar().size(), _muze_sayfasi]]:
+			["kalkan", Color(1.0, 0.78, 0.3), "Müze ve tarih", "%d kupa · rekorlar" % Muze.kupalar().size(), _muze_sayfasi],
+			["para", Color(0.35, 0.85, 0.6), "Kulüp yönetimi", ("Yönetim kurulu toplantısı!" if Finans.toplanti_bekliyor() else ("Kamp seçimi bekliyor" if Kamp.secilebilir() else "Finans · kamp · milli takım")), _kulup_sayfasi],
+			["mesaj", Color(0.6, 0.7, 1.0), "Haberler", ("%d yeni haber" % Haberler.okunmamis()) if Haberler.okunmamis() > 0 else "Manşetler · sosyal medya", func(): _haberler_sayfasi()]]:
 		var b := _kutucuk(g, d[0], d[1], d[2], d[3], d[4]); b.custom_minimum_size = Vector2(0, 132)
 	_haber_seridi()
 
@@ -348,6 +350,125 @@ func _taraftar_sayfasi():
 			_taraftar_sayfasi()), false, 19)
 	db.disabled = not Rakiplik.degistirebilir(); rk.add_child(db)
 	icerik.add_child(Tema.dugme("‹ Ana sayfa", func(): sec("ana"), false, 20))
+
+# ── Kulüp yönetimi (2026-12-20): finans, yönetim kurulu, kamp ve hazırlık turnuvası, milli takım, hakemler ──
+func _kulup_sayfasi():
+	_temizle(); _baslik("Kulüp yönetimi")
+	if Finans.toplanti_bekliyor(): _yonetim_kurulu_penceresi()
+	var f := Finans.veri()
+	# finans özeti
+	var oz := Finans.sezon_ozet()
+	var kv := _kart()
+	var ust := HBoxContainer.new(); ust.add_theme_constant_override("separation", 24); kv.add_child(ust)
+	for x in [["Kasa", "%s SL" % _sayi(int(Ayar.profil.sl)), Tema.VURGU], ["Bu sezon gelir", "+%s SL" % _sayi(int(oz.gelir)), Tema.YESIL], ["Bu sezon gider", "%s SL" % _sayi(int(oz.gider)), Tema.KIRMIZI],
+			["Transfer bütçesi", "%s / %s SL" % [_sayi(Finans.kalan_butce()), _sayi(int(f.transfer_butce))], Tema.YAZI]]:
+		var b := VBoxContainer.new(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ust.add_child(b)
+		b.add_child(Tema.ust_yazi(x[0])); b.add_child(Tema.etiket(x[1], 26, x[2], false, "Bold"))
+	# maaş tavanı çubuğu
+	var mk := Finans.maas_kullanim(); var tv := maxi(1, Finans.tavan())
+	kv.add_child(Tema.etiket("Maaşlar: maç başına %d SL / tavan %d SL" % [mk, tv], 20, Tema.YAZI))
+	var cb := ProgressBar.new(); cb.max_value = tv; cb.value = mk; cb.show_percentage = false; cb.custom_minimum_size = Vector2(0, 14); kv.add_child(cb)
+	# kredi
+	var kr := Finans.kredi()
+	_baslik("Banka kredisi")
+	var kk := _kart()
+	if kr.is_empty():
+		kk.add_child(Tema.etiket("Aktif kredin yok. Kredi alırsan para hemen kasaya girer; her resmî maçtan sonra taksit ödenir.", 19, Tema.SOLUK, true))
+		var kh := HBoxContainer.new(); kh.add_theme_constant_override("separation", 10); kk.add_child(kh)
+		for i in Finans.KREDILER.size():
+			var k: Array = Finans.KREDILER[i]
+			var b2 := Tema.dugme("%s SL · faiz yüzde %d · %d taksit" % [_sayi(int(k[0])), roundi(float(k[1]) * 100.0), int(k[2])], func():
+				Tema.onay(self, "Kredi", "%s SL kredi alınsın mı? Toplam geri ödeme %s SL; kredi varken yönetim kurulu daha temkinli davranır." % [_sayi(int(k[0])), _sayi(int(k[0] * (1.0 + k[1])))], "Al", "Vazgeç", func():
+					var h := Finans.kredi_al(i)
+					if h != "": _mesaj("Olmadı", h)
+					_kulup_sayfasi()), false, 18)
+			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kh.add_child(b2)
+	else:
+		kk.add_child(Tema.etiket("Kalan borç %s SL · maç başına taksit %s SL (faiz yüzde %d)" % [_sayi(int(kr.kalan)), _sayi(int(kr.taksit)), roundi(float(kr.faiz) * 100.0)], 21, Tema.KIRMIZI, true, "Bold"))
+		kk.add_child(Tema.dugme("Krediyi şimdi kapat · %s SL" % _sayi(int(kr.kalan)), func():
+			var h := Finans.kredi_kapat()
+			if h != "": _mesaj("Olmadı", h)
+			_kulup_sayfasi(), false, 19))
+	# yönetim kurulu
+	_baslik("Yönetim kurulu")
+	var yk := _kart()
+	var t: Dictionary = f.get("toplanti", {})
+	yk.add_child(Tema.etiket("Kurulun havası: %d/100 (yönetim güveni, taraftar, kasa ve borca göre)" % roundi(Finans.kurul_havasi()), 20, Tema.YAZI, true))
+	if not t.is_empty():
+		yk.add_child(Tema.etiket("Son toplantı (sezon %d): %s" % [int(t.sezon), t.cevap], 20, Tema.YESIL if t.olumlu else Tema.KIRMIZI, true))
+		yk.add_child(Tema.etiket("Kurulun beklentisi: " + ", ".join(t.get("talepler", [])), 19, Tema.SOLUK, true))
+	yk.add_child(Tema.etiket("Kurul her sezon başında ve 17. haftadan sonra toplanır.", 18, Tema.SOLUK, true))
+	# kamp ve hazırlık turnuvası
+	_baslik("Sezon öncesi kamp")
+	var km := _kart(); var kp := Kamp.veri()
+	if Kamp.secilebilir():
+		km.add_child(Tema.etiket("Sezon başlamadan kamp yerini seç: moral ve ilk 6 resmî maç için kondisyon üstünlüğü verir; kampın sonunda hazırlık turnuvası oynanır.", 19, Tema.SOLUK, true))
+		var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 10); gr.add_theme_constant_override("v_separation", 10); km.add_child(gr)
+		for y in Kamp.YERLER:
+			var d: Dictionary = Kamp.YERLER[y]
+			var b3 := Tema.dugme("%s · %s SL\nmoral +%d · kondisyon +yüzde %d" % [d.ad, _sayi(int(d.fiyat)), int(d.moral), roundi(float(d.form) * 100.0)], func():
+				var h := Kamp.sec(y)
+				if h != "": _mesaj("Olmadı", h)
+				_kulup_sayfasi(), false, 17)
+			b3.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b3.custom_minimum_size = Vector2(0, 74); b3.tooltip_text = d.anlat; gr.add_child(b3)
+	elif str(kp.yer) != "":
+		var d2: Dictionary = Kamp.YERLER[kp.yer]
+		km.add_child(Tema.etiket("Kamp: %s · kondisyon üstünlüğü %d resmî maç daha sürer" % [d2.ad, int(kp.kalan)], 21, Tema.YAZI, true, "Bold"))
+		var tr: Dictionary = kp.get("turnuva", {})
+		if not tr.is_empty():
+			km.add_child(Tema.etiket("%s · rakipler: %s%s" % [tr.ad, ", ".join(tr.rakipler), (" · sonuç: " + str(tr.sonuc)) if str(tr.sonuc) != "" else ""], 19, Tema.SOLUK, true))
+			var sm := Kamp.siradaki_mac()
+			if not sm.is_empty():
+				km.add_child(Tema.dugme("%s %s · %s ile oyna" % [tr.ad, "FİNALİ" if sm.final else "yarı finali", sm.rakip], func():
+					mac_baslat("serbest", {"rakip_adi": sm.rakip, "hazirlik": true, "final": sm.final, "turnuva_adi": sm.ad, "ev_sahibi": true}), true, 21))
+	else: km.add_child(Tema.etiket("Bu sezon kamp yapılmadı (kamp yalnız ilk lig maçından önce seçilebilir).", 19, Tema.SOLUK, true))
+	# milli takım
+	_baslik("Milli takım")
+	var mt := _kart()
+	var mg: Array = Milli.veri().get("gecmis", [])
+	mt.add_child(Tema.etiket("Milli aralar: lig %s. haftalardan sonra. Formdaki güçlü oyuncuların çağrılır: moral ve piyasa değeri artar, sakatlanma riski vardır." % ", ".join(Milli.ARALAR.map(func(x): return str(x))), 19, Tema.SOLUK, true))
+	for x in mg.slice(0, 6):
+		mt.add_child(Tema.etiket("Sezon %d, %d. hafta · Türkiye %d-%d %s · %s%s" % [int(x.sezon), int(x.hafta), int(x.skor[0]), int(x.skor[1]), x.rakip, ", ".join(x.cagrilanlar), (" · sakat: " + ", ".join(x.sakat)) if not (x.sakat as Array).is_empty() else ""], 19, Tema.YAZI, true))
+	# hakemler
+	_baslik("Hakemler")
+	var hk := _kart()
+	var hg := GridContainer.new(); hg.columns = 4; hg.add_theme_constant_override("h_separation", 18); hk.add_child(hg)
+	for b4 in ["Hakem", "Tarz", "Maçların", "Kart ort."]: hg.add_child(Tema.etiket(b4, 17, Tema.SOLUK, false, "Bold"))
+	for h in HakemKadrosu.HAKEMLER:
+		var st := HakemKadrosu.istatistik(h.ad)
+		hg.add_child(Tema.etiket(h.ad, 19, Tema.YAZI, false, "Bold"))
+		hg.add_child(Tema.etiket(HakemKadrosu.tarif(h).get_slice(" · ", 1) + " · " + h.unvan, 18, Tema.SOLUK))
+		hg.add_child(Tema.etiket(str(int(st.mac)), 18))
+		hg.add_child(Tema.etiket(("%.1f" % (float(st.kart) / float(st.mac))) if int(st.mac) > 0 else "—", 18))
+	# defter
+	_baslik("Gelir-gider defteri")
+	var df := _kart()
+	var dl: Array = f.get("defter", [])
+	if dl.is_empty(): df.add_child(Tema.etiket("Henüz kayıt yok.", 19, Tema.SOLUK))
+	for x in dl.slice(0, 25):
+		var h2 := HBoxContainer.new(); df.add_child(h2)
+		var a := Tema.etiket(str(x.kalem), 19, Tema.YAZI); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(a)
+		h2.add_child(Tema.etiket(("+" if int(x.tutar) > 0 else "") + _sayi(int(x.tutar)) + " SL", 19, Tema.YESIL if int(x.tutar) > 0 else Tema.KIRMIZI, false, "Bold"))
+	icerik.add_child(Tema.dugme("‹ Ana sayfa", func(): sec("ana"), false, 20))
+
+# Yönetim kurulu toplantısı: kurul bütçeyi ve maaş tavanını belirler; kullanıcı bir talepte bulunur
+func _yonetim_kurulu_penceresi():
+	var cl := CanvasLayer.new(); cl.layer = 80; add_child(cl)
+	var ort := ColorRect.new(); ort.color = Color(0, 0, 0, 0.7); cl.add_child(ort); ort.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); cl.add_child(p); p.custom_minimum_size = Vector2(860, 0)
+	p.position = Vector2((get_viewport().get_visible_rect().size.x - 860) * 0.5, 60)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	v.add_child(Tema.etiket("YÖNETİM KURULU TOPLANTISI", 28, Tema.VURGU, false, "Bold"))
+	var hava := Finans.kurul_havasi()
+	v.add_child(Tema.etiket("Başkan: \"Hocam, %s. Önerimiz: transfer bütçesi %s SL, maaş tavanı maç başına %d SL. Sizin bir talebiniz var mı?\"" % [
+		"sonuçlardan memnunuz" if hava >= 60.0 else ("durum kritik, dikkatli olmalıyız" if hava < 35.0 else "beklentimiz yüksek"), _sayi(Finans.onerilen_butce()), Finans.onerilen_tavan()], 21, Tema.YAZI, true))
+	v.add_child(Tema.etiket("Kurulun havası %d/100 — talebinin kabul şansı buna bağlı." % roundi(hava), 18, Tema.SOLUK, true))
+	for d in [["butce", "Transfer bütçesini artırın"], ["tavan", "Maaş tavanını yükseltin"], ["stadyum", "Stadyum büyütmesine destek verin"], ["yok", "Önerinizi kabul ediyorum"]]:
+		v.add_child(Tema.dugme(d[1], func():
+			var r := Finans.toplanti_yap(d[0])
+			cl.queue_free()
+			_mesaj("Toplantı sonucu", "%s\nTransfer bütçesi: %s SL · Maaş tavanı: %d SL" % [r[1], _sayi(int(Finans.veri().transfer_butce)), Finans.tavan()])
+			_kulup_sayfasi(), d[0] == "yok", 20))
 
 # ── Kupa müzesi ve kulüp tarihi (2026-12-20) ──
 func _muze_sayfasi():
@@ -715,6 +836,9 @@ func mac_baslat(tur: String, ek := {}):
 	if ph != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.hava = ph          # Admin Paneli → Maç havası / saati
 	if ps != "oyuncu" and tur != "antrenman" and not ek.has("rastgele"): Ayar.mac.saat = ps
 	if ek.has("ag_rol"): Ayar.mac.hava = "gunesli"; Ayar.mac.saat = "aksam"     # iki cihazda aynı sahne
+	if tur in ["lig", "kupa", "avrupa", "serbest"] and not ek.has("ag_rol") and not Ayar.mac.has("hakem"):    # hakem ataması (maç öncesi açıklanır)
+		var kml := str(ek.get("fikstur_id", ek.get("kupa_id", ek.get("avrupa_id", Time.get_date_string_from_system() + str(ek.get("rakip_adi", ""))))))
+		Ayar.mac["hakem"] = HakemKadrosu.ata(tur + kml, Rakiplik.derbi_mi(str(ek.get("rakip_adi", ""))) or bool(ek.get("final", false))).ad
 	Ses.muzik(false)
 	get_tree().change_scene_to_file("res://ana.tscn")
 
@@ -850,6 +974,7 @@ func _lig():
 						var ks_: Array = Kulup.sezon_sonu(sr_, Lig.kademe())      # müze arşivi, taraftar (biten sezonla)
 						var kn: Array = ks_ + Kariyer.sezon_sonu(sr_, Lig.kademe()) + Lig.yeni_sezon()     # kariyer hedefi, düşme / çıkma
 						var sn: Array = kn + Sozlesme.sezon_sonu() + Akademi.sezon_sonu()                  # Z14: kiralıklar biter, sözleşmesi bitenler ayrılır
+						sn.append("Kulüp yönetimi: yönetim kurulu toplanıyor ve sezon öncesi kamp yerini seçebilirsin.")
 						sec("lig")
 						if not sn.is_empty(): _mesaj("Sezon %d başladı" % Lig.sezon(), "\n".join(sn)), func(): pass), true)
 			ys.disabled = not Lig.diger_maclar(takim).is_empty(); ys.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(ys)
@@ -864,6 +989,8 @@ func _lig():
 			v.add_child(Tema.etiket("%s – %s" % [m.ev, m.dep], 28, Tema.YAZI, false, "Bold"))
 			var ev_tk := Takimlar.bul(m.ev)
 			if not ev_tk.is_empty(): v.add_child(Tema.etiket(ev_tk.stadyum, 19, Tema.SOLUK))
+			var hk_ := HakemKadrosu.ata("lig" + str(m.id), Rakiplik.derbi_mi(rakip))
+			v.add_child(Tema.etiket("Hakem: " + HakemKadrosu.tarif(hk_) + ("  ·  DERBİ" if Rakiplik.derbi_mi(rakip) else ""), 18, Tema.VURGU if Rakiplik.derbi_mi(rakip) else Tema.SOLUK, true))
 			var ri := Tema.dugme("Rakibi incele", func(): _rakibi_incele(rakip), false, 20)
 			ri.custom_minimum_size = Vector2(190, 60); ri.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ri)
 			var b := Tema.dugme("OYNA", func(): mac_baslat("lig", {"rakip_adi": rakip, "fikstur_id": str(m.id), "ev_sahibi": m.ev == takim}), true, 28)
@@ -1636,8 +1763,13 @@ func _transfer():
 	_baslik("Transfer piyasası")
 	var kv := _kart()
 	var h := HBoxContainer.new(); kv.add_child(h)
-	var l := Tema.etiket("Satın aldığın oyuncu, kadronda aynı mevkideki en zayıf oyuncunun yerine geçer; gidenin değerinin yarısı hesabına döner. Piyasa her gün yenilenir.", 20, Tema.SOLUK, true)
+	var l := Tema.etiket("Satın aldığın oyuncu, kadronda aynı mevkideki en zayıf oyuncunun yerine geçer; gidenin değerinin yarısı hesabına döner. Piyasa her gün yenilenir. Önce kulübüyle pazarlık edersin, sonra menajeriyle maaşta anlaşırsın.", 20, Tema.SOLUK, true)
 	h.add_child(l)
+	var dn0 := Pazarlik.donem()
+	var dk := _kart(null, Color(0.35, 0.06, 0.08, 0.95) if dn0.son_gun else (Color(0.06, 0.2, 0.1, 0.95) if dn0.acik else Color(0.12, 0.12, 0.15, 0.95)))
+	dk.add_child(Tema.etiket(("TRANSFERİN SON GÜNÜ! " if dn0.son_gun else "") + str(dn0.ad) + ("" if dn0.acik else (" · %d. haftada açılır" % int(dn0.bitis) if int(dn0.bitis) > 0 else " · sezon sonunda açılır")), 24, Tema.VURGU if dn0.son_gun else Tema.YAZI, true, "Bold"))
+	if dn0.son_gun: dk.add_child(Tema.etiket("Bazı kulüpler oyuncularını yüzde 15–25 indirimle elden çıkarıyor; yıldızların fiyatı ise şişti. Kulüplerden son dakika teklifleri de gelebilir.", 19, Tema.SOLUK, true))
+	dk.add_child(Tema.etiket("Transfer bütçesi: %s SL kaldı · Maaşlar %d / %d SL (maç başına tavan)" % [_sayi(Finans.kalan_butce()), Finans.maas_kullanim(), Finans.tavan()], 19, Tema.SOLUK, true))
 	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 6); h.add_child(bh)
 	bh.add_child(Simge.yeni("para", 28, Tema.VURGU)); bh.add_child(Tema.etiket(_sayi(int(Ayar.profil.sl)), 30, Tema.VURGU, false, "Bold"))
 	var alinan: Array = Ayar.profil.get("alinan", [])
@@ -1662,19 +1794,19 @@ func _transfer():
 			sat.add_child(b), "Kirala")
 		icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 		return
+	var dn := Pazarlik.donem()
 	_kadro_tablosu(Kadro.piyasa(), func(o: Dictionary, sat: HBoxContainer):
 		var anahtar := "%s-%s-%s" % [Time.get_date_string_from_system(), o.ad, o.soyad]
-		var fiyat := Kadro.fiyat(o)
-		var b := Tema.dugme("Al · %s SL" % _sayi(fiyat), func(): _satin_al(o, anahtar), true, 20)
-		b.custom_minimum_size = Vector2(170, 48)
-		var reddedilen: Array = Ayar.profil.get("reddedilen", [])
-		var tb := Tema.dugme("Teklif", func(): _teklif_ver(o, anahtar), false, 20); tb.custom_minimum_size = Vector2(110, 48)
-		tb.disabled = alinan.has(anahtar) or reddedilen.has(anahtar)
-		sat.add_child(tb)
-		b.disabled = alinan.has(anahtar) or int(Ayar.profil.sl) < fiyat
+		var fiyat := Pazarlik.fiyat(o)
+		var pd := Pazarlik.durum(anahtar, o)
+		var b := Tema.dugme(("İndirimli · %s SL" if Pazarlik.indirimli(o) else "Pazarlık · %s SL") % _sayi(fiyat), func(): _pazarlik_penceresi(o, anahtar), true, 19)
+		b.custom_minimum_size = Vector2(250, 48)
+		b.disabled = alinan.has(anahtar) or pd.durum == "bitti" or not dn.acik
 		if alinan.has(anahtar): b.text = "Alındı"
+		elif pd.durum == "bitti": b.text = "Görüşme bitti"
+		elif not dn.acik: b.text = "Dönem kapalı"
 		if b.disabled: b.modulate = Color(1, 1, 1, 0.45)
-		sat.add_child(b), "Satın al")
+		sat.add_child(b), "Pazarlık")
 	icerik.add_child(Tema.dugme("‹ Takım", func(): sec("takim")))
 
 # ── Stadyum ve tesisler (Z11) ──
@@ -1905,9 +2037,10 @@ func _teklif_uret():
 		if o == null: continue
 		if tek.any(func(t): return int(t.no) == int(no)): continue
 		var son := int(Ayar.profil.get("son_teklif", {}).get(str(no), 0))
-		if simdi - son < 600: continue                     # aynı oyuncuya en çok 10 dakikada bir teklif
-		if randf() < 0.6:
-			var tutar := int(Kadro.fiyat(o) * randf_range(0.8, 1.15) / 100.0) * 100
+		var sg: bool = Pazarlik.donem().son_gun                  # transferin son günü: daha sık ve daha yüksek son dakika teklifleri
+		if simdi - son < (180 if sg else 600): continue     # aynı oyuncuya en çok 10 dakikada bir teklif (son gün 3 dk)
+		if randf() < (0.85 if sg else 0.6):
+			var tutar := int(Kadro.fiyat(o) * (randf_range(0.95, 1.35) if sg else randf_range(0.8, 1.15)) / 100.0) * 100
 			tek.append({"no": int(no), "tutar": maxi(tutar, 100), "kulup": KULUPLER.pick_random()})
 			var st: Dictionary = Ayar.profil.get("son_teklif", {}); st[str(no)] = simdi; Ayar.profil["son_teklif"] = st
 			degisti = true
@@ -1941,34 +2074,79 @@ func _sat(t: Dictionary):
 		_mesaj("Satış tamam", "%s %s, %s kulübüne %s SL'ye satıldı. Yerine altyapıdan %s %s geldi." % [giden.ad, giden.soyad, t.kulup, _sayi(int(t.tutar)), genc.ad, genc.soyad])
 		Haberler.kulup("%s %s, %s'e transfer oldu" % [giden.ad, giden.soyad, t.kulup], "%s, %s %s'i %s SL bedelle %s'e sattı." % [Ayar.profil.takim, giden.ad, giden.soyad, _sayi(int(t.tutar)), t.kulup], "transfer")
 		Memnuniyet.transfer(giden, true)
+		Finans.yaz("Satış: %s %s" % [giden.ad, giden.soyad], int(t.tutar))
 		break
 	sec("takim")
 
 # Teklif ver: fiyata yakınlık kabul olasılığını belirler; reddedilen oyuncuya o gün yeniden teklif verilemez
-func _teklif_ver(o: Dictionary, anahtar: String):
-	var fiyat := Kadro.fiyat(o)
+# Pazarlık penceresi (2026-12-20): kulüple en çok 3 tur teklif / karşı teklif, serbest kalma maddesi; anlaşınca menajerle maaş
+func _pazarlik_penceresi(o: Dictionary, anahtar: String):
+	var cl := CanvasLayer.new(); cl.layer = 80; add_child(cl)
+	var ort := ColorRect.new(); ort.color = Color(0, 0, 0, 0.65); cl.add_child(ort); ort.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var p := Tema.panel(); cl.add_child(p); p.custom_minimum_size = Vector2(900, 520)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER); p.position = (get_viewport().get_visible_rect().size - p.custom_minimum_size) * 0.5
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); p.add_child(v)
+	var tip: Array = Pazarlik.KULUP_TIPI[Pazarlik.kulup_tipi(o)]
+	v.add_child(Tema.etiket("%s %s · %s · güç %d" % [o.ad, o.soyad, o.mevki, int(o.guc)], 28, Tema.VURGU, false, "Bold"))
+	v.add_child(Tema.etiket("Kulübü: %s · Menajeri: %s · Serbest kalma maddesi: %s SL · Fiyat: %s SL" % [tip[0], Pazarlik.menajer(o), _sayi(Pazarlik.madde(o)), _sayi(Pazarlik.fiyat(o))], 19, Tema.SOLUK, true))
+	var gecmis := VBoxContainer.new(); gecmis.add_theme_constant_override("separation", 2); v.add_child(gecmis)
+	var kapat := func(): cl.queue_free(); _transfer()
+	var ciz_gecmis := func():
+		for c in gecmis.get_children(): c.queue_free()
+		var d := Pazarlik.durum(anahtar, o)
+		if (d.gecmis as Array).is_empty(): gecmis.add_child(Tema.etiket("Kulüp %s SL istiyor. En çok 3 teklif hakkın var." % _sayi(int(d.kulup_iste)), 20, Tema.YAZI, true))
+		for x in d.gecmis:
+			gecmis.add_child(Tema.etiket("Sen: %s SL  →  Kulüp: %s" % [_sayi(int(x[0])), {"kabul": "kabul etti", "karsi": "%s SL istedi" % _sayi(int(x[2])), "red": "masadan kalktı"}[x[1]]], 20, Tema.YESIL if x[1] == "kabul" else (Tema.KIRMIZI if x[1] == "red" else Tema.YAZI)))
+	ciz_gecmis.call()
+	var soz := Tema.etiket("", 21, Tema.VURGU, true); v.add_child(soz)
 	var oran := [0.85]
-	var l := Tema.etiket("", 24, Tema.VURGU, false, "Bold")
-	var guncelle := func(): l.text = "Teklif: %s SL (fiyat %s SL)" % [_sayi(int(fiyat * oran[0] / 100.0) * 100), _sayi(fiyat)]
-	guncelle.call()
-	var kutu: Control = Tema.onay(self, "%s %s için teklif" % [o.ad, o.soyad], "Fiyatın %60–%100'ü arası teklif ver. Fiyata ne kadar yakınsa kabul olasılığı o kadar yüksek; reddedilirse bugün yeniden teklif verilemez.",
-		"Teklif ver", "Vazgeç", func():
-			var tutar := int(fiyat * oran[0] / 100.0) * 100
-			if int(Ayar.profil.sl) < tutar: _mesaj("Bakiye yetersiz", "Bu teklif için %s SL gerekiyor." % _sayi(tutar)); return
-			var olasilik := smoothstep(0.62, 0.98, oran[0])
-			if randf() < olasilik:
-				var o2 := o.duplicate(); o2["teklif_fiyat"] = tutar
-				_satin_al(o2, anahtar)
-			else:
-				var red: Array = Ayar.profil.get("reddedilen", []); red.append(anahtar); Ayar.profil["reddedilen"] = red; Ayar.kaydet()
-				_mesaj("Teklif reddedildi", "Kulüp %s SL teklifini kabul etmedi." % _sayi(tutar)); _transfer())
-	# kaydırıcı onay kutusunun metninin altına eklenir
-	var v: VBoxContainer = kutu.find_children("*", "VBoxContainer", true, false)[0]
-	var kd := HSlider.new(); kd.min_value = 0.6; kd.max_value = 1.0; kd.step = 0.01; kd.value = oran[0]; kd.custom_minimum_size = Vector2(0, 48)
+	var f := Pazarlik.fiyat(o)
+	var lt := Tema.etiket("", 24, Tema.YAZI, false, "Bold"); v.add_child(lt)
+	var kd := HSlider.new(); kd.min_value = 0.6; kd.max_value = 1.3; kd.step = 0.01; kd.value = 0.85; kd.custom_minimum_size = Vector2(0, 48); v.add_child(kd)
+	var tutar := func() -> int: return int(f * oran[0] / 100.0) * 100
+	var guncelle := func(): lt.text = "Teklifin: %s SL (fiyatın yüzde %d'i)" % [_sayi(tutar.call()), roundi(oran[0] * 100.0)]
 	kd.value_changed.connect(func(x): oran[0] = x; guncelle.call())
-	v.add_child(l); v.move_child(l, 2); v.add_child(kd); v.move_child(kd, 3)
+	guncelle.call()
+	var bh := HBoxContainer.new(); bh.add_theme_constant_override("separation", 10); v.add_child(bh)
+	var menajer_asamasi := func(bedel: int):
+		for c in v.get_children(): if c != v.get_child(0): c.queue_free()
+		var ist := Pazarlik.menajer_istegi(o)
+		var maas := [int(ist[0])]; var imza: int = ist[1]
+		var mv := Tema.etiket("", 21, Tema.YAZI, true); v.add_child(mv)
+		var yaz_m := func(ek: String): mv.text = "%sKulüple %s SL'ye anlaştın. Menajer %s: \"Oyuncum maç başına %d SL maaş ve %s SL imza parası istiyor.\"" % [ek, _sayi(bedel), Pazarlik.menajer(o), maas[0], _sayi(imza)]
+		yaz_m.call("")
+		v.add_child(Tema.etiket("Maaşlar şu an %d / %d SL (tavan) · bütçe %s SL" % [Finans.maas_kullanim(), Finans.tavan(), _sayi(Finans.kalan_butce())], 18, Tema.SOLUK, true))
+		var mh := HBoxContainer.new(); mh.add_theme_constant_override("separation", 10); v.add_child(mh)
+		var denendi := [false]
+		var imzala := func():
+			var o2 := o.duplicate(); o2["teklif_fiyat"] = bedel; o2["anlasilan_maas"] = maas[0]; o2["imza"] = imza
+			if _satin_al(o2, anahtar): cl.queue_free()
+		mh.add_child(Tema.dugme("Kabul et ve imzala", imzala, true, 20))
+		for ind in [0.1, 0.2]:
+			var ib := Tema.dugme("Maaşta yüzde %d indirim iste" % roundi(ind * 100.0), func():
+				if denendi[0]: return
+				denendi[0] = true
+				if Pazarlik.maas_pazarligi(o, ind): maas[0] = int(ceil(maas[0] * (1.0 - ind))); yaz_m.call("Menajer indirimi kabul etti. ")
+				else: yaz_m.call("Menajer indirimi reddetti, ilk isteğinde ısrarcı. "), false, 19)
+			mh.add_child(ib)
+		mh.add_child(Tema.dugme("Vazgeç", kapat, false, 19))
+	bh.add_child(Tema.dugme("Teklif ver", func():
+		var t: int = tutar.call()
+		if t > int(Ayar.profil.sl): soz.text = "Bakiye yetersiz (%s SL gerekiyor)." % _sayi(t); return
+		var r := Pazarlik.teklif(anahtar, o, t)
+		soz.text = "Kulüp: \"%s\"" % r[2]
+		ciz_gecmis.call()
+		if r[0] == "kabul": menajer_asamasi.call(t)
+		elif r[0] == "red": bh.get_child(0).disabled = true, true, 21))
+	var md := Pazarlik.madde(o)
+	var mb := Tema.dugme("Maddeyi öde · %s SL" % _sayi(md), func():
+		if md > int(Ayar.profil.sl): soz.text = "Serbest kalma maddesi için %s SL gerekiyor." % _sayi(md); return
+		menajer_asamasi.call(md), false, 19)
+	bh.add_child(mb)
+	bh.add_child(Tema.dugme("Kapat", kapat, false, 19))
+	if Pazarlik.durum(anahtar, o).durum == "anlasildi": menajer_asamasi.call(int(Pazarlik.durum(anahtar, o).get("anlasilan", f)))
 
-func _satin_al(o: Dictionary, anahtar: String):
+func _satin_al(o: Dictionary, anahtar: String) -> bool:
 	var kadro := Kadro.kullanici()
 	var en := -1
 	for i in kadro.size():
@@ -1977,11 +2155,19 @@ func _satin_al(o: Dictionary, anahtar: String):
 		for i in range(1, kadro.size()):
 			if kadro[i].mevki != "K" and (en < 0 or kadro[i].guc < kadro[en].guc): en = i
 	var giden: Dictionary = kadro[en]
+	var bedel := int(o.get("teklif_fiyat", Kadro.fiyat(o))); var imza := int(o.get("imza", 0))
+	var maas := int(o.get("anlasilan_maas", Sozlesme.maas_hesap(o)))
+	var engel := Finans.transfer_uygun(bedel + imza, maas, int(giden.get("maas", Sozlesme.maas_hesap(giden))))
+	if engel != "": _mesaj("Transfer yapılamadı", engel); return false
+	if int(Ayar.profil.sl) < bedel + imza: _mesaj("Bakiye yetersiz", "Bedel ve imza parası için %s SL gerekiyor." % _sayi(bedel + imza)); return false
 	var yeni := o.duplicate(); yeni.no = giden.no; yeni.kaptan = giden.get("kaptan", false)
-	yeni["alis"] = int(o.get("teklif_fiyat", Kadro.fiyat(o))); yeni.erase("teklif_fiyat"); yeni.erase("ozel")
-	yeni["soz"] = Lig.sezon() + 2; yeni["maas"] = Sozlesme.maas_hesap(yeni)          # Z14: yeni transfere 3 sezonluk sözleşme
+	yeni["alis"] = bedel; for k_ in ["teklif_fiyat", "ozel", "anlasilan_maas", "imza"]: yeni.erase(k_)
+	yeni["soz"] = Lig.sezon() + 2; yeni["maas"] = maas          # Z14: yeni transfere 3 sezonluk sözleşme (maaş menajerle)
 	kadro[en] = yeni
-	Ayar.profil.sl = int(Ayar.profil.sl) - int(o.get("teklif_fiyat", Kadro.fiyat(o))) + Kadro.fiyat(giden) / 2
+	Ayar.profil.sl = int(Ayar.profil.sl) - bedel - imza + Kadro.fiyat(giden) / 2
+	Finans.harca(bedel, "Transfer: %s %s" % [yeni.ad, yeni.soyad])
+	if imza > 0: Finans.harca(imza, "İmza parası")
+	Finans.yaz("Satış: %s %s (yarı değer)" % [giden.ad, giden.soyad], Kadro.fiyat(giden) / 2)
 	var alinan: Array = Ayar.profil.get("alinan", []); alinan.append(anahtar); Ayar.profil["alinan"] = alinan
 	Ayar.profil.kadro = kadro; Ayar.kaydet()
 	Sunucu.yaz("transferler/%d" % Time.get_unix_time_from_system(), {"kullanici": Ayar.profil.kimlik, "alinan": yeni, "giden": giden})
@@ -1989,6 +2175,7 @@ func _satin_al(o: Dictionary, anahtar: String):
 	Haberler.kulup("%s'e yeni transfer: %s %s" % [Ayar.profil.takim, yeni.ad, yeni.soyad], "%s, %s mevkisinde oynayan %s %s ile anlaştı. %s %s takımdan ayrıldı." % [Ayar.profil.takim, yeni.get("mevki", ""), yeni.ad, yeni.soyad, giden.ad, giden.soyad], "transfer")
 	Memnuniyet.transfer(yeni, false)
 	_transfer()
+	return true
 
 const RENKLER := ["c8141a", "f07f0f", "f5c518", "1f9e4a", "0e5c2f", "1a3fcc", "0b1f4d", "6fb4ff", "7a1fa0", "ffffff", "1a1a1e", "8a8f98"]
 # Renk Arama Motoru: Türkçe ad (ya da #kod) → tonlar

@@ -204,10 +204,10 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] W1 (3) Ezeli rakip: rekabet geçmişi, derbi atmosferi, özel haberler
 - [x] W2 (4) Taraftar memnuniyeti — iyisiyle kötüsüyle detaylı (sonuç, fiyat, transfer, basın; coşku/destek/protesto/boykot, tribünde görünür)
 - [x] W3 (6) Kupa müzesi (3D vitrin) ve kulüp tarihi — detaylı (sezon arşivi, rekorlar, efsaneler)
-- [ ] W4 (7) Transfer pazarlığı: teklif/karşı teklif, menajer, serbest kalma maddesi, transferin son günü
-- [ ] W5 (8) Sezon öncesi kamp + hazırlık turnuvası
-- [ ] W6 (9) Milli takım arası: çağrı, değer/moral, sakatlık riski
-- [ ] W7 (10) Hakem kişilikleri: sert/serbest, kart eğilimi, maç öncesi açıklama, tartışmalı karar haberleri
-- [ ] W8 (12) Kulüp finansı: bütçe, maaş tavanı, kredi, yönetim kurulu toplantısı
+- [x] W4 (7) Transfer pazarlığı: teklif/karşı teklif, menajer, serbest kalma maddesi, transferin son günü
+- [x] W5 (8) Sezon öncesi kamp + hazırlık turnuvası
+- [x] W6 (9) Milli takım arası: çağrı, değer/moral, sakatlık riski
+- [x] W7 (10) Hakem kişilikleri: sert/serbest, kart eğilimi, maç öncesi açıklama, tartışmalı karar haberleri
+- [x] W8 (12) Kulüp finansı: bütçe, maaş tavanı, kredi, yönetim kurulu toplantısı
 - [ ] W9 (14) Otomatik maç özeti — detaylı ve özenli (en iyi anlar kurgulanır, spiker anlatımı, geçişler)
 Kural: maç içinde ekrana olay yazısı yok (AZAT 2026-12-19). Önce test; kök onaysız değil.

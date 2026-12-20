@@ -75,7 +75,8 @@ func _anlat(tur: String, o = null, veri := {}):
 
 func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 	ana = a; takim[1] = ev; takim[-1] = dep; top = t
-	kupa = str(Ayar.mac.get("tur", "")) == "kupa" or (str(Ayar.mac.get("tur", "")) == "avrupa" and bool(Ayar.mac.get("eleme", false)))
+	hakem = HakemKadrosu.bul(str(Ayar.mac.get("hakem", ""))) if Ayar.mac.has("hakem") else {"ad": "", "sertlik": 1.0, "avantaj": 0.75, "hata": 0.0}
+	kupa = str(Ayar.mac.get("tur", "")) == "kupa" or (str(Ayar.mac.get("tur", "")) == "avrupa" and bool(Ayar.mac.get("eleme", false))) or bool(Ayar.mac.get("hazirlik", false))      # hazırlık turnuvası da eleme
 	for tt in [1, -1]:
 		for k in ["pas", "pas_isabet", "sut", "isabetli", "kurtaris", "gol", "faul", "sari", "kirmizi", "ofsayt", "korner", "hakimiyet"]:
 			ist[tt][k] = 0
@@ -96,8 +97,8 @@ func kur(a: Node3D, ev: Array, dep: Array, t: Top):
 			var pf = Ayar.profil.get("forma_dep") if not Ayar.mac.get("ev_sahibi", true) and Ayar.profil.has("forma_dep") else Ayar.profil.get("forma")
 			if tt == 1 and not yapay_ev and not cevrimici_mac and pf is Array and pf.size() >= 5: yr = Color(pf[4])
 			var kk: Dictionary = kadro[i]
-			if tt == 1 and kullanici_kadrosu and Ayar.profil.has("moral"):     # Z13: basın toplantısından gelen moral ±%4
-				var mf := 1.0 + (clampf(float(Ayar.profil.moral), 0.0, 100.0) - 50.0) / 50.0 * 0.04
+			if tt == 1 and kullanici_kadrosu and (Ayar.profil.has("moral") or Kamp.form_carpani() > 1.0):     # Z13: moral ±%4 · kamp kondisyonu
+				var mf := (1.0 + (clampf(float(Ayar.profil.get("moral", 50)), 0.0, 100.0) - 50.0) / 50.0 * 0.04) * Kamp.form_carpani()
 				kk = kk.duplicate()
 				for oz in ["hiz", "sut", "pas"]: if kk.has(oz): kk[oz] = clampi(roundi(float(kk[oz]) * mf), 30, 99)
 			takim[tt][i].kimlik(kk, yr)
@@ -962,6 +963,11 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 	var nokta := magdur.position
 	var ceza := absf(nokta.x) > Ayar.SAHA_X - 16.5 and absf(nokta.z) < 20.16 and signf(nokta.x) == hy(t)
 	var spot := Vector3(hy(t) * (Ayar.SAHA_X - 11.0), 0, 0)
+	# Hakem hatası (2026-12-20): ceza sahasındaki faulü görmeyebilir; VAR bazen düzeltir, bazen kaçar → tartışmalı karar
+	if ceza and randf() < float(hakem.get("hata", 0.0)) and not (var_uygun() and randf() < 0.5):
+		tartisma += 1
+		_olay("tartismali", magdur, {"tur": "penalti_verilmedi"})
+		return
 	# VAR (Z12): penaltı kararlarının bir kısmı saha kenarı monitöründe incelenir; iptal edilirse kart da verilmez
 	if ceza and var_uygun() and randf() < 0.3:
 		var iptal := randf() < 0.35
@@ -983,14 +989,14 @@ func _faul(faulcu: Futbolcu, magdur: Futbolcu, arkadan: bool):
 		return
 	if kart != "": _kart(faulcu, kart)
 	# avantaj: fauldan sonra top hâlâ fauldan zarar gören takımdaysa ve rakip yarı sahadaysa oyun sürer
-	if surucu and _takim(surucu) == t and surucu != magdur and signf(top.position.x) == hy(t):
+	if surucu and _takim(surucu) == t and surucu != magdur and signf(top.position.x) == hy(t) and randf() < float(hakem.get("avantaj", 0.75)) + 0.25:
 		_avantaj = 2.0; _yaz("AVANTAJ", 1.4); _anlat("avantaj", magdur); return
 	devam.call()
 
 # Faul kartı kararı: "" · "sari" · "kirmizi" (hemen_ver: kartı hemen gösterir)
 func _faul_karti(faulcu: Futbolcu, arkadan: bool, hemen_ver: bool) -> String:
 	var son_adam := _son_adam(faulcu)
-	var hk: float = {"yumusak": 0.6, "sert": 1.5}.get(str(Ortak.ayar("hakem", "normal")), 1.0)     # Admin Paneli → hakem sertliği
+	var hk: float = {"yumusak": 0.6, "sert": 1.5}.get(str(Ortak.ayar("hakem", "normal")), 1.0) * float(hakem.get("sertlik", 1.0))     # Admin Paneli → hakem sertliği × hakem kişiliği
 	var k := ""
 	if (arkadan and randf() < 0.3 * hk) or (son_adam and randf() < 0.45 * hk) or randf() < 0.1 * hk:
 		k = "kirmizi" if (son_adam and randf() < 0.25) or randf() < 0.03 else "sari"
@@ -1175,6 +1181,8 @@ func degistir(t: int, cikan: Futbolcu, giren_kayit: Dictionary) -> bool:
 	return true
 
 # ═════════════ kurallar: gol ve top dışarı ═════════════
+var hakem := {"ad": "", "sertlik": 1.0, "avantaj": 0.75, "hata": 0.0}     # hakem kişiliği (HakemKadrosu)
+var tartisma := 0                   # tartışmalı karar sayısı
 var sertlik_carpani := 1.0           # derbi (2026-12-20): adama yapılan müdahale olasılığı ×1,45
 var antrenman := false               # antrenman: süre işlemez, faul/ofsayt yok, top dışarı çıkınca ana.antrenman karar verir
 func _kurallar():

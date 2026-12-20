@@ -8,6 +8,7 @@ static func _ayar(): return Engine.get_main_loop().root.get_node("Ayar")
 # Kullanıcının kendi takımıyla oynadığı tek kişilik maçın sonu. Notlar döner (maç sonu ekranında gösterilir).
 static func mac_sonu(m, a) -> Array:
 	var tur := str(_ayar().mac.get("tur", ""))
+	if tur == "serbest" and bool(_ayar().mac.get("hazirlik", false)): tur = "hazirlik"
 	if not tur in ["lig", "kupa", "avrupa", "serbest", "hazirlik"]: return []
 	var b: int = a.biz()
 	var rakip: String = a.takim_adi(-b)
@@ -22,6 +23,30 @@ static func mac_sonu(m, a) -> Array:
 	if tur in ["lig", "kupa", "avrupa"]: notlar.append_array(Rakiplik.mac_sonu(rakip, attik, yedik, tur))
 	notlar.append_array(Memnuniyet.mac_sonu(tur, attik, yedik, ev, rakip, elendi))
 	if tur in ["lig", "kupa", "avrupa", "hazirlik"]: notlar.append_array(Muze.mac_isle(m, a, tur, rakip, attik, yedik))
+	var kazandi: bool = attik > yedik or (attik == yedik and pen.size() == 2 and ((pen[0] > pen[1]) == (b == 1)))
+	if tur == "hazirlik": notlar.append_array(Kamp.mac_sonu(kazandi))
+	if tur in ["lig", "kupa", "avrupa"]: Kamp.resmi_mac_oynandi()
+	# hakem: kart ve tartışmalı karar istatistiği, haber, taraftar tepkisi
+	var hk := str(m.hakem.get("ad", ""))
+	if hk != "":
+		var kart := 0
+		for e in m.olaylar: if e[1] in ["sari", "kirmizi", "ikinci_sari"]: kart += 1
+		HakemKadrosu.mac_sonu(hk, kart, int(m.tartisma))
+		for e in m.olaylar:
+			if e[1] != "tartismali": continue
+			var aleyhe: bool = e[2] == b
+			notlar.append("Tartışmalı karar (%d'): hakem %s ceza sahasındaki faulde penaltı vermedi%s." % [int(e[0]), hk, " — aleyhine" if aleyhe else " — lehine"])
+			Haberler.kulup("Hakem kararı tartışma yarattı", "%s – %s maçında %d. dakikada %s, ceza sahasındaki pozisyonda penaltı vermedi. %s" % [a.takim_adi(1), a.takim_adi(-1), int(e[0]), hk,
+				"Kulüp hakem raporuna itiraz etti." if aleyhe else "Rakip kulüp karara tepki gösterdi."])
+			if aleyhe: Memnuniyet.degistir(-2.0, "hakemin tartışmalı kararı", false)
+	# lig haftası: milli ara, yönetim kurulunun ara dönem toplantısı
+	if tur == "lig":
+		var fid := str(_ayar().mac.get("fikstur_id", ""))
+		var hafta := 0
+		for f in Lig.fikstur(): if str(f.id) == fid: hafta = int(f.get("hafta", 0))
+		notlar.append_array(Milli.lig_haftasi_bitti(hafta))
+		if hafta == 17: Finans.ara_toplanti()
+	_ayar().kaydet()
 	return notlar
 
 # Sezon sonu: yeni sezon başlamadan (biten sezonun tablosuyla) çağrılır. Notlar döner.

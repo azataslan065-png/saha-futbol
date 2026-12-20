@@ -85,8 +85,9 @@ static func yukselt_stadyum() -> bool:
 	var a = _ayar(); var s := seviye()
 	if s >= EN_YUKSEK: return false
 	var f: int = STADYUM[s + 1].fiyat
+	f -= Finans.stadyum_destegi(f)                     # yönetim kurulu desteği (varsa)
 	if int(a.profil.sl) < f: return false
-	a.profil.sl = int(a.profil.sl) - f; a.profil["stadyum"] = s + 1; a.kaydet()
+	a.profil.sl = int(a.profil.sl) - f; a.profil["stadyum"] = s + 1; Finans.yaz("Stadyum", -f); a.kaydet()
 	Memnuniyet.degistir(6.0, "stadyum büyütüldü", false)
 	Haberler.kulup("%s stadyumunu büyüttü" % str(a.profil.get("takim", "")), "Yeni stadyum: %s, %d kişilik. Taraftarlar heyecanlı." % [STADYUM[s + 1].ad, kapasite(s + 1)])
 	return true
@@ -98,7 +99,7 @@ static func yukselt_tesis(ad: String) -> bool:
 	if int(a.profil.sl) < f: return false
 	var t: Dictionary = a.profil.get("tesis", {}).duplicate()
 	t[ad] = s + 1
-	a.profil.sl = int(a.profil.sl) - f; a.profil["tesis"] = t; a.kaydet()
+	a.profil.sl = int(a.profil.sl) - f; a.profil["tesis"] = t; Finans.yaz("Tesis: " + str(TESISLER[ad].ad), -f); a.kaydet()
 	return true
 
 # ───── Fiyatlar (2026-12-19): bilet ve mağaza ürünlerinin fiyatını kullanıcı belirler ─────
@@ -161,4 +162,4 @@ static func ic_saha_geliri() -> Array:
 	var mg := magaza_satisi(sey)
 	var notlar := ["Bilet geliri (%d seyirci × %d ₺): +%d SL" % [sey, fiyat("bilet"), bilet]]
 	if int(mg[0]) > 0: notlar.append("Mağaza (%s): +%d SL" % [", ".join(mg[1]), int(mg[0])])
-	return [bilet + int(mg[0]), notlar]
+	return [bilet + int(mg[0]), notlar, bilet, int(mg[0])]

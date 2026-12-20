@@ -71,7 +71,7 @@ static func _adlar(k: Array) -> Array: return k.map(func(x): return "%s %s" % [x
 static func kirala(p: Dictionary) -> String:
 	var a = _ayar(); var k: Array = Kadro.kullanici()
 	var bedel := kiralik_bedel(p)
-	if int(a.profil.sl) < bedel: return ""
+	if int(a.profil.sl) < bedel or bedel > Finans.kalan_butce() or not Pazarlik.donem().acik: return ""
 	var en := -1
 	for i in k.size():
 		if k[i].get("kiralik", "") != "" or k[i].get("gecici", false): continue
@@ -87,7 +87,7 @@ static func kirala(p: Dictionary) -> String:
 	bekleyen.append(giden)
 	a.profil["kadro_disi"] = bekleyen
 	k[en] = yeni
-	a.profil.sl = int(a.profil.sl) - bedel
+	a.profil.sl = int(a.profil.sl) - bedel; Finans.harca(bedel, "Kiralık oyuncu")
 	a.profil.kadro = k; a.kaydet()
 	return "%s %s sezon sonuna kadar kiralandı; %s %s o zamana kadar kadro dışı." % [yeni.ad, yeni.soyad, giden.ad, giden.soyad]
 

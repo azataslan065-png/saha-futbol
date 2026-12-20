@@ -180,16 +180,21 @@ func _odul(m: Mac) -> int:
 	elif m.skor[b] < m.skor[-b]: s = int(Ortak.ayar("maglubiyet_sl", 50))
 	s += m.skor[b] * int(Ortak.ayar("gol_sl", 20))
 	s = int(s * Ortak.carpan("sl") * Ortak.carpan("puan"))
+	if ana.ag == null and m.kullanici_kadrosu: Finans.yaz("Maç ödülü", s)
 	if ana.ag == null:                     # sponsor ödemeleri, hedef ilerlemesi ve primler
 		var sr := Sponsorluk.mac_sonu(m.skor[b], m.skor[-b])
 		s += int(sr[0]); _sponsor_notlari = sr[1]
+		if m.kullanici_kadrosu: Finans.yaz("Sponsor", int(sr[0]))
 		var tur: String = Ayar.mac.get("tur", "")
 		if tur in ["lig", "kupa", "avrupa"] and m.kullanici_kadrosu:      # Z14: oyuncu maaşları
 			var mt := Sozlesme.toplam_maas()
-			s -= mt; _sponsor_notlari.append("Oyuncu maaşları: -%d SL" % mt)
-		if tur in ["lig", "serbest", "kupa", "avrupa"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
+			s -= mt; _sponsor_notlari.append("Oyuncu maaşları: -%d SL" % mt); Finans.yaz("Maaşlar", -mt)
+			var tk_ := Finans.taksit()                                    # banka kredisi taksiti
+			if tk_ > 0: s -= tk_; _sponsor_notlari.append("Kredi taksiti: -%d SL" % tk_)
+		if tur in ["lig", "serbest", "kupa", "avrupa", "hazirlik"] and ana.ev_sahibi_adi() == str(Ayar.profil.get("takim", "")) and not ana.izleme():
 			var ig := Tesis.ic_saha_geliri()                # Z11: iç saha bilet + mağaza geliri
 			s += int(ig[0]); _sponsor_notlari.append_array(ig[1])
+			Finans.yaz("Bilet", int(ig[2])); Finans.yaz("Mağaza", int(ig[3]))
 	Ayar.profil.sl = int(Ayar.profil.sl) + s; Ayar.kaydet()
 	return s
 
