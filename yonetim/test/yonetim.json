@@ -246,7 +246,7 @@
      "tur": "liste",
      "ekle": "Sponsor gönder",
      "en_cok": 20,
-     "aciklama": "Her satır oyunculara giden bir sözleşme teklifi. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Forma sponsoru (en çok 1) logosuyla formanın göğsünde, stadyum sponsorları (en çok 2) LED panolarda görünür. Maç başına SL öder; hedef tutunca prim bir kez verilir; süre (maç) dolunca sözleşme biter. Kapalı satır teklif olarak görünmez.",
+     "aciklama": "Her satır oyunculara giden bir sözleşme teklifi. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Forma sponsoru (en çok 1) logosuyla formanın göğsünde, stadyum sponsorları (en çok 2) LED panolarda görünür. Maç başına SL öder; hedef tutunca prim bir kez verilir; süre (maç) dolunca sözleşme biter. Satırda yaptığın değişiklik (ücret, LED yazısı, logo, renk, hedef, süre) o sponsoru kabul etmiş oyunculara da geçer; satırı kapatmak ya da silmek o sponsorla yapılmış bütün sözleşmeleri bitirir.",
      "alt": [
       {
        "anahtar": "ad",
@@ -279,9 +279,8 @@
       },
       {
        "anahtar": "logo",
-       "ad": "Logo adresi (PNG/JPG, boşsa yazı)",
-       "tur": "metin",
-       "ipucu": "https://…/logo.png"
+       "ad": "Logo (fotoğraf yükle; boşsa yazı)",
+       "tur": "medya"
       },
       {
        "anahtar": "ucret",
@@ -361,6 +360,54 @@
        "varsayilan": true
       }
      ]
+    },
+    {
+     "anahtar": "sponsor_iptal",
+     "ad": "Sözleşme sonlandır",
+     "tur": "liste",
+     "ekle": "Sonlandırma ekle",
+     "en_cok": 30,
+     "aciklama": "Teklifi kapatmadan belirli oyuncuların sözleşmesini bitirir: sponsor adı ve oyuncu adı (boşsa o sponsorun bütün sözleşmeleri). Oyuncu oyunu açınca sözleşme biter, panolardan ve formadan kalkar; kalan ödemeler yapılmaz.",
+     "alt": [
+      {
+       "anahtar": "sponsor",
+       "ad": "Sponsor adı",
+       "tur": "metin",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "oyuncu",
+       "ad": "Oyuncu adı (boş = herkes)",
+       "tur": "metin"
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Uygula",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
+    },
+    {
+     "anahtar": "led_mod",
+     "ad": "LED panolarda ne görünsün",
+     "tur": "secim",
+     "varsayilan": "karisik",
+     "secenekler": [
+      [
+       "karisik",
+       "Oyuncu sponsorları + panel yazıları ve medyası"
+      ],
+      [
+       "panel",
+       "Yalnız panel yazıları ve medyası (oyuncu sponsorları panolarda görünmez)"
+      ],
+      [
+       "sponsor",
+       "Yalnız oyuncu sponsorları (yoksa panel yazıları)"
+      ]
+     ],
+     "aciklama": "Bütün oyuncuların stadyum LED panolarına uygulanır."
     },
     {
      "anahtar": "led_yazilari",

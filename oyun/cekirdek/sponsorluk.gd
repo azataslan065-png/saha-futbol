@@ -34,7 +34,19 @@ static func _panelle_esitle(a: Dictionary):
 		for x in ham:
 			if x is Dictionary and str(x.get("ad", "")).strip_edges().to_lower() == str(s.ad).strip_edges().to_lower(): return x
 		return null
+	# Yönetim Paneli → Sözleşme sonlandır: sponsor adı (+ oyuncu adı; boşsa herkes) eşleşen sözleşme biter
+	var iptal = Ortak.ayarlar.get("sponsor_iptal", [])
+	if iptal is Dictionary: iptal = iptal.values()
+	if not (iptal is Array): iptal = []
+	var iptal_mi := func(s: Dictionary) -> bool:
+		for x in iptal:
+			if not (x is Dictionary) or x.get("acik", true) == false: continue
+			if str(x.get("sponsor", "")).strip_edges().to_lower() != str(s.ad).strip_edges().to_lower(): continue
+			var o := str(x.get("oyuncu", "")).strip_edges().to_lower()
+			if o == "" or o == ben: return true
+		return false
 	var guncel := func(s: Dictionary):        # null = sözleşme biter
+		if iptal_mi.call(s): return null
 		var x = bul.call(s)
 		if x == null or x.get("acik", true) == false: return null
 		var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
@@ -57,10 +69,22 @@ static func _panelle_esitle(a: Dictionary):
 	a.stadyum = st
 	if degisti: Ayar.profil["sponsorluk"] = a; Ayar.kaydet()
 
+static func _iptalde(s: Dictionary) -> bool:
+	var iptal = Ortak.ayarlar.get("sponsor_iptal", [])
+	if iptal is Dictionary: iptal = iptal.values()
+	if not (iptal is Array): return false
+	var ben := str(Ayar.profil.get("ad", "")).strip_edges().to_lower()
+	for x in iptal:
+		if not (x is Dictionary) or x.get("acik", true) == false: continue
+		if str(x.get("sponsor", "")).strip_edges().to_lower() != str(s.ad).strip_edges().to_lower(): continue
+		var o := str(x.get("oyuncu", "")).strip_edges().to_lower()
+		if o == "" or o == ben: return true
+	return false
+
 static func _panel_kaydi(x: Dictionary, ozel: bool) -> Dictionary:
 	return {"ad": str(x.ad), "led": str(x.get("led", x.ad)).to_upper(), "ucret": int(x.get("ucret", 100)),
 		"sure": maxi(1, int(x.get("sure", 10))), "renk": str(x.get("renk", "#ffd21a")), "ozel": ozel,
-		"tur": "stadyum" if str(x.get("tur", "forma")) == "stadyum" else "forma", "logo": str(x.get("logo", "")).strip_edges(),
+		"tur": "stadyum" if str(x.get("tur", "forma")) == "stadyum" else "forma", "logo": str(x.get("logo", "")).strip_edges().get_slice("#", 0),
 		"hedef": str(x.get("hedef", "")), "hedef_sayi": maxi(0, int(x.get("hedef_sayi", 0))), "prim": maxi(0, int(x.get("prim", 0)))}
 
 # Kayıtta eksik alan kalmasın (eski sürüm / bozuk veri): her sözleşme aynı anahtarları taşır
@@ -88,7 +112,9 @@ static func teklifler() -> Array:
 		var hedef := str(x.get("oyuncu", "")).strip_edges().to_lower()
 		if hedef != "" and hedef != ben: continue
 		if str(x.ad) in var_olan: continue
-		l.append(_panel_kaydi(x, hedef != ""))
+		var k := _panel_kaydi(x, hedef != "")
+		if _iptalde(k): continue                     # bu oyuncu için sonlandırılmış sponsor yeniden teklif olarak gelmez
+		l.append(k)
 	return l
 
 static func kabul(t: Dictionary) -> String:

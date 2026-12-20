@@ -545,7 +545,7 @@ func _led(t: Transform3D, L: float, boyali := false):
 	if led_mat == null:
 		led_mat = ShaderMaterial.new(); led_mat.shader = load("res://dunya/led.gdshader")
 		_led_seridi_kur()
-		if not boyali: _led_medya_bekci()
+		if not boyali and not (str(Ortak.ayar("led_mod", "karisik")) == "sponsor" and not Sponsorluk.hepsi().is_empty()): _led_medya_bekci()
 	if boyali:                       # 1–2. seviye: ışıksız, boyalı sac reklam panosu (yazılar sabit)
 		if _boya_mat == null:
 			_boya_mat = StandardMaterial3D.new(); _boya_mat.albedo_texture = led_mat.get_shader_parameter("yazi")
@@ -565,6 +565,8 @@ func _led(t: Transform3D, L: float, boyali := false):
 # Şerit: yazılar (panel LED yazıları ya da sponsorlar) + stadyum sponsorlarının logoları + panelden gelen fotoğraflar
 func _led_seridi_kur():
 	var spl: Array = Sponsorluk.hepsi()
+	var mod := str(Ortak.ayar("led_mod", "karisik"))           # Yönetim Paneli: karisik · panel (sponsorlar gizli) · sponsor (yalnız sponsorlar)
+	if mod == "panel": spl = []
 	var yazilar := []
 	for y in str(Ortak.ayar("led_yazilari", "")).split(","):           # Admin Paneli → Stadyum LED reklamları
 		if y.strip_edges() != "": yazilar.append(y.strip_edges().to_upper())
@@ -574,7 +576,7 @@ func _led_seridi_kur():
 	if not spl.is_empty():                       # stadyum sponsorları önde, forma sponsoru da panolarda; yöneticinin LED yazıları da
 		var st := spl.filter(func(x): return x.get("tur", "forma") == "stadyum")
 		var sira: Array = st + spl.filter(func(x): return x.get("tur", "forma") != "stadyum")
-		var panel_yazi: Array = yazilar if str(Ortak.ayar("led_yazilari", "")).strip_edges() != "" else []
+		var panel_yazi: Array = yazilar if str(Ortak.ayar("led_yazilari", "")).strip_edges() != "" and mod != "sponsor" else []
 		yazilar = ["SAHA FUTBOL"]
 		for x in sira: yazilar.append(str(x.get("led", x.ad)))
 		yazilar.append_array(panel_yazi)
@@ -583,7 +585,7 @@ func _led_seridi_kur():
 		for x in st:
 			var lg := Sponsorluk.logo_doku(x)
 			if lg: resimler.append(lg.get_image())
-	for p in LedMedya.liste():
+	for p in (LedMedya.liste() if not (mod == "sponsor" and not spl.is_empty()) else []):
 		if p.video: continue
 		var im := LedMedya.resim(p.url)
 		if im: resimler.append(im)
