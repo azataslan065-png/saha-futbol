@@ -152,7 +152,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 - [x] Geçiş animasyonu: oyun teması + A amblemi, yalnız pozisyon başı/sonu, açı değişiminde yok, yazı yok
 - [x] Maç içi olay yazıları ekranda yok
 - [x] Menü ve giriş arka planı: 2B tema (stadyum kaldırıldı)
-- [ ] Kök: kariyer/<uid> kuralı + yönetim.json (takımlar alanı kaldırıldı) — onayla
+- [x] Kök: kariyer/<uid> kuralı + yönetim.json (takımlar alanı kaldırıldı) — onayla
 
 ## 2026-12-19 (09:52) büyük liste — sıra: hızlı düzeltmeler → maç akışı → seremoniler → lig/kupa → hava → taraftar → stadyum → VAR → basın → sözleşme → istatistik → arkadaş ligi → klip → arayüz
 - [x] Z1 Tekrar etiketi maç sonuna kadar kalıyor (düzeltildi: setter ile yeniden çizim)
@@ -213,7 +213,7 @@ Rifle_Start_Run ve Standing_Torch_Run_Forward_Stop kollarda tüfek/meşale duru�
 Kural: maç içinde ekrana olay yazısı yok (AZAT 2026-12-19). Önce test; kök onaysız değil.
 
 ## 2026-12-24 13:07 — AZAT: "Onay veriyorum herşeyi uygula" (KÖK DAHİL ONAYLI)
-- [ ] K1 Bildirim göndericisi Cloudflare'e (dakikada bir), test + kök
+- [ ] K1 Bildirim göndericisi Cloudflare: gönderim anahtarının (Firebase hizmet hesabı) Cloudflare gizlisine de konması gerekiyor → AZAT onayı bekleniyor. Ara çözüm: GitHub aktarıcısı test+kök, geçerlilik 24 saat.
 - [x] K2 Otomatik kalite (FPS'e göre) + canlı TV yükü
 - [x] K3 Yana/çapraz koşuda ayak kayması
-- [ ] K4 Kök: kariyer kuralı, yonetim.json (yeni alanlar, takimlar kaldır), com.azat.sahafutbol FCM, kök APK
+- [x] K4 (kök v1.1.0 yayımlandı, Uygulama Merkezi yayını AZAT'ta) Kök: kariyer kuralı, yonetim.json (yeni alanlar, takimlar kaldır), com.azat.sahafutbol FCM, kök APK
