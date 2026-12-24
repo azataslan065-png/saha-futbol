@@ -1,28 +1,14 @@
-# Arka plan müziği (Z18): yerel dosyalarla liste, yer süzgeci, sıradaki parça
+# Panelden eklenen müzik: "#yedek=" ekli adres indirilir ve çalınır mı (yerel sunucu 8765)
 extends SceneTree
 func _initialize():
+	create_timer(30).timeout.connect(func(): print("MÜZİK: zaman aşımı"); quit(1))
 	await process_frame
-	var ortak = root.get_node("Ortak"); var ses = root.get_node("Ses")
-	ortak.ayarlar["muzikler"] = [{"ad": "A", "dosya": "https://x.test/a.wav", "yer": "menu", "acik": true},
-		{"ad": "B", "dosya": "https://x.test/b.wav", "yer": "hepsi", "acik": true},
-		{"ad": "C", "dosya": "https://x.test/c.wav", "yer": "mac", "acik": false}]
-	DirAccess.make_dir_recursive_absolute("user://muzik")
-	for u in ["https://x.test/a.wav", "https://x.test/b.wav"]:
-		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050
-		var d := PackedByteArray(); d.resize(22050 * 2)
-		for i in 22050: d.encode_s16(i * 2, int(sin(i * 0.05) * 8000))
-		w.data = d
-		w.save_to_wav(ses.muzik_dosyasi(u) + ".wav")          # save_to_wav uzantı ekler
-		DirAccess.rename_absolute(ses.muzik_dosyasi(u) + ".wav", ses.muzik_dosyasi(u))
-	var yy: String = ses.muzik_dosyasi("https://x.test/a.wav")
-	print("dosya var ", FileAccess.file_exists(yy), " boy ", FileAccess.get_file_as_bytes(yy).size(), " çözüm ", SesCozucu.dosyadan(yy), " acik ", ses._acik("muzik"))
-	print("menü listesi ", ses.muzik_listesi("menu").size(), " maç listesi ", ses.muzik_listesi("mac").size())
-	ses.muzik(true, "menu")
-	for i in 5: await process_frame
-	print("çalıyor ", ses._muzik.playing, " akış ", ses._muzik.stream)
-	ses.muzik(true, "mac")
-	for i in 5: await process_frame
-	print("maç: çalıyor ", ses._muzik.playing, " yer ", ses._muzik_yer)
-	ses.muzik(false)
-	print("kapalı ", ses._muzik.playing)
-	quit()
+	var o = root.get_node("Ortak"); var s = root.get_node("Ses"); var su = root.get_node("Sunucu")
+	o.ayarlar = {"t": 1, "muzikler": [{"acik": true, "dosya": "http://127.0.0.1:8765/muzik/1.wav#yedek=https%3A%2F%2Fx%2F1.wav", "yer": "menu"}]}
+	var l: Array = s.muzik_listesi("menu"); var y: String = s.muzik_dosyasi(l[0])
+	DirAccess.remove_absolute(y)
+	await su._muzikleri_indir()
+	print("MÜZİK: dosya ", y, " var=", FileAccess.file_exists(y))
+	s.muzik(true, "menu"); await create_timer(0.5).timeout
+	print("MÜZİK: çalıyor=", s._muzik.playing, " akış=", s._muzik.stream, " süre=", s._muzik.stream.get_length() if s._muzik.stream else -1)
+	DirAccess.remove_absolute(y); quit()
