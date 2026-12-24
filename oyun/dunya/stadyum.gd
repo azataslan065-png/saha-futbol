@@ -220,26 +220,40 @@ func _kamera_iskelesi(mat: Material):
 # 0,3 sn geriden (yayın kamerasının görüntüsü ayrı, düşük çözünürlüklü bir görüntü alanında çizilir, kareler bir tamponda
 # bekletilir), sağında skor, dakika, takım adları ve armaları. Düşük ve orta kalitede yayın görüntüsünde taraftarlar çizilmez.
 var tv_gecikme := 0.3
-var _canli_vp: SubViewport
-var _canli_kam: Camera3D
-var _canli_doku: ImageTexture
-var _canli_tampon: Array = []     # [zaman, Image]
+# (2026-12-24) Kareler artık işlemciye kopyalanmıyor: get_image() ekran kartını her karede bekletip telefonu takıyordu.
+# Bunun yerine küçük görüntü alanlarından bir halka var; her biri sırayla bir kare çizer, ekran 0,3 sn öncekini gösterir.
+# Dört ekran tek yüzeyi paylaşır; hiçbiri kamerada değilken yayın çizilmez; oyun yavaşlarsa yayın hızı düşer (Ayar.yuk).
+var _halka: Array = []            # [{vp, kam, t}]
+var _halka_i := 0
+var _tv_yuzey: SubViewport
+var _tv_yer: Array = []           # ekran merkezleri (kamerada mı denetimi)
+var _canli_doku: Texture2D
 var _canli_t := 0.0
-var _canli_bekleyen := -1.0
+
+func _tv_gorunur(kam: Camera3D) -> bool:
+	for m in _tv_yer:
+		if not is_instance_valid(m) or not m.is_visible_in_tree(): continue
+		var g: Transform3D = m.global_transform
+		for dx in [-9.0, 0.0, 9.0]:
+			for dy in [-3.5, 3.5]:
+				if kam.is_position_in_frustum(g * Vector3(dx, dy, 0)): return true
+	return false
 
 func _tv_ekrani(t: Transform3D, sira: int, grup: Node3D, olcek: float):
-	var vp := SubViewport.new(); vp.size = Vector2i(768, 288); vp.transparent_bg = false
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	var k := TvEkran.new(); k.size = Vector2(768, 288); k.stadyum = self; vp.add_child(k)
+	if _tv_yuzey == null:
+		_tv_yuzey = SubViewport.new(); _tv_yuzey.size = Vector2i(768, 288); _tv_yuzey.transparent_bg = false
+		_tv_yuzey.disable_3d = true; _tv_yuzey.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(_tv_yuzey)
+		var k := TvEkran.new(); k.size = Vector2(768, 288); k.stadyum = self; _tv_yuzey.add_child(k)
+		_tv.append(k)
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(19.2, 7.2) * olcek; m.mesh = q
-	var mt := StandardMaterial3D.new(); mt.albedo_texture = vp.get_texture(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mt := StandardMaterial3D.new(); mt.albedo_texture = _tv_yuzey.get_texture(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var derin := sira * BASAMAK_D + 1.5
-	var yuk := sira * BASAMAK_H + 1.5 + 4.2 + 5.6 * olcek
+	var yuk := sira * BASAMAK_H + 1.5 + 4.2 + 9.4 * olcek      # çatı kenarı sahadan bakınca ekranın altını kapatıyordu
 	var yer := t * Transform3D(Basis(), Vector3(0, yuk, -derin * 0.75))
 	m.transform = yer
-	add_child(m); m.reparent(grup)
+	add_child(m); m.reparent(grup); _tv_yer.append(m)
 	var cer := _kutu(yer * Transform3D(Basis(), Vector3(0, 0, -0.3)), Vector3(20.2, 8.2, 0.5) * Vector3(olcek, olcek, 1.0), _mat(Color(0.08, 0.08, 0.09), 0.5))
 	cer.name = "TvCerceve"; cer.reparent(grup)
 	var ust := sira * BASAMAK_H + 1.5 + 3.6                 # çatı hizası: ayaklar çatının üstünde başlar
@@ -247,44 +261,43 @@ func _tv_ekrani(t: Transform3D, sira: int, grup: Node3D, olcek: float):
 	for dx in [-7.0, 7.0]:
 		var ay := _kutu(t * Transform3D(Basis(), Vector3(dx * olcek, (ust + alt) * 0.5, -derin * 0.75 - 0.6)), Vector3(0.6, alt - ust, 0.6), _mat(Color(0.2, 0.2, 0.22), 0.6))
 		ay.reparent(grup)
-	_tv.append(k)
 
 func _canli_yayin_kur():
 	if DisplayServer.get_name() == "headless": return            # çizim yok (simülasyon araçları)
-	_canli_vp = SubViewport.new(); _canli_vp.size = Vector2i(320, 180)
-	_canli_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_canli_vp.positional_shadow_atlas_size = 0
-	add_child(_canli_vp)
-	_canli_kam = Camera3D.new(); _canli_vp.add_child(_canli_kam)
-	if Ayar.kalite != "yuksek": _canli_kam.cull_mask = 0xFFFFF & ~2       # taraftar katmanı (2) yayında çizilmez
-	_canli_kam.current = true
-	_canli_doku = ImageTexture.new()
+	for i in 8:
+		var vp := SubViewport.new(); vp.size = Vector2i(320, 180)
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.positional_shadow_atlas_size = 0
+		add_child(vp)
+		var kam := Camera3D.new(); vp.add_child(kam)
+		if Ayar.kalite != "yuksek": kam.cull_mask = 0xFFFFF & ~2       # taraftar katmanı (2) yayında çizilmez
+		kam.current = true
+		_halka.append({"vp": vp, "kam": kam, "t": -1.0})
 
 func _process(dt: float):
-	if _canli_vp == null: return
+	if _halka.is_empty(): return
 	var ana_kam := get_viewport().get_camera_3d()
-	if ana_kam == null or ana_kam == _canli_kam: return
+	if ana_kam == null: return
 	_canli_t -= dt
+	if _canli_t > 0.0: return
+	if not _tv_gorunur(ana_kam): _canli_t = 0.1; return
+	_canli_t = [0.05, 0.1, 0.2][Ayar.yuk] if Ayar.kalite != "dusuk" else maxf(0.1, [0.1, 0.1, 0.2][Ayar.yuk])
 	var simdi := Time.get_ticks_msec() / 1000.0
-	if _canli_bekleyen >= 0.0:                    # önceki karede istenen kare çizildi: tampona al
-		var img := _canli_vp.get_texture().get_image()
-		if img != null and not img.is_empty(): _canli_tampon.append([_canli_bekleyen, img])
-		_canli_bekleyen = -1.0
-		_canli_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	if _canli_t <= 0.0:
-		_canli_t = 0.05 if Ayar.kalite != "dusuk" else 0.1
-		_canli_kam.global_transform = ana_kam.global_transform
-		_canli_kam.fov = ana_kam.fov; _canli_kam.near = ana_kam.near; _canli_kam.far = ana_kam.far
-		_canli_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_canli_bekleyen = simdi
-	# 0,3 sn önceki kareyi göster
-	var sec: Image = null
-	while _canli_tampon.size() > 0 and float(_canli_tampon[0][0]) <= simdi - tv_gecikme:
-		sec = _canli_tampon.pop_front()[1]
-	if sec != null:
-		if _canli_doku.get_image() == null or _canli_doku.get_size() != Vector2(sec.get_size()): _canli_doku.set_image(sec)
-		else: _canli_doku.update(sec)
-	if _canli_tampon.size() > 30: _canli_tampon = _canli_tampon.slice(-30)
+	var h: Dictionary = _halka[_halka_i]; _halka_i = (_halka_i + 1) % _halka.size()
+	var kam: Camera3D = h.kam
+	kam.global_transform = ana_kam.global_transform
+	kam.fov = ana_kam.fov; kam.near = ana_kam.near; kam.far = ana_kam.far
+	h.vp.render_target_update_mode = SubViewport.UPDATE_ONCE; h.t = simdi
+	# en az 0,3 sn önce çizilmiş karelerin en yenisi (yoksa eldeki en eskisi)
+	var sec: Dictionary = {}; var eski: Dictionary = {}
+	for x in _halka:
+		if x.t < 0.0 or x.t == simdi: continue
+		if x.t <= simdi - tv_gecikme and (sec.is_empty() or x.t > sec.t): sec = x
+		if eski.is_empty() or x.t < eski.t: eski = x
+	if sec.is_empty(): sec = eski
+	if not sec.is_empty(): _canli_doku = sec.vp.get_texture()
+	for k in _tv: k.queue_redraw()
+	_tv_yuzey.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func canli_doku() -> Texture2D:
 	return _canli_doku
@@ -300,8 +313,6 @@ class TvEkran extends Control:
 	var _font: Font
 	func _ready():
 		_font = Tema.yazi("Bold")
-	func _process(_dt: float):
-		queue_redraw()                       # yayın görüntüsü her kare
 	func guncelle(e: String, d: String, et: Dictionary, dt: Dictionary, s1: int, s2: int, m: String):
 		if a_ev == null:
 			a_ev = Simge.Arma.yeni(et, 92); a_ev.position = Vector2(530, 22); add_child(a_ev)

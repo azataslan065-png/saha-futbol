@@ -14,7 +14,8 @@ const YONLU_PROFIL := [
 	[1.0, Vector3.ZERO, "bekleme"], [2.5, Vector3(-1.2, 0, 0), "geri_yuru"], [2.5, Vector3(-1.9, 0, 0), "geri_jog"],
 	[1.0, Vector3.ZERO, "dur1"], [2.5, Vector3(0, 0, -1.5), "yan_sol"], [2.5, Vector3(0, 0, 2.2), "yan_sag_jog"],
 	[2.5, Vector3(-1.2, 0, 1.2), "capraz_geri"], [1.2, Vector3.ZERO, "dur2"]]
-var oyuncu: Futbolcu
+var oyuncu                  # Futbolcu (load ile: araç betiğinde autoload kullanan sınıf adı derlenmiyor)
+var FB
 var faz := "baslangic"
 var hizlaniyor := false
 var onceki_faz := ""
@@ -29,7 +30,7 @@ func _initialize():
 	var ana: Node3D = load("res://ana.tscn").instantiate()
 	root.add_child(ana)
 	await process_frame
-	oyuncu = Futbolcu.new(); oyuncu.name = "Oyuncu"
+	FB = load("res://oyuncu/futbolcu.gd"); oyuncu = FB.new(); oyuncu.name = "Oyuncu"
 	ana.add_child(oyuncu); oyuncu.kur()
 	oyuncu.forma(Color(0.82, 0.08, 0.1), Color(0.95, 0.95, 0.95), Color(0.96, 0.96, 0.96), Color(0.82, 0.08, 0.1))
 	oyuncu.position = Vector3(-30, 0, 0); oyuncu.rotation.y = PI / 2   # +x yönüne
@@ -53,7 +54,7 @@ func _initialize():
 			if faz != onceki_faz: print(faz, " hiz ", oyuncu.hiz.length(), " erisilemez ", oyuncu.kilit.erisilemez, "/", oyuncu.kilit.cozum); onceki_faz = faz
 			oyuncu.sur(hedef, dt)
 			# yerden bakan yakın kamera (yan, 0,45 m yükseklik)
-			var o := oyuncu.position
+			var o: Vector3 = oyuncu.position
 			kam.position = Vector3(o.x + 0.6, 0.45, o.z + 4.2); kam.look_at(Vector3(o.x, 0.55, o.z))
 			ana.odak = o
 			await physics_frame
@@ -81,10 +82,10 @@ func _initialize():
 # Son poz (IK sonrası) üzerinden. Yere basan nokta: topuk yerdeyse bilek, topuk kalkıp parmak yerdeyse parmak ucu.
 # Her noktanın kendi temas süresindeki yatay kayması ölçülür; adım başına en büyüğü yazılır.
 func _olc():
-	var sk := oyuncu.iskelet
+	var sk: Skeleton3D = oyuncu.iskelet
 	var d := sk.global_transform
-	var bilek_y := float(Futbolcu._olcum["bekle"]["bilek_min"])
-	var parmak_y := float(Futbolcu._olcum["bekle"]["parmak_min"])
+	var bilek_y := float(FB._olcum["bekle"]["bilek_min"])
+	var parmak_y := float(FB._olcum["bekle"]["parmak_min"])
 	for yan in ["L", "R"]:
 		var A0 := 0
 		var A := d * sk.get_bone_global_pose(sk.find_bone("mixamorig5_%sFoot" % ("Left" if yan == "L" else "Right"))).origin
@@ -92,9 +93,9 @@ func _olc():
 		var topuk := A.y - bilek_y < 0.015
 		var uc := U.y - parmak_y < 0.015
 		var iz: Dictionary = izler.get(yan, {"adim": false})
-		if OS.get_cmdline_user_args().has("--iz") and faz == "yurume" and yan == "R":
+		if OS.get_cmdline_user_args().has("--iz") and (faz == "dur2" or faz == "yurume"):
 			var bk = oyuncu.kilit.bacaklar[0 if yan == "L" else 1]
-			print("kalca %.3f " % (sk.global_transform * sk.get_bone_global_pose(0)).origin.y, yan, " evre %d w%.2f kilit(%.3f %.3f) A(%.3f %.3f %.3f) U(%.3f %.3f %.3f) topuk%s uc%s" % [bk.evre, bk.agirlik, bk.kilit.x, bk.kilit.z, A.x, A.y, A.z, U.x, U.y, U.z, topuk, uc])
+			print(faz, " v%.2f a%.2f kalca %.3f " % [oyuncu.hiz.length(), bk.adimda, (sk.global_transform * sk.get_bone_global_pose(0)).origin.y], yan, " evre %d w%.2f kilit(%.3f %.3f) A(%.3f %.3f %.3f) U(%.3f %.3f %.3f) topuk%s uc%s" % [bk.evre, bk.agirlik, bk.kilit.x, bk.kilit.z, A.x, A.y, A.z, U.x, U.y, U.z, topuk, uc])
 		if OS.get_cmdline_user_args().has("--neden") and faz.begins_with("fren") and (topuk or uc):
 			var bk = oyuncu.kilit.bacaklar[0 if yan == "L" else 1]
 			print("F ", yan, " evre=%d A=(%.3f %.3f) U.y=%.3f dusus=%.3f w=%.2f v=%.2f" % [bk.evre, A.x, A.y, U.y, oyuncu.kilit._dusus, bk.agirlik, oyuncu.hiz.length()])

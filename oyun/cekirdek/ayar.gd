@@ -9,7 +9,7 @@ const KALE_YUK := 2.44
 # Kanal: test APK'sı ile kök (gerçek) APK aynı koddan; kök dışa aktarımında "kok" özelliği vardır.
 # Test her şeyi test/ altında ve ayrı veritabanında yapar; kök gerçek veriyi kullanır.
 static var TEST: bool = not OS.has_feature("kok")
-const SURUM := "2026-12-20-B"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
+const SURUM := "2026-12-24-A"           # sürüm damgası (Puan Tablosu ve Yönetim Paneli ile aynı olacak)
 const DOSYA := "user://ayarlar.cfg"
 
 # ── görüntü ──
@@ -64,21 +64,28 @@ func _uygula():
 
 # Otomatik çözünürlük (istem §1): maçta FPS 2 sn ortalaması 52'nin altına inerse 3D çözünürlük %8 düşer (en az %60),
 # 6 sn boyunca 58'in üstündeyse geri yükselir (en çok ayardaki değer). Arayüz (yazılar, düğmeler) hep tam çözünürlükte.
+# Çözünürlük en alta indiği hâlde hâlâ yavaşsa yük kademesi artar (0–2): canlı TV yayınının kare hızı ve gölgeler düşer (2026-12-24).
+var yuk := 0
+signal yuk_degisti
 var _olcek := 1.0
 var _fps_top := 0.0; var _fps_say := 0; var _iyi_sure := 0.0; var _olc_t := 0.0
 func _process(dt: float):
-	if kalite == "dusuk": return
+	if DisplayServer.get_name() == "headless": return
+	var alt := 0.55 if kalite == "dusuk" else 0.6; var ust := 0.7 if kalite == "dusuk" else cozunurluk
 	_fps_top += 1.0 / maxf(dt, 0.0001); _fps_say += 1; _olc_t += dt
 	if _olc_t < 2.0: return
 	var ort := _fps_top / _fps_say
 	_fps_top = 0.0; _fps_say = 0; _olc_t = 0.0
 	var vp := get_tree().root
-	if ort < 52.0 and _olcek > 0.6:
-		_olcek = maxf(0.6, _olcek - 0.08); vp.scaling_3d_scale = _olcek; _iyi_sure = 0.0
+	if ort < 52.0 and _olcek > alt + 0.001:
+		_olcek = maxf(alt, _olcek - 0.08); vp.scaling_3d_scale = _olcek; _iyi_sure = 0.0
+	elif ort < 50.0 and yuk < 2:
+		yuk += 1; _iyi_sure = 0.0; yuk_degisti.emit()
 	elif ort > 58.0:
 		_iyi_sure += 2.0
-		if _iyi_sure >= 6.0 and _olcek < cozunurluk:
-			_olcek = minf(cozunurluk, _olcek + 0.05); vp.scaling_3d_scale = _olcek; _iyi_sure = 0.0
+		if _iyi_sure >= 20.0 and yuk > 0: yuk -= 1; _iyi_sure = 0.0; yuk_degisti.emit()
+		elif _iyi_sure >= 6.0 and yuk == 0 and _olcek < ust:
+			_olcek = minf(ust, _olcek + 0.05); vp.scaling_3d_scale = _olcek; _iyi_sure = 0.0
 	else: _iyi_sure = 0.0
 
 func kaydet():

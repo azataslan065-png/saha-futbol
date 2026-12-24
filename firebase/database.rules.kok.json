@@ -37,6 +37,51 @@
         ".read": "auth != null",
         ".write": "auth != null && (!data.exists() || data.child('ev').val() === auth.uid || data.child('dep').val() === auth.uid || !data.child('dep').exists())"
       }
+    },
+    "cevrimici": {
+      "$p": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['ad', 't'])"
+      }
+    },
+    "arkadaslar": {
+      "$sahip": {
+        ".read": "auth != null",
+        "$diger": {
+          ".write": "auth != null"
+        }
+      }
+    },
+    "odalar": {
+      "$kod": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "turnuvalar": {
+      "$kod": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "arkadas_ligleri": {
+      "$kod": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "canli": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null"
+      }
+    },
+    "kariyer": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
+      }
     }
   }
 }

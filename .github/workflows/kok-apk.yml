@@ -27,6 +27,8 @@ jobs:
         run: |
           if [ -z "$IMZA" ]; then echo "::error::IMZA_PAROLASI gizlisi yok (Settings → Secrets → Actions)"; exit 1; fi
           if [ ! -f oyun/varliklar/firebase_kok.json ]; then echo "::error::oyun/varliklar/firebase_kok.json yok (kök Firebase projesi)"; exit 1; fi
+      - name: Kök veritabanı kuralları denemesi
+        run: python3 .github/scripts/kok_kural_testi.py
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - name: İmza anahtarı (şifreli; yoksa oluşturulur ve şifreli hâli depoya eklenir)
@@ -51,6 +53,30 @@ jobs:
           unzip -q -j t.tpz 'templates/android_*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/$GODOT_SABLON"
           mkdir -p "$HOME/.config/godot"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_SDK_ROOT" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.6.tres"
+      - name: Telefon bildirimi (Firebase Cloud Messaging) — Gradle derlemesi
+        # google-services.json hizmet hesabıyla Firebase'den alınır (depoya konmaz); başarısız olursa kök sürüm yayımlanmaz
+        env:
+          SA: ${{ secrets.FIREBASE_KOK_HIZMET }}
+        run: |
+          set -e
+          pip install --quiet google-auth >/dev/null 2>&1
+          python3 .github/scripts/anahtar_onar.py /tmp/sa.json
+          SA="$(cat /tmp/sa.json)" python3 oyun/android_ek/gs_al.py saha-futbol com.azat.sahafutbol /tmp/google-services.json 'SAHA FUTBOL'
+          cd oyun
+          rm -rf android && mkdir -p android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/$GODOT_SABLON/android_source.zip" -d android/build
+          printf '%s' "$GODOT_SABLON" > android/.build_version
+          touch android/.gdignore
+          python3 android_ek/kur.py android/build /tmp/google-services.json com.azat.sahafutbol
+          # yalnız "Android Kök" ön ayarında Gradle derlemesi
+          python3 - <<'PY'
+          import re
+          p = 'export_presets.cfg'; s = open(p).read()
+          i = s.rindex('gradle_build/use_gradle_build=false'); s = s[:i] + 'gradle_build/use_gradle_build=true' + s[i + len('gradle_build/use_gradle_build=false'):]
+          open(p, 'w').write(s)
+          PY
+          grep -n "use_gradle_build" export_presets.cfg | head -2
+          rm -f /tmp/sa.json /tmp/google-services.json
       - name: Derle (kök, imzalı)
         env:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/kok.jks
@@ -65,6 +91,23 @@ jobs:
           grep -v "^\s*at:" ../derle.log | grep -vE "^\[|^$" | tail -30
           test -f build/SAHA-Futbol.apk
           rm -f "$RUNNER_TEMP/kok.jks"
+      - name: Telefon bildirimi APK denetimi
+        run: |
+          AAPT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/ | sort -V | tail -1)aapt
+          if "$AAPT" dump xmltree oyun/build/SAHA-Futbol.apk AndroidManifest.xml | grep -q "SahaBildirim"; then echo "BİLDİRİM: eklenti APK'da var"; else echo "::error::BİLDİRİM: eklenti APK'da yok"; exit 1; fi
+          "$AAPT" dump xmltree oyun/build/SAHA-Futbol.apk AndroidManifest.xml | grep -E "POST_NOTIFICATIONS|MESSAGING_EVENT|SahaMesaj" | head -5
+          unzip -l oyun/build/SAHA-Futbol.apk | grep -E "classes[0-9]*\.dex" | head
+          grep -iE "gradle|BUILD (SUCCESSFUL|FAILED)|error:" derle.log | head -20 || true
+      - name: İmza denetimi (eski kök sürümle aynı anahtar mı)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          AS=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/ | sort -V | tail -1)apksigner
+          yeni=$("$AS" verify --print-certs oyun/build/SAHA-Futbol.apk | grep -m1 "SHA-256" | awk '{print $NF}')
+          [ -n "$yeni" ] || { echo "::error::APK imzasız"; exit 1; }
+          if gh release download --pattern "SAHA-Futbol.apk" -D /tmp/eski 2>/dev/null; then
+            eski=$("$AS" verify --print-certs /tmp/eski/SAHA-Futbol.apk | grep -m1 "SHA-256" | awk '{print $NF}')
+            [ "$yeni" = "$eski" ] && echo "İMZA: önceki kök sürümle aynı" || { echo "::error::İmza önceki kök sürümden farklı"; exit 1; }
+          fi
       - name: GitHub sürümü (Uygulama Merkezi buradan alır)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

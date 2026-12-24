@@ -268,7 +268,7 @@ func _oyun_db_giris(uid: String, e0: String, pw: String) -> bool:
 # Giriş telefonun tarayıcısında futbol-ligi google-giris.html sayfasında yapılır; sayfa Google belgesini oturum koduyla
 # [test/]googleDonus/<kod> altına bırakır, oyun oradan alıp siler. Bağlı olmayan Google hesabında açılan geçici hesap silinir,
 # oyuncu bir kez adını ve şifresini girer, Google o an bağlanır.
-const GOOGLE_SAYFA := "https://azataslan065-png.github.io/futbol-ligi/test/google-giris.html"
+static var GOOGLE_SAYFA: String = "https://azataslan065-png.github.io/futbol-ligi/" + ON + "google-giris.html"
 var _google_bek := ""            # bağlanmayı bekleyen Google belgesi (ad + şifre girişinden sonra bağlanır)
 var google_iptal := false
 func _paket() -> String: return "com.azat.sahafutbol.test" if TEST else "com.azat.sahafutbol"

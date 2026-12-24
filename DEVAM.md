@@ -214,6 +214,6 @@ Kural: maç içinde ekrana olay yazısı yok (AZAT 2026-12-19). Önce test; kök
 
 ## 2026-12-24 13:07 — AZAT: "Onay veriyorum herşeyi uygula" (KÖK DAHİL ONAYLI)
 - [ ] K1 Bildirim göndericisi Cloudflare'e (dakikada bir), test + kök
-- [ ] K2 Otomatik kalite (FPS'e göre) + canlı TV yükü
-- [ ] K3 Yana/çapraz koşuda ayak kayması
+- [x] K2 Otomatik kalite (FPS'e göre) + canlı TV yükü
+- [x] K3 Yana/çapraz koşuda ayak kayması
 - [ ] K4 Kök: kariyer kuralı, yonetim.json (yeni alanlar, takimlar kaldır), com.azat.sahafutbol FCM, kök APK

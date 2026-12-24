@@ -1,102 +1,18 @@
 {
- "surum": 3,
+ "surum": 10,
  "bolumler": [
   {
    "baslik": "Lig",
    "alanlar": [
     {
-     "anahtar": "takimlar",
-     "ad": "Takımlar",
-     "tur": "liste",
-     "ekle": "Takım ekle",
-     "en_cok": 20,
-     "aciklama": "Ligdeki ve hızlı maçtaki takımlar. Renkler forma ve şort; güç 40–99 (rakip yapay zekânın oyuncu değerleri). En az 2 takım; boşsa varsayılan 4 takım.",
-     "alt": [
-      {
-       "anahtar": "ad",
-       "ad": "Takım adı",
-       "tur": "metin",
-       "zorunlu": true,
-       "ipucu": "Azatspor FK"
-      },
-      {
-       "anahtar": "kisa",
-       "ad": "Kısaltma (3 harf)",
-       "tur": "metin",
-       "ipucu": "AZA"
-      },
-      {
-       "anahtar": "forma",
-       "ad": "Forma rengi",
-       "tur": "renk",
-       "varsayilan": "#d11a1a"
-      },
-      {
-       "anahtar": "sort",
-       "ad": "Şort rengi",
-       "tur": "renk",
-       "varsayilan": "#f2f2f2"
-      },
-      {
-       "anahtar": "guc",
-       "ad": "Güç",
-       "tur": "sayi",
-       "min": 40,
-       "max": 99,
-       "varsayilan": 72
-      },
-      {
-       "anahtar": "ligde",
-       "ad": "Ligde oynasın",
-       "tur": "anahtar",
-       "varsayilan": true
-      }
-     ],
-     "varsayilan": [
-      {
-       "ad": "Azatspor FK",
-       "kisa": "AZA",
-       "forma": "#d11a1a",
-       "sort": "#f2f2f2",
-       "guc": 74,
-       "ligde": true
-      },
-      {
-       "ad": "Fehimspor FK",
-       "kisa": "FEH",
-       "forma": "#1a40cc",
-       "sort": "#f2d91a",
-       "guc": 72,
-       "ligde": true
-      },
-      {
-       "ad": "Mazlumspor FK",
-       "kisa": "MAZ",
-       "forma": "#1a8c3a",
-       "sort": "#ffffff",
-       "guc": 70,
-       "ligde": true
-      },
-      {
-       "ad": "Naimspor FK",
-       "kisa": "NAI",
-       "forma": "#f2a51a",
-       "sort": "#1a1a1a",
-       "guc": 71,
-       "ligde": true
-      }
-     ]
-    },
-    {
-     "anahtar": "lig_sezon",
-     "ad": "Sezon numarası",
-     "tur": "sayi",
-     "min": 1,
-     "max": 999,
-     "varsayilan": 1,
-     "aciklama": "Artırınca yeni sezon başlar: fikstür yeniden kurulur, tablo sıfırdan hesaplanır (eski sezonun sonuçları silinmez)."
+     "anahtar": "sezon_odulleri",
+     "ad": "Sezon ödülleri (SL, 1.'den başlayarak, virgülle)",
+     "tur": "metin",
+     "ipucu": "10000, 6000, 3000, 1000",
+     "aciklama": "Fikstür bitince her oyuncu takımının sırasına göre bir kez alır. Sırası listeden uzunsa son tutar."
     }
-   ]
+   ],
+   "aciklama": "Takımlar oyunda sabittir: her oyuncu kendi takımını kurar, ligde 17 hazır takımla (oyuna kayıtlı kadrolar) oynar. Yönetim takım ekleyemez; sezon her oyuncunun kendi sayacıdır."
   },
   {
    "baslik": "Maç",
@@ -196,20 +112,40 @@
        "Oyuncunun seçimi"
       ],
       [
-       "gunesli",
-       "Güneşli"
+       "acik",
+       "Açık, güneşli"
       ],
       [
-       "bulutlu",
-       "Bulutlu"
+       "parcali",
+       "Parçalı bulutlu"
+      ],
+      [
+       "kapali",
+       "Kapalı"
+      ],
+      [
+       "sisli",
+       "Sisli"
+      ],
+      [
+       "ciseleme",
+       "Çiseleme"
       ],
       [
        "yagmur",
        "Yağmurlu"
       ],
       [
+       "firtina",
+       "Fırtına"
+      ],
+      [
+       "hafif_kar",
+       "Hafif kar"
+      ],
+      [
        "kar",
-       "Karlı"
+       "Yoğun kar"
       ],
       [
        "rastgele",
@@ -230,6 +166,10 @@
       [
        "gunduz",
        "Gündüz"
+      ],
+      [
+       "ikindi",
+       "İkindi"
       ],
       [
        "aksam",
@@ -306,7 +246,7 @@
      "tur": "liste",
      "ekle": "Sponsor gönder",
      "en_cok": 20,
-     "aciklama": "Her satır oyunculara giden bir teklif. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Oyuncu Takım → Sponsorlar'dan kabul eder; kabul edenin maçlarında LED panolarda sponsor yazısı döner ve maç başına SL alır. Kapalı satır teklif olarak görünmez.",
+     "aciklama": "Her satır oyunculara giden bir sözleşme teklifi. Oyuncu adı boşsa herkese, yazılıysa yalnız o oyuncuya gider. Forma sponsoru (en çok 1) logosuyla formanın göğsünde, stadyum sponsorları (en çok 2) LED panolarda görünür. Maç başına SL öder; hedef tutunca prim bir kez verilir; süre (maç) dolunca sözleşme biter. Satırda yaptığın değişiklik (ücret, LED yazısı, logo, renk, hedef, süre) o sponsoru kabul etmiş oyunculara da geçer; satırı kapatmak ya da silmek o sponsorla yapılmış bütün sözleşmeleri bitirir.",
      "alt": [
       {
        "anahtar": "ad",
@@ -320,6 +260,27 @@
        "ad": "LED yazısı",
        "tur": "metin",
        "ipucu": "ASLAN MARKET · HER GÜN TAZE"
+      },
+      {
+       "anahtar": "tur",
+       "ad": "Tür",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "forma",
+         "Forma sponsoru (göğüste logo)"
+        ],
+        [
+         "stadyum",
+         "Stadyum sponsoru (LED pano)"
+        ]
+       ],
+       "varsayilan": "forma"
+      },
+      {
+       "anahtar": "logo",
+       "ad": "Logo (fotoğraf yükle; boşsa yazı)",
+       "tur": "medya"
       },
       {
        "anahtar": "ucret",
@@ -336,6 +297,50 @@
        "min": 1,
        "max": 500,
        "varsayilan": 10
+      },
+      {
+       "anahtar": "hedef",
+       "ad": "Hedef",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "",
+         "Hedef yok"
+        ],
+        [
+         "galibiyet",
+         "Galibiyet sayısı"
+        ],
+        [
+         "gol",
+         "Atılan gol"
+        ],
+        [
+         "mac",
+         "Oynanan maç"
+        ],
+        [
+         "gol_yemeden",
+         "Gol yemeden maç"
+        ]
+       ],
+       "varsayilan": ""
+      },
+      {
+       "anahtar": "hedef_sayi",
+       "ad": "Hedef sayısı",
+       "tur": "sayi",
+       "min": 0,
+       "max": 500,
+       "varsayilan": 5
+      },
+      {
+       "anahtar": "prim",
+       "ad": "Hedef primi (SL)",
+       "tur": "sayi",
+       "min": 0,
+       "max": 1000000,
+       "varsayilan": 1000
       },
       {
        "anahtar": "renk",
@@ -357,10 +362,88 @@
      ]
     },
     {
+     "anahtar": "sponsor_iptal",
+     "ad": "Sözleşme sonlandır",
+     "tur": "liste",
+     "ekle": "Sonlandırma ekle",
+     "en_cok": 30,
+     "aciklama": "Teklifi kapatmadan belirli oyuncuların sözleşmesini bitirir: sponsor adı ve oyuncu adı (boşsa o sponsorun bütün sözleşmeleri). Oyuncu oyunu açınca sözleşme biter, panolardan ve formadan kalkar; kalan ödemeler yapılmaz.",
+     "alt": [
+      {
+       "anahtar": "sponsor",
+       "ad": "Sponsor adı",
+       "tur": "metin",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "oyuncu",
+       "ad": "Oyuncu adı (boş = herkes)",
+       "tur": "metin"
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Uygula",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
+    },
+    {
+     "anahtar": "led_mod",
+     "ad": "LED panolarda ne görünsün",
+     "tur": "secim",
+     "varsayilan": "karisik",
+     "secenekler": [
+      [
+       "karisik",
+       "Oyuncu sponsorları + panel yazıları ve medyası"
+      ],
+      [
+       "panel",
+       "Yalnız panel yazıları ve medyası (oyuncu sponsorları panolarda görünmez)"
+      ],
+      [
+       "sponsor",
+       "Yalnız oyuncu sponsorları (yoksa panel yazıları)"
+      ]
+     ],
+     "aciklama": "Bütün oyuncuların stadyum LED panolarına uygulanır."
+    },
+    {
      "anahtar": "led_yazilari",
      "ad": "Stadyum LED reklamları",
      "tur": "uzunMetin",
      "aciklama": "Virgülle ayır. Sponsoru olmayan maçlarda LED panolarda bunlar döner. Boşsa: SAHA FUTBOL, İYİ MAÇLAR…"
+    },
+    {
+     "anahtar": "led_medya",
+     "ad": "Stadyum LED medyası (fotoğraf / video)",
+     "tur": "liste",
+     "ekle": "Medya ekle",
+     "en_cok": 12,
+     "aciklama": "Fotoğraflar kayan LED şeridinde yazıların arasında görünür. Videolar (ilk 12 sn) 25 sn'de bir bütün panolarda oynar. Video yüklenirken tarayıcıda karelere çevrilir; birkaç saniye sürebilir.",
+     "alt": [
+      {
+       "anahtar": "medya",
+       "ad": "Fotoğraf ya da video",
+       "tur": "medya",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "sure",
+       "ad": "Videonun panoda kalma süresi (sn)",
+       "tur": "sayi",
+       "min": 2,
+       "max": 60,
+       "varsayilan": 8
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Gösterilsin",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
     }
    ]
   },
@@ -447,6 +530,88 @@
    ]
   },
   {
+   "baslik": "Oyuncu görünümü",
+   "alanlar": [
+    {
+     "anahtar": "oyuncu_gorunum",
+     "ad": "Oyuncuya özel görünüm",
+     "tur": "liste",
+     "ekle": "Oyuncu ekle",
+     "en_cok": 200,
+     "aciklama": "Oyuncular adlarına göre kendiliğinden farklı ten ve saç alır. Burada adı (ya da soyadı) yazılan oyuncu seçilen görünümü alır; değişiklik sonraki maçta görünür.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Oyuncu adı ya da soyadı",
+       "tur": "metin",
+       "zorunlu": true,
+       "ipucu": "Kurt"
+      },
+      {
+       "anahtar": "ten",
+       "ad": "Ten",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "0",
+         "Açık"
+        ],
+        [
+         "1",
+         "Buğday"
+        ],
+        [
+         "2",
+         "Esmer"
+        ],
+        [
+         "3",
+         "Koyu"
+        ],
+        [
+         "4",
+         "Çok koyu"
+        ]
+       ],
+       "varsayilan": "1"
+      },
+      {
+       "anahtar": "sac",
+       "ad": "Saç",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "0",
+         "Siyah"
+        ],
+        [
+         "1",
+         "Koyu kahve"
+        ],
+        [
+         "2",
+         "Kumral"
+        ],
+        [
+         "3",
+         "Sarı"
+        ],
+        [
+         "4",
+         "Kızıl"
+        ],
+        [
+         "5",
+         "Kel"
+        ]
+       ],
+       "varsayilan": "0"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "baslik": "Giriş ekranı",
    "alanlar": [
     {
@@ -495,6 +660,74 @@
      "ad": "Menü müziği",
      "tur": "metin",
      "aciklama": "Menüde çalan müzik (MP3 önerilir)."
+    }
+   ]
+  },
+  {
+   "baslik": "Arka plan müziği",
+   "alanlar": [
+    {
+     "anahtar": "muzikler",
+     "ad": "Müzikler",
+     "tur": "liste",
+     "ekle": "Müzik ekle",
+     "en_cok": 20,
+     "aciklama": "MP3, OGG ya da WAV yükle (en çok 12 MB). Oyun açılınca indirir; menüde ve seçilen yerlerde sırayla çalar. Oyuncu Ayarlar → Ses'ten müziği kısabilir ya da kapatabilir.",
+     "alt": [
+      {
+       "anahtar": "ad",
+       "ad": "Parça adı",
+       "tur": "metin"
+      },
+      {
+       "anahtar": "dosya",
+       "ad": "Müzik dosyası",
+       "tur": "muzik",
+       "zorunlu": true
+      },
+      {
+       "anahtar": "yer",
+       "ad": "Nerede çalsın",
+       "tur": "secim",
+       "secenekler": [
+        [
+         "menu",
+         "Menüde"
+        ],
+        [
+         "mac",
+         "Maç öncesi ve devre arasında"
+        ],
+        [
+         "hepsi",
+         "İkisinde de"
+        ]
+       ],
+       "varsayilan": "menu"
+      },
+      {
+       "anahtar": "acik",
+       "ad": "Çalsın",
+       "tur": "anahtar",
+       "varsayilan": true
+      }
+     ]
+    },
+    {
+     "anahtar": "muzik_sirasi",
+     "ad": "Çalma sırası",
+     "tur": "secim",
+     "secenekler": [
+      [
+       "sirali",
+       "Sırayla"
+      ],
+      [
+       "karisik",
+       "Karışık"
+      ]
+     ],
+     "varsayilan": "karisik"
     }
    ]
   }

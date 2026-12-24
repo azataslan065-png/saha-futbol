@@ -57,7 +57,7 @@ func _karsi_ad() -> String: return str(Ayar.mac.get("dep_ad" if rol == "ev" else
 func kur(a: Node3D, r: String, id: String):
 	ana = a; rol = r; mac_id = id
 	akis = Akis.new(); add_child(akis)
-	var url: String = "%s/test/maclar/%s/%s.json?auth=%s" % [Sunucu.yapilandirma.databaseURL, id, "girdi" if rol == "ev" else "anlik", Sunucu.kimlik_belirteci]
+	var url: String = "%s/%s/%s/%s.json?auth=%s" % [Sunucu.yapilandirma.databaseURL, Sunucu._yol("maclar"), id, "girdi" if rol == "ev" else "anlik", Sunucu.kimlik_belirteci]
 	akis.degisti.connect(_veri)
 	akis.baslat(url)
 	_son_veri = Time.get_ticks_msec() / 1000.0

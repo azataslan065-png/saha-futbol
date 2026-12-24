@@ -1,12 +1,11 @@
 faz;adim_sayisi;ortalama_kayma_cm;en_buyuk_kayma_cm;sinir_cm
-baslangic;2;1.45;2.90;6
+baslangic;2;0.00;0.00;6
 yurume_ivme;1;0.00;0.00;6
-yurume;12;0.14;0.89;3
+yurume;8;0.55;3.19;3
 hafif_kosu_ivme;1;0.00;0.00;6
 hafif_kosu;6;0.00;0.00;3
-kosu;5;0.00;0.00;3
+kosu;6;0.00;0.00;3
 depar_ivme;1;0.00;0.00;6
 depar;9;0.00;0.00;3
-fren_ivme;6;0.81;2.63;6
-fren;2;0.00;0.00;6
-bekleme2;2;0.00;0.00;6
+fren_ivme;5;0.45;2.07;6
+fren;1;0.00;0.00;6

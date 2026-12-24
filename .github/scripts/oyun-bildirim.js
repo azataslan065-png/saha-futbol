@@ -1,4 +1,5 @@
-// SAHA FUTBOL telefon bildirimi aktarıcısı (2026-12-20).
+// SAHA FUTBOL telefon bildirimi aktarıcısı (2026-12-20; 2026-12-24: kök eklendi, geçerlilik 24 saat).
+// Test ve kök ayrı işlenir: test paneli → saha-futbol-test projesi (test sürümü), kök panel → saha-futbol projesi (gerçek sürüm).
 // Yönetim Paneli → Merkez → SAHA FUTBOL → Bildirim'de "Telefona bildirim" seçilen kayıtlar ortak veritabanında
 // test/uygulamaBildirim/saha-futbol altına yazılır (telefon: true). Bu betik 5 dakikada bir onları okur ve oyunun kendi
 // Firebase projesinden (saha-futbol-test) "hepsi" konusuna Firebase Cloud Messaging ile gönderir; oyunu kuran her
@@ -7,8 +8,10 @@
 const admin = require('firebase-admin');
 const ORTAK_API = 'AIzaSyDzWf2yD0rlOUJCSHkHJg-JLvBssX1dNUY';
 const ORTAK_DB = 'https://superlig-208e3-default-rtdb.europe-west1.firebasedatabase.app';
-const OYUN_DB = 'https://saha-futbol-test-default-rtdb.europe-west1.firebasedatabase.app';
-const YOL = 'test/uygulamaBildirim/saha-futbol';
+const KOK = process.env.ORTAM === 'kok';
+const OYUN_DB = KOK ? 'https://saha-futbol-default-rtdb.europe-west1.firebasedatabase.app' : 'https://saha-futbol-test-default-rtdb.europe-west1.firebasedatabase.app';
+const PROJE = KOK ? 'saha-futbol' : 'saha-futbol-test';
+const YOL = (KOK ? '' : 'test/') + 'uygulamaBildirim/saha-futbol';
 const KONU = 'hepsi';
 // gizli değer bazen satır sonları bozulmuş yapıştırılır: özel anahtar gövdesi yeniden düzenlenir (um-bildirim.js ile aynı)
 function anahtar(){
@@ -28,7 +31,9 @@ async function jsonPost(url, govde, tur){
   return r.json();
 }
 (async () => {
-  admin.initializeApp({ credential: admin.credential.cert(anahtar()), databaseURL: OYUN_DB });
+  const sa = anahtar();
+  if(sa.project_id !== PROJE){ console.log(`::error::anahtar ${sa.project_id} projesinin, beklenen ${PROJE}`); process.exit(1); }   // test bildirimi köke gitmesin
+  admin.initializeApp({ credential: admin.credential.cert(sa), databaseURL: OYUN_DB });
   const db = admin.database();
   const durum = db.ref('pushGonderilen');
   // ortak veritabanı oturumu
@@ -52,7 +57,7 @@ async function jsonPost(url, govde, tur){
   for(const [id, b] of Object.entries(liste)){
     if(!b || b.telefon !== true || gonderilen[id]) continue;
     const z = Number(b.zaman) || 0;
-    if(z > simdi || simdi - z > 6 * 3600 * 1000) continue;        // planlı olan zamanını bekler; 6 saatten eskiye gönderilmez
+    if(z > simdi || simdi - z > 24 * 3600 * 1000) continue;        // planlı olan zamanını bekler; GitHub görevi 9 saate kadar geciktirebildiği için sınır 24 saat (6 iken bildirim kayboluyordu)
     const al = await durum.child(id).transaction((d) => d ? undefined : { t: simdi, durum: 'isleniyor' });
     if(!al.committed) continue;
     try{
@@ -69,6 +74,6 @@ async function jsonPost(url, govde, tur){
       console.log('::error::' + id + ': ' + (e && e.message));
     }
   }
-  console.log(n ? `${n} bildirim gönderildi` : 'Gönderilecek bildirim yok');
+  console.log((KOK ? 'KÖK: ' : 'TEST: ') + (n ? `${n} bildirim gönderildi` : 'Gönderilecek bildirim yok'));
   process.exit(0);
 })().catch((e) => { console.log('::error::' + (e && e.message)); process.exit(1); });

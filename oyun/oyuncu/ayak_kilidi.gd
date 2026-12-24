@@ -14,6 +14,7 @@ const BIRAK_MESAFE := 0.35
 var birak_mesafe := BIRAK_MESAFE
 const GIRIS := 0.0001     # kilit noktası temas anındaki konum olduğundan karışım gerekmez
 const CIKIS := 0.09
+const ADIM_SURE := 0.12
 const ACIKLIK := 0.025       # salınan ayağın parmak ucu en az bu kadar yerden yüksek
 const GIRIS_HIZ := 1.5       # ayak hâlâ bu hızdan hızlı ilerliyorsa (savruluyor) kilitlenmez
 
@@ -32,6 +33,7 @@ class Bacak:
 	var hedef := Vector3.ZERO      # iskelet uzayı
 	var yon := Basis()
 	var cozulecek := false
+	var adimda := 0.0             # >0: kilit yerdeyken bırakıldı; ayak sürüklenmesin diye kısa bir yayla yeni yerine adım atar
 
 var bacaklar: Array[Bacak] = []
 signal adim(sol: bool)
@@ -79,9 +81,10 @@ func _process_modification_with_delta(dt: float):
 		var va := Vector2(A.x - b.onceki_A.x, A.z - b.onceki_A.z).length() / maxf(dt, 1e-4)
 		var vu := Vector2(U.x - b.onceki_U.x, U.z - b.onceki_U.z).length() / maxf(dt, 1e-4)
 		b.onceki_A = A; b.onceki_U = U
-		var topuk := ha < TOPUK_ESIK and (b.evre == 1 or va < GIRIS_HIZ)
+		b.adimda = maxf(b.adimda - dt, 0.0)
+		var topuk := b.adimda <= 0.0 and ha < TOPUK_ESIK and (b.evre == 1 or va < GIRIS_HIZ)
 		# parmak kilidi, son pozdaki parmak ucu (kalça düzeltmesi dahil) temas bandını terk edene kadar sürer
-		var uc := (hu < PARMAK_ESIK and (b.evre == 2 or vu < GIRIS_HIZ)) or (b.evre == 2 and b.son_parmak.y - (zemin + parmak_y * o) < PARMAK_ESIK)
+		var uc := b.adimda <= 0.0 and ((hu < PARMAK_ESIK and (b.evre == 2 or vu < GIRIS_HIZ)) or (b.evre == 2 and b.son_parmak.y - (zemin + parmak_y * o) < PARMAK_ESIK))
 		if topuk:
 			if b.evre != 1:
 				if b.evre == 0: adim.emit(b == bacaklar[0])
@@ -101,13 +104,22 @@ func _process_modification_with_delta(dt: float):
 			var fark := A - U                          # parmak ucu çevresinde dönüş
 			hedef = Vector3(b.kilit.x + fark.x, A.y, b.kilit.z + fark.z)
 		if b.evre != 0 and Vector2(hedef.x - A.x, hedef.z - A.z).length() > birak_mesafe:
-			b.evre = 0; hedef = A
+			b.evre = 0; hedef = A; b.adimda = ADIM_SURE
+		# Kilit noktasına bacak boyu yetmiyorsa (kalça 7 cm inse bile) ayak yerde sürükleniyordu (duruşta 10 cm): bırak, adım at.
+		if b.evre != 0:
+			var Td := dunya * sk.get_bone_global_pose(b.uyluk).origin
+			var boy := (dunya * sk.get_bone_global_pose(b.baldir).origin)
+			var uzn := (Td.distance_to(boy) + boy.distance_to(A)) * 0.995
+			var dik := maxf(Td.y - 0.07 - hedef.y, 0.0)
+			if Vector2(hedef.x - Td.x, hedef.z - Td.z).length_squared() + dik * dik > uzn * uzn:
+				b.evre = 0; hedef = A; b.adimda = ADIM_SURE
 		# Serbest (salınan) ayak zemine sürtünmesin: parmak ucu temas bandının hemen üstünde ilerliyorsa ayak
 		# AÇIKLIK kadar kaldırılır. (Mixamo yürümesinde salınımın başında parmak ucu 1 cm yükseklikte sürükleniyordu.)
 		var kaldir := 0.0
 		var alt := minf(ha, hu); var hz := maxf(va, vu)
-		if b.evre == 0 and alt < ACIKLIK and hz > 0.3:
-			kaldir = (ACIKLIK - maxf(alt, 0.0)) * smoothstep(0.3, 0.8, hz)
+		if b.evre == 0 and alt < ACIKLIK and hz > 0.08:
+			kaldir = (ACIKLIK - maxf(alt, 0.0)) * smoothstep(0.08, 0.3, hz)
+		if b.adimda > 0.0: kaldir = maxf(kaldir, 0.05 * sin(PI * clampf(b.adimda / ADIM_SURE, 0.0, 1.0)) + 0.018)
 		b.agirlik = move_toward(b.agirlik, 1.0 if b.evre != 0 else 0.0, dt / (GIRIS if b.evre != 0 else CIKIS))
 		var w := smoothstep(0.0, 1.0, b.agirlik)
 		var son := A.lerp(hedef, w) if b.evre != 0 else A.lerp(b.son_bilek, w)
@@ -133,7 +145,7 @@ func _process_modification_with_delta(dt: float):
 		var kg := sk.get_bone_global_pose(kalca)
 		sk.set_bone_global_pose(kalca, Transform3D(kg.basis, kg.origin - Vector3(0, _dusus, 0)))
 	for b in bacaklar:
-		if b.cozulecek: _iki_kemik(sk, b, b.hedef, b.yon)
+		if b.cozulecek or _dusus > 1e-4: _iki_kemik(sk, b, b.hedef, b.yon)
 		b.son_bilek = dunya * sk.get_bone_global_pose(b.ayak).origin
 		b.son_parmak = dunya * sk.get_bone_global_pose(b.parmak).origin
 

@@ -48,7 +48,15 @@ func kur(saat: String):
 	gunes.light_color = saat_ayar.renk
 	add_child(gunes)
 	_golge(Ayar.kalite)
+	Ayar.yuk_degisti.connect(_yuk_golge)
 	if saat == "gece": gunes.shadow_enabled = false     # gece gölgeleri projektörlerden
+
+# Telefon zorlanıyorsa (Ayar.yuk 2) gölge haritası küçülür, projektör gölgeleri kapanır; rahatlayınca geri gelir
+func _yuk_golge():
+	_golge("dusuk" if Ayar.yuk >= 2 else Ayar.kalite)
+	for s in projektorler:
+		if not s.has_meta("golge"): s.set_meta("golge", s.shadow_enabled)
+		s.shadow_enabled = bool(s.get_meta("golge")) and Ayar.yuk < 2
 
 # Gece: dört köşedeki ışık kulesinden projektör. Gölge: yüksek kalitede dördü, ortada ikisi (çapraz), düşükte yok;
 # oyuncuların altında dört yöne açılan soluk gölgeler oluşur, kale gölgeleri de buna uyar.
